@@ -1319,6 +1319,8 @@ class ProductController extends Controller
      */
     public function storeBrand(Request $request)
     {
+        $this->authorize('createBrand', Brand::class);
+
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
         
@@ -1371,6 +1373,8 @@ class ProductController extends Controller
      */
     public function updateBrand(Request $request, Brand $brand)
     {
+        $this->authorize('updateBrand', $brand);
+
         $request->validate([
             'name' => [
                 'required','string','max:255',
@@ -1425,6 +1429,8 @@ class ProductController extends Controller
      */
     public function storeCategory(Request $request)
     {
+        $this->authorize('createCategory', Category::class);
+
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
         
@@ -1503,6 +1509,8 @@ class ProductController extends Controller
      */
     public function updateCategory(Request $request, Category $category)
     {
+        $this->authorize('updateCategory', $category);
+
         $request->validate([
             'name' => [
                 'required','string','max:255',
@@ -1556,6 +1564,8 @@ class ProductController extends Controller
      */
     public function storeSubcategory(Request $request)
     {
+        $this->authorize('createSubcategory', Subcategory::class);
+
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
         
@@ -1620,6 +1630,8 @@ class ProductController extends Controller
      */
     public function updateSubcategory(Request $request, Subcategory $subcategory)
     {
+        $this->authorize('updateSubcategory', $subcategory);
+
         $request->validate([
             'name' => [
                 'required','string','max:255',
@@ -1663,6 +1675,8 @@ class ProductController extends Controller
      */
     public function destroyBrand(Brand $brand)
     {
+        $this->authorize('deleteBrand', $brand);
+
         $hasCategories = $brand->categories()->exists();
         if ($hasCategories) {
             return $this->validationErrorResponse(
@@ -1702,6 +1716,8 @@ class ProductController extends Controller
      */
     public function destroyCategory(Category $category)
     {
+        $this->authorize('deleteCategory', $category);
+
         $hasSubcategories = Subcategory::where('category_id', $category->id)->exists();
         if ($hasSubcategories) {
             return $this->validationErrorResponse(
@@ -1821,6 +1837,8 @@ class ProductController extends Controller
      */
     public function destroySubcategory(Subcategory $subcategory)
     {
+        $this->authorize('deleteSubcategory', $subcategory);
+
         $hasProducts = ProductVariant::where('subcategory_id', $subcategory->id)->exists();
         if ($hasProducts) {
             return $this->validationErrorResponse(

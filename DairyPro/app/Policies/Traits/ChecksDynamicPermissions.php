@@ -122,34 +122,16 @@ trait ChecksDynamicPermissions
      */
     protected function getAvailablePermissions(string $resource): array
     {
-        // Define available actions per resource type
-        $commonActions = ['viewAny', 'view', 'create', 'update', 'delete'];
-        
-        $resourceSpecificActions = [
-            'product' => ['setPrice', 'viewPriceHistory', 'toggleActive', 'viewHistory'],
-            'subscription' => ['pause', 'resume', 'manageAlternateDeliveries', 'viewHistory'],
-            'counter_sale' => ['void', 'viewDailySummary', 'viewStaffPerformance', 'processPayment'],
-            'invoice' => ['send', 'download', 'markAsPaid', 'viewFinancialData'],
-            'payment' => ['refund', 'viewSensitiveData', 'downloadReceipt', 'verify', 'reconcile'],
-            'user' => ['assignRoles', 'createInBranch'],
-            'customer' => ['viewLedger', 'recordPayment'],
-            'delivery' => ['assign', 'updateStatus'],
-            'inventory' => ['addStock', 'adjustStock', 'viewMovements', 'viewAlerts'],
-        ];
+        $permissionMap = config("permissions.resources.{$resource}.actions", []);
 
-        $actions = array_merge(
-            $commonActions,
-            $resourceSpecificActions[$resource] ?? []
-        );
-
-        return array_map(function($action) use ($resource) {
+        return array_map(function($action) use ($resource, $permissionMap) {
             return [
                 'resource' => $resource,
                 'action' => $action,
                 'permission' => "{$resource}.{$action}",
-                'label' => $this->getActionLabel($action),
+                'label' => $permissionMap[$action] ?? ucwords(str_replace('_', ' ', $action)),
             ];
-        }, $actions);
+        }, array_keys($permissionMap));
     }
 
     /**

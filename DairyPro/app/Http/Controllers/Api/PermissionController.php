@@ -203,93 +203,21 @@ class PermissionController extends Controller
      */
     public function getAvailablePermissions(string $resource): JsonResponse
     {
-        // Define all available permissions by resource
-        $availablePermissions = [
-            'product' => [
-                ['action' => 'viewAny', 'label' => 'View All Products'],
-                ['action' => 'view', 'label' => 'View Product Details'],
-                ['action' => 'create', 'label' => 'Create Product'],
-                ['action' => 'update', 'label' => 'Update Product'],
-                ['action' => 'delete', 'label' => 'Delete Product'],
-                ['action' => 'setPrice', 'label' => 'Set Product Price'],
-                ['action' => 'viewPriceHistory', 'label' => 'View Price History'],
-                ['action' => 'viewHistory', 'label' => 'View Product History'],
-                ['action' => 'toggleActive', 'label' => 'Activate/Deactivate Product'],
-            ],
-            'subscription' => [
-                ['action' => 'viewAny', 'label' => 'View All Subscriptions'],
-                ['action' => 'view', 'label' => 'View Subscription Details'],
-                ['action' => 'create', 'label' => 'Create Subscription'],
-                ['action' => 'update', 'label' => 'Update Subscription'],
-                ['action' => 'delete', 'label' => 'Delete Subscription'],
-                ['action' => 'pause', 'label' => 'Pause Subscription'],
-                ['action' => 'resume', 'label' => 'Resume Subscription'],
-                ['action' => 'manageAlternateDeliveries', 'label' => 'Manage Alternate Deliveries'],
-                ['action' => 'viewHistory', 'label' => 'View Subscription History'],
-            ],
-            'counter_sale' => [
-                ['action' => 'viewAny', 'label' => 'View All Counter Sales'],
-                ['action' => 'view', 'label' => 'View Counter Sale Details'],
-                ['action' => 'create', 'label' => 'Create Counter Sale'],
-                ['action' => 'update', 'label' => 'Update Counter Sale'],
-                ['action' => 'void', 'label' => 'Void Counter Sale'],
-                ['action' => 'viewDailySummary', 'label' => 'View Daily Summary'],
-                ['action' => 'viewStaffPerformance', 'label' => 'View Staff Performance'],
-                ['action' => 'processPayment', 'label' => 'Process Payment'],
-            ],
-            'invoice' => [
-                ['action' => 'viewAny', 'label' => 'View All Invoices'],
-                ['action' => 'view', 'label' => 'View Invoice Details'],
-                ['action' => 'create', 'label' => 'Create Invoice'],
-                ['action' => 'update', 'label' => 'Update Invoice'],
-                ['action' => 'delete', 'label' => 'Delete Invoice'],
-                ['action' => 'send', 'label' => 'Send Invoice'],
-                ['action' => 'download', 'label' => 'Download Invoice'],
-                ['action' => 'markAsPaid', 'label' => 'Mark Invoice as Paid'],
-                ['action' => 'viewFinancialData', 'label' => 'View Financial Data'],
-            ],
-            'payment' => [
-                ['action' => 'viewAny', 'label' => 'View All Payments'],
-                ['action' => 'view', 'label' => 'View Payment Details'],
-                ['action' => 'create', 'label' => 'Create Payment'],
-                ['action' => 'update', 'label' => 'Update Payment'],
-                ['action' => 'delete', 'label' => 'Delete Payment'],
-                ['action' => 'refund', 'label' => 'Process Refund'],
-                ['action' => 'viewSensitiveData', 'label' => 'View Sensitive Data'],
-                ['action' => 'downloadReceipt', 'label' => 'Download Receipt'],
-                ['action' => 'verify', 'label' => 'Verify Payment'],
-                ['action' => 'reconcile', 'label' => 'Reconcile Payments'],
-            ],
-            'user' => [
-                ['action' => 'viewAny', 'label' => 'View All Users'],
-                ['action' => 'view', 'label' => 'View User Details'],
-                ['action' => 'create', 'label' => 'Create User'],
-                ['action' => 'update', 'label' => 'Update User'],
-                ['action' => 'delete', 'label' => 'Delete User'],
-                ['action' => 'assignRoles', 'label' => 'Assign Roles'],
-            ],
-            'customer' => [
-                ['action' => 'viewAny', 'label' => 'View All Customers'],
-                ['action' => 'view', 'label' => 'View Customer Details'],
-                ['action' => 'create', 'label' => 'Create Customer'],
-                ['action' => 'update', 'label' => 'Update Customer'],
-                ['action' => 'delete', 'label' => 'Delete Customer'],
-                ['action' => 'viewLedger', 'label' => 'View Customer Ledger'],
-            ],
-        ];
+        $permissionMap = config("permissions.resources.{$resource}.actions", []);
 
-        $permissions = $availablePermissions[$resource] ?? [];
+        $permissions = [];
+        foreach ($permissionMap as $action => $label) {
+            $permissions[] = [
+                'resource' => $resource,
+                'action' => $action,
+                'label' => $label,
+                'permission_string' => "{$resource}.{$action}",
+            ];
+        }
 
         return $this->successResponse([
             'resource' => $resource,
-            'permissions' => array_map(function($permission) use ($resource) {
-                return [
-                    'resource' => $resource,
-                    'action' => $permission['action'],
-                    'label' => $permission['label'],
-                    'permission_string' => "{$resource}.{$permission['action']}",
-                ];
-            }, $permissions),
+            'permissions' => $permissions,
         ]);
     }
 
@@ -298,19 +226,10 @@ class PermissionController extends Controller
      */
     public function getAvailableResources(): JsonResponse
     {
-        $resources = [
-            ['key' => 'product', 'label' => 'Products'],
-            ['key' => 'subscription', 'label' => 'Subscriptions'],
-            ['key' => 'counter_sale', 'label' => 'Counter Sales (POS)'],
-            ['key' => 'invoice', 'label' => 'Invoices'],
-            ['key' => 'payment', 'label' => 'Payments'],
-            ['key' => 'user', 'label' => 'Users'],
-            ['key' => 'customer', 'label' => 'Customers'],
-            ['key' => 'delivery', 'label' => 'Deliveries'],
-            ['key' => 'inventory', 'label' => 'Inventory'],
-            ['key' => 'branch', 'label' => 'Branches'],
-            ['key' => 'supplier', 'label' => 'Suppliers'],
-        ];
+        $resources = [];
+        foreach (config('permissions.resources', []) as $key => $meta) {
+            $resources[] = ['key' => $key, 'label' => $meta['label']];
+        }
 
         return $this->successResponse([
             'resources' => $resources,

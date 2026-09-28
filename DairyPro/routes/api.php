@@ -22,7 +22,6 @@ use App\Http\Controllers\Api\GoodsReceiptController;
 use App\Http\Controllers\Api\RawMaterialProcessingController;
 use App\Http\Controllers\Api\SupplierMonthlyStatementController;
 use App\Http\Controllers\Api\SupplierMonthlyPaymentController;
-use App\Http\Controllers\Api\TestController;
 use App\Http\Controllers\Api\SupplierPaymentController;
 use App\Http\Controllers\Api\PortalBusinessController;
 use App\Http\Controllers\Api\DashboardController;
@@ -88,7 +87,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/users/accessible-resources', [UserController::class, 'accessibleResources']);
         Route::get('/users/available-branches', [UserController::class, 'availableBranches']);
         Route::get('/users/delivery-staff', [UserController::class, 'deliveryStaff']);
-        Route::get('/test/users', [TestController::class, 'testUsers']);
         Route::apiResource('users', UserController::class);
 
         // Permission Management (Dynamic Permissions)

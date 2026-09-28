@@ -15,6 +15,8 @@ use App\Models\Subscription;
 use App\Models\CounterSale;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\SupplierMonthlyStatement;
+use App\Models\SupplierMonthlyPayment;
 use App\Policies\UserPolicy;
 use App\Policies\CustomerPolicy;
 use App\Policies\DeliveryPolicy;
@@ -26,6 +28,8 @@ use App\Policies\SubscriptionPolicy;
 use App\Policies\CounterSalePolicy;
 use App\Policies\InvoicePolicy;
 use App\Policies\PaymentPolicy;
+use App\Policies\SupplierMonthlyStatementPolicy;
+use App\Policies\SupplierMonthlyPaymentPolicy;
 use App\Policies\TaxonomyPolicy;
 
 class AuthServiceProvider extends ServiceProvider
@@ -47,7 +51,11 @@ class AuthServiceProvider extends ServiceProvider
         CounterSale::class => CounterSalePolicy::class,
         Invoice::class => InvoicePolicy::class,
         Payment::class => PaymentPolicy::class,
-        // TaxonomyPolicy is used for Brand, Category, Subcategory (handled in controllers)
+        SupplierMonthlyStatement::class => SupplierMonthlyStatementPolicy::class,
+        SupplierMonthlyPayment::class => SupplierMonthlyPaymentPolicy::class,
+        // TaxonomyPolicy spans Brand/Category/Subcategory; registered under Brand so
+        // $this->authorize('createBrand', Brand::class) style calls resolve
+        Brand::class => TaxonomyPolicy::class,
     ];
 
     /**

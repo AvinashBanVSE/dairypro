@@ -268,26 +268,8 @@ class User extends Authenticatable
      */
     public function canAccessResource(string $resource, string $action = 'viewAny'): bool
     {
-        // Define role-based access for each resource
-        $rolePermissions = [
-            'customer' => ['portal_owner', 'business_owner', 'manager', 'accountant', 'counter_staff'],
-            'delivery' => ['portal_owner', 'business_owner', 'manager', 'delivery_staff'],
-            'product' => ['portal_owner', 'business_owner', 'manager', 'delivery_staff', 'counter_staff'],
-            'inventory' => ['portal_owner', 'business_owner', 'manager', 'accountant', 'counter_staff'],
-            'subscription' => ['portal_owner', 'business_owner', 'manager', 'counter_staff', 'delivery_staff'],
-            'counter_sale' => ['portal_owner', 'business_owner', 'manager', 'counter_staff'],
-            'invoice' => ['portal_owner', 'business_owner', 'manager', 'accountant', 'counter_staff'],
-            'payment' => ['portal_owner', 'business_owner', 'manager', 'accountant', 'counter_staff'],
-            'report' => ['portal_owner', 'business_owner', 'manager', 'accountant'],
-            'user' => ['portal_owner', 'business_owner', 'manager'],
-            'branch' => ['portal_owner', 'business_owner'],
-            'supplier' => ['portal_owner', 'business_owner', 'manager', 'accountant'],
-            'purchase_order' => ['portal_owner', 'business_owner', 'manager', 'accountant'],
-            'goods_receipt' => ['portal_owner', 'business_owner', 'manager', 'accountant'],
-            'taxonomy' => ['portal_owner', 'business_owner', 'manager'],
-        ];
-
-        $allowedRoles = $rolePermissions[$resource] ?? [];
+        // Role lists live in config/permissions.php (single source of truth)
+        $allowedRoles = config("permissions.resources.{$resource}.roles", []);
         return $this->canPerformAction($resource, $action, $allowedRoles);
     }
 
@@ -297,28 +279,10 @@ class User extends Authenticatable
      */
     public function getAccessibleResources(): array
     {
-        $allResources = [
-            'customer' => 'Customers',
-            'delivery' => 'Deliveries', 
-            'product' => 'Products',
-            'inventory' => 'Inventory',
-            'subscription' => 'Subscriptions',
-            'counter_sale' => 'POS/Counter Sales',
-            'invoice' => 'Invoices',
-            'payment' => 'Payments',
-            'report' => 'Reports',
-            'user' => 'Users',
-            'branch' => 'Branches',
-            'supplier' => 'Suppliers',
-            'purchase_order' => 'Purchase Orders',
-            'goods_receipt' => 'Goods Receipts',
-            'taxonomy' => 'Taxonomy',
-        ];
-
         $accessible = [];
-        foreach ($allResources as $resource => $label) {
+        foreach (config('permissions.resources', []) as $resource => $meta) {
             if ($this->canAccessResource($resource)) {
-                $accessible[$resource] = $label;
+                $accessible[$resource] = $meta['label'];
             }
         }
 

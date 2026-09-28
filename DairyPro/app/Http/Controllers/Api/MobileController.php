@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
 use App\Models\Delivery;
+use App\Services\Inventory\StockMovementService;
 use App\Helpers\DateHelper;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,10 @@ use Carbon\Carbon;
 class MobileController extends Controller
 {
     use ApiResponse;
+
+    public function __construct(
+        private StockMovementService $stockService
+    ) {}
     /**
      * Get assigned deliveries for the authenticated delivery staff
      */
@@ -89,18 +94,19 @@ class MobileController extends Controller
 
             // Handle partial delivery
             if ($request->has('delivered_quantity')) {
-                $updateData['delivered_quantity'] = $request->delivered_quantity;
-                
+                $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
+
                 // Recalculate total amount based on delivered quantity
                 $updateData['total_amount'] = $request->delivered_quantity * $delivery->unit_price;
             }
 
             $delivery->update($updateData);
 
-            // If delivered, trigger stock deduction (via service)
+            // Deduct stock on delivered status - same atomic pattern as DeliveryController::handleStatusChange().
+            // If deduction fails (e.g. insufficient stock), the exception propagates and the outer
+            // catch rolls back the delivery status update.
             if ($request->status === DeliveryStatus::DELIVERED) {
-                // Stock deduction will be handled by StockMovementService
-                // This is just updating the delivery status
+                $this->stockService->deductForDelivery($delivery);
             }
 
             DB::commit();
@@ -175,8 +181,20 @@ class MobileController extends Controller
                     ];
 
                     if (isset($update['delivered_quantity'])) {
-                        $updateData['delivered_quantity'] = $update['delivered_quantity'];
+                        $updateData['delivered_package_count'] = (int) $update['delivered_quantity'];
                         $updateData['total_amount'] = $update['delivered_quantity'] * $delivery->unit_price;
+                    }
+
+                    // Deduct stock BEFORE persisting the status: each item is processed in its own
+                    // try/catch inside one outer transaction, so a deduction failure must leave the
+                    // delivery status unchanged for that item (otherwise it would be committed as
+                    // "delivered" with no stock movement).
+                    if ($update['status'] === DeliveryStatus::DELIVERED) {
+                        $delivery->status = DeliveryStatus::DELIVERED;
+                        if (isset($updateData['delivered_package_count'])) {
+                            $delivery->delivered_package_count = $updateData['delivered_package_count'];
+                        }
+                        $this->stockService->deductForDelivery($delivery); // throws -> caught -> item failed, status NOT saved
                     }
 
                     $delivery->update($updateData);
