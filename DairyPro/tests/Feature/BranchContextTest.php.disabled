@@ -1,0 +1,512 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+use Tests\TestHelpers;
+use App\Models\User;
+use App\Models\Branch;
+use App\Models\Business;
+use App\Models\Customer;
+use App\Models\Supplier;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Subcategory;
+use App\Models\ProductVariant;
+use App\Models\Subscription;
+use App\Models\Delivery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * Comprehensive tests for branch context validation across all controllers
+ * 
+ * Tests the critical multi-tenancy bug fix where controllers validate branch context
+ * but use the correct branch ID from request context instead of user's primary branch.
+ */
+class BranchContextTest extends TestCase
+{
+    use RefreshDatabase, TestHelpers;
+
+    protected $business;
+    protected $branch1;
+    protected $branch2;
+    protected $portalOwner;
+    protected $businessOwner;
+    protected $manager1;
+    protected $manager2;
+    protected $token;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('migrate');
+
+        // Create business
+        $this->business = $this->createBusiness();
+        
+        // Create two branches for the same business
+        $this->branch1 = $this->createBranch(['business_id' => $this->business->id, 'name' => 'Branch 1']);
+        $this->branch2 = $this->createBranch(['business_id' => $this->business->id, 'name' => 'Branch 2']);
+        
+        // Create users with different roles
+        $this->portalOwner = $this->createUser($this->branch1, ['portal_owner']);
+        $this->businessOwner = $this->createUser($this->branch1, ['business_owner']);
+        $this->manager1 = $this->createUser($this->branch1, ['manager']);
+        $this->manager2 = $this->createUser($this->branch2, ['manager']);
+    }
+
+    /**
+     * Create a business for testing
+     */
+    protected function createBusiness(): Business
+    {
+        return Business::create([
+            'business_name' => 'Test Business',
+            'business_code' => 'TB001',
+            'contact_person' => 'Test Owner',
+            'email' => 'owner@test.com',
+            'phone' => '9999901234',
+            'address' => '1 Test Street',
+            'business_type' => 'dairy',
+            'subscription_plan' => 'premium',
+            'subscription_status' => 'active',
+            'is_active' => true,
+        ]);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_customer_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/customers', [
+            'name' => 'Test Customer',
+            'phone' => '9876543210',
+            'address' => 'Test Address',
+            'customer_type' => 'retail',
+        ]);
+
+        // Debug the response
+        if ($response->getStatusCode() !== 201) {
+            dump('Response status: ' . $response->getStatusCode());
+            dump('Response content: ' . $response->getContent());
+        }
+        
+        $response->assertStatus(201);
+        
+        // Verify customer was created in branch2, not branch1 (user's primary branch)
+        $customer = Customer::where('phone', '9876543210')->first();
+        $this->assertNotNull($customer);
+        $this->assertEquals($this->branch2->id, $customer->branch_id);
+        $this->assertNotEquals($this->branch1->id, $customer->branch_id);
+    }
+
+    #[Test]
+    public function business_owner_can_create_supplier_in_different_branch()
+    {
+        $this->token = $this->businessOwner->createToken('test-token')->plainTextToken;
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/suppliers', [
+            'supplier_code' => 'SUP001',
+            'name' => 'Test Supplier',
+            'contact_person' => 'John Doe',
+            'phone' => '9876543211',
+            'address' => 'Supplier Address',
+            'supplier_type' => 'farmer',
+            'payment_terms' => 'cash',
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify supplier was created in branch2, not branch1
+        $supplier = Supplier::where('supplier_code', 'SUP001')->first();
+        $this->assertNotNull($supplier);
+        $this->assertEquals($this->branch2->id, $supplier->branch_id);
+        $this->assertNotEquals($this->branch1->id, $supplier->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_brand_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/products/brands', [
+            'name' => 'Test Brand',
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify brand was created in branch2, not branch1
+        $brand = Brand::where('name', 'Test Brand')->first();
+        $this->assertNotNull($brand);
+        $this->assertEquals($this->branch2->id, $brand->branch_id);
+        $this->assertNotEquals($this->branch1->id, $brand->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_category_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // First create a brand in branch2
+        $brand = Brand::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'name' => 'Test Brand for Category',
+        ]);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/products/categories', [
+            'name' => 'Test Category',
+            'brand_ids' => [$brand->id],
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify category was created in branch2, not branch1
+        $category = Category::where('name', 'Test Category')->first();
+        $this->assertNotNull($category);
+        $this->assertEquals($this->branch2->id, $category->branch_id);
+        $this->assertNotEquals($this->branch1->id, $category->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_subcategory_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Create brand and category in branch2
+        $brand = Brand::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'name' => 'Test Brand for Subcategory',
+        ]);
+
+        $category = Category::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'name' => 'Test Category for Subcategory',
+        ]);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/products/subcategories', [
+            'name' => 'Test Subcategory',
+            'category_id' => $category->id,
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify subcategory was created in branch2, not branch1
+        $subcategory = Subcategory::where('name', 'Test Subcategory')->first();
+        $this->assertNotNull($subcategory);
+        $this->assertEquals($this->branch2->id, $subcategory->branch_id);
+        $this->assertNotEquals($this->branch1->id, $subcategory->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_product_variant_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Create the full hierarchy in branch2
+        $brand = Brand::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'name' => 'Test Brand for Product',
+        ]);
+
+        $category = Category::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'name' => 'Test Category for Product',
+        ]);
+
+        $subcategory = Subcategory::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'category_id' => $category->id,
+            'name' => 'Test Subcategory for Product',
+        ]);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/products', [
+            'subcategory_id' => $subcategory->id,
+            'name' => 'Test Product Variant',
+            'content_unit' => 'liter',
+            'content_quantity' => 1.0,
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify product variant was created in branch2, not branch1
+        $productVariant = ProductVariant::where('name', 'Test Product Variant')->first();
+        $this->assertNotNull($productVariant);
+        $this->assertEquals($this->branch2->id, $productVariant->branch_id);
+        $this->assertNotEquals($this->branch1->id, $productVariant->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_subscription_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Create customer and product variant in branch2
+        $customer = Customer::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'customer_code' => 'CUST001',
+            'name' => 'Test Customer for Subscription',
+            'phone' => '9876543212',
+            'address' => 'Customer Address',
+            'customer_type' => 'retail',
+            'is_active' => true,
+        ]);
+        
+        // Set the authenticated user for audit trail
+        auth()->setUser($this->portalOwner);
+
+        $productVariant = $this->createProductVariant($this->branch2);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/subscriptions', [
+            'customer_id' => $customer->id,
+            'product_variant_id' => $productVariant->id,
+            'package_quantity' => 1,
+            'unit_price' => 50.00,
+            'delivery_schedule_type' => 'daily',
+            'price_type' => 'retail',
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify subscription was created in branch2, not branch1
+        $subscription = Subscription::where('customer_id', $customer->id)->first();
+        $this->assertNotNull($subscription);
+        $this->assertEquals($this->branch2->id, $subscription->branch_id);
+        $this->assertNotEquals($this->branch1->id, $subscription->branch_id);
+    }
+
+    #[Test]
+    public function portal_owner_can_create_delivery_in_different_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Set the authenticated user for audit trail
+        auth()->setUser($this->portalOwner);
+        
+        // Create customer and product variant in branch2
+        $customer = Customer::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch2->id,
+            'customer_code' => 'CUST002',
+            'name' => 'Test Customer for Delivery',
+            'phone' => '9876543213',
+            'address' => 'Customer Address',
+            'customer_type' => 'retail',
+            'is_active' => true,
+        ]);
+
+        $productVariant = $this->createProductVariant($this->branch2);
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/v1/deliveries', [
+            'customer_id' => $customer->id,
+            'product_variant_id' => $productVariant->id,
+            'quantity' => 2,
+            'unit_price' => 50.00,
+            'delivery_date' => now()->addDay()->toDateString(),
+            'delivery_slot' => 'morning',
+        ]);
+
+        $response->assertStatus(201);
+        
+        // Verify delivery was created in branch2, not branch1
+        $delivery = Delivery::where('customer_id', $customer->id)->first();
+        $this->assertNotNull($delivery);
+        $this->assertEquals($this->branch2->id, $delivery->branch_id);
+        $this->assertNotEquals($this->branch1->id, $delivery->branch_id);
+    }
+
+    #[Test]
+    public function manager_cannot_create_resources_in_different_branch()
+    {
+        // Manager1 is assigned to branch1, should not be able to create in branch2
+        $this->token = $this->manager1->createToken('test-token')->plainTextToken;
+
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Test Customer',
+            'phone' => '9876543214',
+            'address' => 'Test Address',
+            'customer_type' => 'retail',
+        ]);
+
+        $response->assertStatus(201);
+        
+        // For managers, even with branch context, they should create in their own branch
+        $customer = Customer::where('phone', '9876543214')->first();
+        $this->assertNotNull($customer);
+        $this->assertEquals($this->branch1->id, $customer->branch_id);
+        $this->assertNotEquals($this->branch2->id, $customer->branch_id);
+    }
+
+    #[Test]
+    public function branch_context_validation_fails_without_header()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Try to create customer without X-Branch-Context header
+        $response = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+        ])->postJson('/api/customers', [
+            'name' => 'Test Customer',
+            'phone' => '9876543215',
+            'address' => 'Test Address',
+            'customer_type' => 'retail',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors(['branch_context']);
+    }
+
+    #[Test]
+    public function multi_branch_isolation_is_maintained()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Create customer in branch1
+        $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch1->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Branch 1 Customer',
+            'phone' => '9876543216',
+            'address' => 'Branch 1 Address',
+            'customer_type' => 'retail',
+        ]);
+
+        // Create customer in branch2
+        $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Branch 2 Customer',
+            'phone' => '9876543217',
+            'address' => 'Branch 2 Address',
+            'customer_type' => 'retail',
+        ]);
+
+        // Verify customers are in correct branches
+        $customer1 = Customer::where('phone', '9876543216')->first();
+        $customer2 = Customer::where('phone', '9876543217')->first();
+
+        $this->assertEquals($this->branch1->id, $customer1->branch_id);
+        $this->assertEquals($this->branch2->id, $customer2->branch_id);
+        $this->assertNotEquals($customer1->branch_id, $customer2->branch_id);
+    }
+
+    #[Test]
+    public function phone_uniqueness_is_scoped_to_branch()
+    {
+        $this->token = $this->portalOwner->createToken('test-token')->plainTextToken;
+
+        // Create customer with same phone in branch1
+        $response1 = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch1->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Customer in Branch 1',
+            'phone' => '9876543218',
+            'address' => 'Branch 1 Address',
+            'customer_type' => 'retail',
+        ]);
+
+        $response1->assertStatus(201);
+
+        // Create customer with same phone in branch2 - should succeed
+        $response2 = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch2->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Customer in Branch 2',
+            'phone' => '9876543218',
+            'address' => 'Branch 2 Address',
+            'customer_type' => 'retail',
+        ]);
+
+        $response2->assertStatus(201);
+
+        // Try to create another customer with same phone in branch1 - should fail
+        $response3 = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $this->token,
+            'X-Branch-Context' => $this->branch1->id,
+        ])->postJson('/api/customers', [
+            'name' => 'Another Customer in Branch 1',
+            'phone' => '9876543218',
+            'address' => 'Branch 1 Address',
+            'customer_type' => 'retail',
+        ]);
+
+        $response3->assertStatus(422);
+        $response3->assertJsonValidationErrors(['phone']);
+    }
+
+    /**
+     * Helper method to create a product variant for testing
+     */
+    protected function createProductVariant(Branch $branch): ProductVariant
+    {
+        $brand = Brand::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $branch->id,
+            'name' => 'Test Brand ' . rand(1000, 9999),
+        ]);
+
+        $category = Category::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $branch->id,
+            'name' => 'Test Category ' . rand(1000, 9999),
+        ]);
+
+        $subcategory = Subcategory::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $branch->id,
+            'category_id' => $category->id,
+            'name' => 'Test Subcategory ' . rand(1000, 9999),
+        ]);
+
+        return ProductVariant::create([
+            'business_id' => $this->business->id,
+            'branch_id' => $branch->id,
+            'subcategory_id' => $subcategory->id,
+            'sku' => 'TEST-' . rand(10000, 99999),
+            'name' => 'Test Product ' . rand(1000, 9999),
+            'content_unit' => 'liter',
+            'content_quantity' => 1.0,
+            'is_active' => true,
+        ]);
+    }
+}

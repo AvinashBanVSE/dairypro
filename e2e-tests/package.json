@@ -1,0 +1,43 @@
+{
+  "name": "dairypro-e2e-tests",
+  "version": "1.0.0",
+  "description": "End-to-end testing suite for DairyPro using Playwright",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed --workers=1",
+    "test:ui": "playwright test --ui",
+    "test:debug": "playwright test --debug",
+    "test:chrome": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:all": "playwright test --project=chromium --project=firefox --project=webkit",
+    "test:api": "playwright test tests/api/",
+    "test:frontend": "playwright test tests/frontend/",
+    "test:multi-tenant": "playwright test tests/multi-tenant/",
+    "test:basic": "playwright test tests/basic-flow.spec.ts --headed --workers=1",
+    "test:basic:debug": "playwright test tests/basic-flow.spec.ts --debug",
+    "test:sequential": "playwright test --workers=1",
+    "report": "playwright show-report",
+    "codegen": "playwright codegen http://localhost:3000",
+    "install": "playwright install"
+  },
+  "keywords": [
+    "playwright",
+    "e2e",
+    "testing",
+    "automation",
+    "dairy",
+    "multi-tenant"
+  ],
+  "author": "DairyPro Development Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.40.0",
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1"
+  }
+}

@@ -1,0 +1,33 @@
+# Node modules
+node_modules/
+
+# Test results
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Environment
+.env
+.env.local
+
+# Playwright browsers
+/ms-playwright/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Screenshots and videos (optional - comment out if you want to commit them)
+/test-results/**/*.png
+/test-results/**/*.webm

@@ -1,0 +1,43 @@
+# Root-level .gitignore for the DairyPro monorepo (repo root: F:\DairyPro)
+# Backend (Laravel) ignore rules live in DairyPro/.gitignore and are NOT duplicated here.
+
+# --- Database backups (large, changing, not for git) ---
+backups/
+
+# --- Local tooling / agent state ---
+.playwright-mcp/
+.qwen/
+
+# --- Dependencies (any location) ---
+**/node_modules/
+**/vendor/
+
+# --- Environment files (any location) ---
+# .env / .env.* carry real secrets and are never committed.
+# .env.example and .env.testing are committed configuration templates, so re-included.
+.env
+.env.*
+!.env.example
+!.env.testing
+
+# --- Build / dist output (any location) ---
+**/build/
+**/dist/
+
+# --- Android-specific build artifacts (DairyProApp/) ---
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# --- OS / editor junk ---
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+.fleet/
+.nova/
+.zed/
+
+# --- Logs (any location) ---
+*.log
