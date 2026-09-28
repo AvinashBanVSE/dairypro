@@ -516,15 +516,21 @@ class DeliveryController extends Controller
             'delivery_note' => 'sometimes|string|max:500',
         ]);
 
+        // Update fields BEFORE status handling: handleStatusChange() deducts stock via
+        // deductForDelivery($delivery->fresh()), so delivered_package_count must be
+        // persisted first for partial deliveries to deduct the correct quantity.
+        $updateData = $request->only(['gps_latitude', 'gps_longitude', 'delivery_note']);
+        if ($request->has('delivered_quantity')) {
+            // Wire field stays 'delivered_quantity' (API contract);
+            // map internally to the real column 'delivered_package_count' (same pattern as MobileController)
+            $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
+        }
+        $delivery->update($updateData);
+
         // Handle status changes with business logic
         if ($request->has('status') && $request->status !== $delivery->status) {
-            $this->handleStatusChange($delivery, $request->status, $request);
+            $this->handleStatusChange($delivery->fresh(), $request->status, $request);
         }
-
-        // Update other fields
-        $delivery->update($request->only([
-            'delivered_quantity', 'gps_latitude', 'gps_longitude', 'delivery_note'
-        ]));
 
         if ($request->has('gps_latitude') && $request->has('gps_longitude')) {
             $delivery->update(['gps_captured' => true]);
@@ -934,8 +940,13 @@ class DeliveryController extends Controller
             'delivery_note' => 'sometimes|nullable|string|max:500',
         ]);
 
-        // Update fields before status handling (for accurate amounts)
-        $delivery->update($request->only(['delivered_quantity', 'gps_latitude', 'gps_longitude', 'delivery_note']));
+        // Update fields before status handling (for accurate amounts).
+        // Map wire field 'delivered_quantity' -> real column 'delivered_package_count'
+        $updateData = $request->only(['gps_latitude', 'gps_longitude', 'delivery_note']);
+        if ($request->has('delivered_quantity')) {
+            $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
+        }
+        $delivery->update($updateData);
         if ($request->has('gps_latitude') || $request->has('gps_longitude')) {
             $delivery->update(['gps_captured' => !is_null($request->gps_latitude) && !is_null($request->gps_longitude)]);
         }
@@ -1027,7 +1038,7 @@ class DeliveryController extends Controller
                 status,
                 COUNT(*) as count,
                 SUM(total_amount) as total_amount,
-                SUM(CASE WHEN delivered_quantity IS NOT NULL THEN delivered_quantity * unit_price ELSE total_amount END) as actual_amount
+                SUM(CASE WHEN delivered_package_count IS NOT NULL THEN delivered_package_count * unit_price ELSE total_amount END) as actual_amount
             ')
             ->groupBy(['delivery_slot', 'status'])
             ->get();
