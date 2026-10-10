@@ -36,7 +36,7 @@ class TaxonomyPolicy
     public function view(User $user, $taxonomyItem): bool
     {
         // Business Owner can view all taxonomy items
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $taxonomyItem)) {
             return true;
         }
 
@@ -64,7 +64,7 @@ class TaxonomyPolicy
     public function update(User $user, $taxonomyItem): bool
     {
         // Business Owner can update all taxonomy items
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $taxonomyItem)) {
             return true;
         }
 
@@ -86,7 +86,7 @@ class TaxonomyPolicy
     public function delete(User $user, $taxonomyItem): bool
     {
         // Business Owner can delete all taxonomy items
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $taxonomyItem)) {
             return true;
         }
 
@@ -187,5 +187,24 @@ class TaxonomyPolicy
     {
         // Only Business Owner and Manager can reorder
         return $user->hasAnyRole(['business_owner', 'manager', 'portal_owner']);
+    }
+
+    /**
+     * Portal owners manage any taxonomy item; business owners are restricted to
+     * items of their own business (audit C3). Global items without a business_id
+     * remain shared.
+     */
+    private function canManage(User $user, $taxonomyItem): bool
+    {
+        if ($user->hasRole('portal_owner')) {
+            return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return !isset($taxonomyItem->business_id)
+                || $taxonomyItem->business_id === $user->business_id;
+        }
+
+        return false;
     }
 }

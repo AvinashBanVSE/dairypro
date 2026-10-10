@@ -10,6 +10,9 @@ use App\Models\Delivery;
 use App\Models\Inventory;
 use App\Models\Branch;
 use App\Models\Supplier;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Subcategory;
 use App\Models\ProductVariant;
 use App\Models\Subscription;
 use App\Models\CounterSale;
@@ -53,9 +56,12 @@ class AuthServiceProvider extends ServiceProvider
         Payment::class => PaymentPolicy::class,
         SupplierMonthlyStatement::class => SupplierMonthlyStatementPolicy::class,
         SupplierMonthlyPayment::class => SupplierMonthlyPaymentPolicy::class,
-        // TaxonomyPolicy spans Brand/Category/Subcategory; registered under Brand so
-        // $this->authorize('createBrand', Brand::class) style calls resolve
+        // TaxonomyPolicy spans Brand/Category/Subcategory; each model must be
+        // registered explicitly so $this->authorize('createBrand', Brand::class)
+        // style calls resolve to the policy.
         Brand::class => TaxonomyPolicy::class,
+        Category::class => TaxonomyPolicy::class,
+        Subcategory::class => TaxonomyPolicy::class,
     ];
 
     /**

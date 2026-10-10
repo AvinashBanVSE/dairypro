@@ -2,15 +2,14 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class RoleBasedAccessTest extends TestCase
 {
@@ -22,7 +21,7 @@ class RoleBasedAccessTest extends TestCase
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
     }
 
@@ -71,9 +70,8 @@ class RoleBasedAccessTest extends TestCase
         $customer = $this->createCustomer($this->branch);
         $response = $this->getJson("/api/v1/customers/{$customer->id}/ledger");
 
-        // Should return 403 Forbidden (if middleware implemented)
-        // Or should not show financial details
-        // Implementation may vary based on middleware
+        // Delivery staff must be denied access to financial ledger data.
+        $response->assertStatus(403);
     }
 
     #[Test]
@@ -88,10 +86,11 @@ class RoleBasedAccessTest extends TestCase
 
         // Try to assign delivery
         $response = $this->postJson("/api/v1/deliveries/{$delivery->id}/assign", [
-            'assigned_to' => $this->user->id ?? $accountant->id,
+            'assigned_to' => $accountant->id,
         ]);
 
-        // Should return 403 Forbidden (if middleware implemented)
+        // Assignment is a management function: accountants must be denied.
+        $response->assertStatus(403);
     }
 
     #[Test]

@@ -353,7 +353,7 @@ class DeliveryPolicy
      * @param User $user The authenticated user attempting to update status
      * @param Delivery $delivery The delivery being updated
      * @return bool True if this delivery is assigned to the user
-     * @see DeliveryController::updateStatus() for mobile app implementation
+     * @see MobileController::updateDeliveryStatus() for mobile app implementation
      */
     public function updateStatus(User $user, Delivery $delivery): bool
     {

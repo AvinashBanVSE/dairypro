@@ -38,6 +38,13 @@ class PortalOwnerContextScope implements Scope
             if (!$businessId && isset($user->business_id)) {
                 $businessId = $user->business_id;
             }
+            // SECURITY (audit C3): never honour a context that points to another
+            // business. The middleware already locks the attribute, this is a
+            // defensive second layer in case the scope runs without middleware.
+            if (isset($user->business_id) && $businessId !== $user->business_id) {
+                $businessId = $user->business_id;
+                $branchId = null;
+            }
             // DO NOT auto-set branchId for business owners
             // They must explicitly send X-Branch-Context header to enter Branch Mode
             // Without it, they stay in Business Mode (viewing all branches)

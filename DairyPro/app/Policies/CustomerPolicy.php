@@ -245,9 +245,13 @@ class CustomerPolicy
             return false;
         }
 
-        // Portal owners and business owners can view all ledgers
-        if ($user->hasAnyRole(['portal_owner', 'business_owner'])) {
+        // Portal owners can view all ledgers; business owners only their own business (audit C3)
+        if ($user->hasRole('portal_owner')) {
             return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return $customer->business_id === $user->business_id;
         }
 
         // Others can view ledgers from their branch

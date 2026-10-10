@@ -3,22 +3,19 @@
 namespace Tests\Feature;
 
 use Tests\TestCase;
+use Tests\TestHelpers;
 use App\Models\User;
 use App\Models\Branch;
-use App\Models\UserRole;
 use App\Models\Customer;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
 use App\Models\ProductVariant;
-use App\Models\ProductPrice;
-use App\Models\Subscription;
 use App\Models\Delivery;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 
 class MobileApiTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, TestHelpers;
 
     protected $branch;
     protected $deliveryStaff;
@@ -31,76 +28,39 @@ class MobileApiTest extends TestCase
         parent::setUp();
         $this->artisan('migrate');
 
-        $this->branch = Branch::create([
-            'name' => 'Main Branch',
-            'code' => 'MB001',
-        ]);
-
-        $this->deliveryStaff = User::create([
-            'branch_id' => $this->branch->id,
-            'name' => 'Delivery Staff',
+        $this->branch = $this->createBranch();
+        $this->deliveryStaff = $this->createUser($this->branch, ['delivery_staff'], [
             'phone' => '9876543210',
-            'password' => bcrypt('password'),
-            'is_active' => true,
         ]);
-
-        UserRole::create(['user_id' => $this->deliveryStaff->id, 'role' => 'delivery_staff']);
-
         $this->token = $this->deliveryStaff->createToken('mobile-token')->plainTextToken;
 
-        $this->customer = Customer::create([
-            'branch_id' => $this->branch->id,
-            'customer_code' => 'CUST001',
-            'name' => 'Test Customer',
-            'phone' => '9876543220',
-            'address' => '123 Main Street',
-            'customer_type' => 'retail',
-            'is_active' => true,
-        ]);
+        // Keep the test guard in sync with the token user so createCustomer()
+        // does not spin up a temp history user (which would desync Auth from the token).
+        Auth::setUser($this->deliveryStaff);
 
-        $brand = Brand::create(['name' => 'Amul']);
-        $category = Category::create(['brand_id' => $brand->id, 'name' => 'Milk']);
-        $subcategory = Subcategory::create(['category_id' => $category->id, 'name' => 'Cow Milk']);
-        
-        $this->product = ProductVariant::create([
-            'subcategory_id' => $subcategory->id,
-            'sku' => 'AMUL-COW-1L',
-            'name' => '1 Liter Pouch',
-            'unit' => 'liter',
-            'quantity_per_unit' => 1.0,
-            'is_active' => true,
-        ]);
+        $this->customer = $this->createCustomer($this->branch);
+        $this->product = $this->createProduct();
+        $this->createPrice($this->product, $this->deliveryStaff);
+        $this->createInventory($this->branch, $this->product, 1000.0);
 
-        ProductPrice::create([
-            'product_variant_id' => $this->product->id,
-            'price_type' => 'retail',
-            'price' => 60.00,
-            'effective_from' => '2025-06-01',
-            'created_by' => $this->deliveryStaff->id,
-        ]);
+        // Mobile app sends business/branch context headers
+        $this->withHeader('X-Business-Context', $this->branch->business_id);
+        $this->withHeader('X-Branch-Context', $this->branch->id);
     }
 
     #[Test]
     public function assigned_deliveries_includes_payment_status_without_amounts()
     {
         // Clarification #1: Payment visibility for delivery staff
-        
-        $subscription = Subscription::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+
+        $subscription = $this->createSubscription($this->customer, $this->product, [
             'billing_type' => 'prepaid',
             'delivery_slot' => 'morning',
-            'delivery_days' => ['mon' => true, 'tue' => true, 'wed' => true, 'thu' => true, 'fri' => true, 'sat' => true, 'sun' => false],
-            'start_date' => now()->toDateString(),
             'is_active' => true,
         ]);
 
-        $delivery = Delivery::create([
+        $delivery = $this->createDelivery($this->customer, $this->product, [
             'subscription_id' => $subscription->id,
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),
@@ -114,14 +74,18 @@ class MobileApiTest extends TestCase
         ])->getJson('/api/v1/mobile/deliveries/assigned');
 
         $response->assertStatus(200);
-        
-        $deliveryData = $response->json('data.0');
-        
-        // Should have payment_status
+
+        $deliveries = $response->json('data');
+        $this->assertCount(1, $deliveries);
+        $deliveryData = $deliveries[0];
+
+        // Should have payment_status and flattened customer/product fields
         $this->assertArrayHasKey('payment_status', $deliveryData);
         $this->assertEquals('Prepaid', $deliveryData['payment_status']);
-        
-        // Should NOT expose amounts or balances
+        $this->assertEquals($this->customer->name, $deliveryData['customer_name']);
+        $this->assertEquals($this->product->name, $deliveryData['product_name']);
+
+        // Should NOT expose amounts or balances beyond the delivery total
         $this->assertArrayNotHasKey('customer_balance', $deliveryData);
     }
 
@@ -129,11 +93,9 @@ class MobileApiTest extends TestCase
     public function update_status_accepts_partial_delivered_quantity()
     {
         // Clarification #8: Partial delivery support
-        
-        $delivery = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 2.0, // Ordered 2L
+
+        $delivery = $this->createDelivery($this->customer, $this->product, [
+            'package_quantity' => 2, // Ordered 2 packages
             'unit_price' => 60.00,
             'total_amount' => 120.00,
             'delivery_date' => now()->toDateString(),
@@ -146,16 +108,18 @@ class MobileApiTest extends TestCase
             'Authorization' => 'Bearer ' . $this->token,
         ])->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
-            'delivered_quantity' => 1.0, // Only delivered 1L
+            'delivered_quantity' => 1, // Only delivered 1 of 2 packages
             'gps_latitude' => 28.6139,
             'gps_longitude' => 77.2090,
-            'delivery_note' => 'Customer only needed 1L',
+            'gps_captured' => true,
+            'delivery_note' => 'Customer only needed 1 package',
         ]);
 
         $response->assertStatus(200);
-        
+
         $delivery->refresh();
-        $this->assertEquals(1.0, $delivery->delivered_quantity);
+        $this->assertEquals(1, $delivery->delivered_package_count);
+        $this->assertTrue($delivery->isPartialDelivery());
         $this->assertEquals('delivered', $delivery->status);
         $this->assertTrue($delivery->gps_captured);
     }
@@ -164,11 +128,8 @@ class MobileApiTest extends TestCase
     public function update_status_accepts_null_gps()
     {
         // Clarification #9: GPS nullable with timeout
-        
-        $delivery = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+
+        $delivery = $this->createDelivery($this->customer, $this->product, [
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),
@@ -198,10 +159,7 @@ class MobileApiTest extends TestCase
     #[Test]
     public function batch_sync_processes_multiple_updates()
     {
-        $delivery1 = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+        $delivery1 = $this->createDelivery($this->customer, $this->product, [
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),
@@ -210,10 +168,7 @@ class MobileApiTest extends TestCase
             'assigned_to' => $this->deliveryStaff->id,
         ]);
 
-        $delivery2 = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+        $delivery2 = $this->createDelivery($this->customer, $this->product, [
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),
@@ -241,10 +196,9 @@ class MobileApiTest extends TestCase
         ]);
 
         $response->assertStatus(200);
-        
-        $results = $response->json('data');
-        $this->assertEquals(2, $results['success']);
-        $this->assertEquals(0, $results['failed']);
+
+        $this->assertEquals(2, $response->json('data.successful'));
+        $this->assertEquals(0, $response->json('data.failed'));
 
         $delivery1->refresh();
         $delivery2->refresh();
@@ -256,20 +210,12 @@ class MobileApiTest extends TestCase
     #[Test]
     public function staff_only_sees_their_assigned_deliveries()
     {
-        $otherStaff = User::create([
-            'branch_id' => $this->branch->id,
-            'name' => 'Other Staff',
+        $otherStaff = $this->createUser($this->branch, ['delivery_staff'], [
             'phone' => '9876543211',
-            'password' => bcrypt('password'),
-            'is_active' => true,
         ]);
-        UserRole::create(['user_id' => $otherStaff->id, 'role' => 'delivery_staff']);
 
         // Delivery assigned to current staff
-        $myDelivery = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+        $myDelivery = $this->createDelivery($this->customer, $this->product, [
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),
@@ -279,10 +225,7 @@ class MobileApiTest extends TestCase
         ]);
 
         // Delivery assigned to other staff
-        $otherDelivery = Delivery::create([
-            'customer_id' => $this->customer->id,
-            'product_variant_id' => $this->product->id,
-            'quantity' => 1.0,
+        $otherDelivery = $this->createDelivery($this->customer, $this->product, [
             'unit_price' => 60.00,
             'total_amount' => 60.00,
             'delivery_date' => now()->toDateString(),

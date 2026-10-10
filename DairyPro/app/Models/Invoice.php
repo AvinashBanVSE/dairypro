@@ -3,11 +3,11 @@
 namespace App\Models;
 
 use App\Enums\InvoiceStatus;
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Invoice extends Model
 {
@@ -22,6 +22,8 @@ class Invoice extends Model
         'billing_period_start',
         'billing_period_end',
         'total_amount',
+        'tax_amount',
+        'gst_rate',
         'paid_amount',
         'balance',
         'status',
@@ -33,6 +35,8 @@ class Invoice extends Model
         'billing_period_start' => 'date',
         'billing_period_end' => 'date',
         'total_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'gst_rate' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'balance' => 'decimal:2',
         'issued_at' => 'datetime',
@@ -43,10 +47,18 @@ class Invoice extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
-        
+        static::addGlobalScope(new PortalOwnerContextScope);
+
         // business_id must be explicitly set by controllers
         // This ensures proper multi-tenancy enforcement at the application layer
+    }
+
+    /**
+     * Get the business this invoice belongs to
+     */
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
     }
 
     /**
@@ -94,7 +106,7 @@ class Invoice extends Model
      */
     public function isOverdue(): bool
     {
-        return $this->due_date && $this->due_date < now()->toDateString() && !$this->isFullyPaid();
+        return $this->due_date && $this->due_date < now()->toDateString() && ! $this->isFullyPaid();
     }
 
     /**

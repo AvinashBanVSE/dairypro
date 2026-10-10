@@ -45,11 +45,11 @@ echo [STARTING] Launching fresh servers...
 
 REM Start Backend (Laravel) in a new window
 echo [1/2] Starting Backend Server (Laravel)...
-start "DairyPro Backend" cmd /k "cd /d C:\xampp\htdocs\DairyPro\DairyPro && php artisan serve"
+start "DairyPro Backend" cmd /k "cd /d F:\DairyPro\DairyPro && php artisan serve"
 
 REM Start Frontend (React) in a new window
 echo [2/2] Starting Frontend Server (React)...
-start "DairyPro Frontend" cmd /k "cd /d C:\xampp\htdocs\DairyPro\frontend && npm run dev"
+start "DairyPro Frontend" cmd /k "cd /d F:\DairyPro\frontend && npm run dev"
 
 echo.
 echo ============================================

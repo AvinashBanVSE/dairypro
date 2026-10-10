@@ -535,6 +535,23 @@
     </style>
 </head>
 <body>
+    @php
+        $biz = $invoice->business;
+        $bizSettings = $biz ? ($biz->settings ?? []) : [];
+        $companyName = $biz->business_name ?? '';
+        $companyTagline = $bizSettings['tagline'] ?? 'Fresh Dairy Products & Quality Service';
+        $companyAddress = $biz->address ?? '';
+        $companyPhone = $biz->phone ?? '';
+        $companyEmail = $biz->email ?? '';
+        $gstin = $bizSettings['gstin'] ?? null;
+        $upi = $bizSettings['upi'] ?? null;
+        $bank = $bizSettings['bank'] ?? [];
+        $bankName = $bank['name'] ?? null;
+        $bankAccount = $bank['account'] ?? null;
+        $bankIfsc = $bank['ifsc'] ?? null;
+        $taxAmount = (float) $invoice->tax_amount;
+        $gstRate = $invoice->gst_rate;
+    @endphp
     <div class="invoice-container">
         <!-- Header -->
         <div class="header">
@@ -542,12 +559,17 @@
                 <div class="company-section">
                     <div class="company-info">
                         <div class="company-logo">🥛</div>
-                        <div class="company-name">YOUR DAIRY NAME</div>
-                        <div class="company-tagline">Fresh Dairy Products & Quality Service</div>
+                        <div class="company-name">{{ $companyName ?: '—' }}</div>
+                        <div class="company-tagline">{{ $companyTagline }}</div>
                         <div class="company-address">
-                            123 Dairy Street, Milk City, MC 123456<br>
-                            Phone: +91-9876543210 | Email: info@yourdairy.com<br>
-                            GSTIN: 12ABCDE1234F1Z5 | UPI: yourdairy@upi
+                            @if($companyAddress){{ $companyAddress }}<br>@endif
+                            @if($companyPhone || $companyEmail)
+                                @if($companyPhone)Phone: {{ $companyPhone }}@endif
+                                @if($companyPhone && $companyEmail) | @endif
+                                @if($companyEmail)Email: {{ $companyEmail }}@endif
+                                <br>
+                            @endif
+                            @if($gstin)GSTIN: {{ $gstin }}@endif
                         </div>
                     </div>
                     
@@ -655,35 +677,29 @@
                 <div class="section-title">Payment Summary</div>
                 <table class="summary-table">
                     <tr>
-                        <td class="summary-label">Subtotal (before tax)</td>
+                        <td class="summary-label">Subtotal</td>
                         <td class="summary-amount">₹{{ number_format($grandTotal, 2) }}</td>
                     </tr>
-                    <tr>
-                        <td class="summary-label">GST @ 5%</td>
-                        <td class="summary-amount">₹{{ number_format($grandTotal * 0.05, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="summary-label">GST @ 12%</td>
-                        <td class="summary-amount">₹{{ number_format($grandTotal * 0.12, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="summary-label">Total (including tax)</td>
-                        <td class="summary-amount">₹{{ number_format($grandTotal * 1.17, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="summary-label">Discount/Returns</td>
-                        <td class="summary-amount">- ₹0.00</td>
-                    </tr>
+                    @if($taxAmount > 0 && $gstRate)
+                        <tr>
+                            <td class="summary-label">GST @ {{ rtrim(rtrim(number_format((float) $gstRate, 2), '0'), '.') }}%</td>
+                            <td class="summary-amount">₹{{ number_format($taxAmount, 2) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="summary-label">Total (including tax)</td>
+                            <td class="summary-amount">₹{{ number_format((float) $invoice->total_amount, 2) }}</td>
+                        </tr>
+                    @endif
                     <tr class="total-row">
                         <td class="summary-label">Grand Total Payable</td>
-                        <td class="summary-amount">₹{{ number_format($grandTotal * 1.17, 2) }}</td>
+                        <td class="summary-amount">₹{{ number_format((float) $invoice->total_amount, 2) }}</td>
                     </tr>
                 </table>
             </div>
-            
+
             <!-- Amount in Words -->
             <div class="amount-words">
-                <strong>Amount in Words:</strong> "Rupees {{ ucwords(strtolower(\App\Helpers\NumberToWordsHelper::convert($grandTotal * 1.17))) }} only"
+                <strong>Amount in Words:</strong> "Rupees {{ ucwords(strtolower(\App\Helpers\NumberToWordsHelper::convert((float) $invoice->total_amount))) }} only"
             </div>
             
             <!-- Payment Section with QR Code -->
@@ -693,11 +709,20 @@
                     <div class="payment-methods">
                         <div class="payment-method">
                             <h4>Bank Transfer</h4>
-                            <p>Account: 1234567890<br>IFSC: ABCD0123456<br>Bank: SBI</p>
+                            <p>
+                                @if($bankName)Bank: {{ $bankName }}<br>@endif
+                                @if($bankAccount)Account: {{ $bankAccount }}<br>@endif
+                                @if($bankIfsc)IFSC: {{ $bankIfsc }}<br>@endif
+                                @if(!$bankName && !$bankAccount && !$bankIfsc)—@endif
+                            </p>
                         </div>
                         <div class="payment-method">
                             <h4>UPI Payment</h4>
-                            <p>UPI ID: yourdairy@upi<br>Phone: +91-9876543210<br>Scan QR Code</p>
+                            <p>
+                                @if($upi)UPI ID: {{ $upi }}<br>@endif
+                                @if($companyPhone)Phone: {{ $companyPhone }}<br>@endif
+                                @if($upi)Scan QR Code@else—@endif
+                            </p>
                         </div>
                     </div>
                     <div style="margin-top: 20px; padding: 15px; background: white; border-radius: 8px; border: 1px solid #dee2e6;">
@@ -709,7 +734,7 @@
                         </p>
                     </div>
                 </div>
-                
+
                 <div class="qr-section">
                     <div class="qr-code">
                         <div style="text-align: center;">
@@ -718,9 +743,9 @@
                         </div>
                     </div>
                     <div class="qr-text">
-                        <strong>Scan to Pay</strong><br>
-                        UPI: yourdairy@upi<br>
-                        Amount: ₹{{ number_format($grandTotal * 1.17, 2) }}
+                        @if($upi)<strong>Scan to Pay</strong><br>
+                        UPI: {{ $upi }}<br>@endif
+                        Amount: ₹{{ number_format((float) $invoice->total_amount, 2) }}
                     </div>
                 </div>
             </div>
@@ -731,10 +756,9 @@
             <div class="footer-content">
                 <div class="footer-section">
                     <h4>Contact Information</h4>
-                    <p>Phone: +91-9876543210</p>
-                    <p>Email: billing@yourdairy.com</p>
-                    <p>Website: www.yourdairy.com</p>
-                    <p>GSTIN: 12ABCDE1234F1Z5</p>
+                    @if($companyPhone)<p>Phone: {{ $companyPhone }}</p>@endif
+                    @if($companyEmail)<p>Email: {{ $companyEmail }}</p>@endif
+                    @if($gstin)<p>GSTIN: {{ $gstin }}</p>@endif
                 </div>
                 
                 <div class="footer-section">
@@ -747,7 +771,7 @@
                 
                 <div class="footer-section">
                     <h4>Service Areas</h4>
-                    <p>Milk City & Surrounding Areas</p>
+                    @if($companyAddress)<p>{{ Str::limit($companyAddress, 80) }}</p>@else<p>—</p>@endif
                     <p>Free Delivery within 5km</p>
                     <p>Express Delivery Available</p>
                     <p>Bulk Orders Welcome</p>

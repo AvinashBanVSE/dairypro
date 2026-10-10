@@ -2,34 +2,37 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\ProductVariant;
 use App\Models\Subscription;
-use App\Models\Delivery;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class ScheduledJobsTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
@@ -42,7 +45,7 @@ class ScheduledJobsTest extends TestCase
     public function generate_tomorrow_deliveries_command_exists()
     {
         $result = Artisan::call('deliveries:generate-tomorrow');
-        
+
         // Command should execute without error
         $this->assertEquals(0, $result);
     }
@@ -51,7 +54,7 @@ class ScheduledJobsTest extends TestCase
     public function auto_assign_tomorrow_deliveries_command_exists()
     {
         $result = Artisan::call('deliveries:auto-assign-tomorrow');
-        
+
         $this->assertEquals(0, $result);
     }
 
@@ -59,7 +62,7 @@ class ScheduledJobsTest extends TestCase
     public function stock_check_next_day_alert_command_exists()
     {
         $result = Artisan::call('stock:check-next-day-alert');
-        
+
         $this->assertEquals(0, $result);
     }
 
@@ -67,7 +70,7 @@ class ScheduledJobsTest extends TestCase
     public function generate_monthly_invoices_command_exists()
     {
         $result = Artisan::call('invoices:generate-monthly');
-        
+
         $this->assertEquals(0, $result);
     }
 
@@ -75,7 +78,7 @@ class ScheduledJobsTest extends TestCase
     public function backup_create_command_exists()
     {
         $result = Artisan::call('backup:create');
-        
+
         // May fail if pg_dump not available, but command should exist
         $this->assertIsInt($result);
     }
@@ -84,7 +87,7 @@ class ScheduledJobsTest extends TestCase
     public function backup_clean_command_exists()
     {
         $result = Artisan::call('backup:clean');
-        
+
         $this->assertEquals(0, $result);
     }
 
@@ -206,8 +209,8 @@ class ScheduledJobsTest extends TestCase
     #[Test]
     public function stock_alert_triggers_when_insufficient()
     {
-        // Set stock to 80L
-        $this->createInventory($this->branch, $this->product, 80.0);
+        // Set stock to 80 packages
+        $this->createInventory($this->branch, $this->product, 80);
 
         // Create deliveries for tomorrow requiring 95 packages
         for ($i = 0; $i < 95; $i++) {
@@ -218,11 +221,11 @@ class ScheduledJobsTest extends TestCase
             ]);
         }
 
-        // Run stock alert command
-        Artisan::call('stock:check-next-day-alert');
-
-        // Command should execute successfully
-        // Actual alert logic tested in service tests
+        // Run stock alert command: tomorrow's requirement (95) exceeds stock (80),
+        // so the command must detect the shortage and report it.
+        $this->artisan('stock:check-next-day-alert')
+            ->expectsOutputToContain('Stock alerts for')
+            ->assertSuccessful();
     }
 
     #[Test]
@@ -235,7 +238,7 @@ class ScheduledJobsTest extends TestCase
             'billing_type' => 'postpaid',
             'is_active' => true,
         ]);
-        
+
         for ($day = 1; $day <= 5; $day++) {
             Delivery::create([
                 'customer_id' => $this->customer->id,
@@ -243,7 +246,7 @@ class ScheduledJobsTest extends TestCase
                 'package_quantity' => 1,
                 'unit_price' => 60.00,
                 'total_amount' => 60.00,
-                'delivery_date' => $lastMonth->format('Y-m') . "-{$day}",
+                'delivery_date' => $lastMonth->format('Y-m')."-{$day}",
                 'delivery_slot' => 'morning',
                 'status' => 'delivered',
             ]);

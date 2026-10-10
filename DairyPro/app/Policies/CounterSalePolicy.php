@@ -36,7 +36,7 @@ class CounterSalePolicy
     public function view(User $user, CounterSale $sale): bool
     {
         // Business Owner can view all counter sales
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $sale)) {
             return true;
         }
 
@@ -73,7 +73,7 @@ class CounterSalePolicy
         }
 
         // Business Owner can update all counter sales
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $sale)) {
             return true;
         }
 
@@ -98,7 +98,7 @@ class CounterSalePolicy
         // Only Business Owner and Manager can void sales
         if ($user->hasAnyRole(['business_owner', 'manager', 'portal_owner'])) {
             // Business Owner can void any sale
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $sale)) {
                 return true;
             }
 
@@ -135,7 +135,7 @@ class CounterSalePolicy
         // Business Owner, Manager, Counter Staff can process payment
         if ($user->hasAnyRole(['business_owner', 'manager', 'portal_owner'])) {
             // Business Owner can process payment for any sale
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $sale)) {
                 return true;
             }
 
@@ -146,6 +146,23 @@ class CounterSalePolicy
         // Counter Staff can only process payment for their own sales
         if ($user->hasRole('counter_staff')) {
             return $sale->sold_by === $user->id;
+        }
+
+        return false;
+    }
+
+    /**
+     * Portal owners manage any counter sale; business owners are restricted to
+     * sales of their own business (audit C3).
+     */
+    private function canManage(User $user, CounterSale $sale): bool
+    {
+        if ($user->hasRole('portal_owner')) {
+            return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return $sale->business_id === $user->business_id;
         }
 
         return false;

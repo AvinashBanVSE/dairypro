@@ -157,22 +157,21 @@ export class AuthHelper {
 
 /**
  * Test credentials
+ *
+ * These MUST match what portal-setup.spec.ts actually creates:
+ * portal owner (seeded), Business 1/2 owners (9000000001 / 9000000002).
  */
 export const TEST_CREDENTIALS = {
   portalOwner: {
     phone: '7507980750',
     password: 'Avinash@1003'
   },
-  goldenDairy: {
-    phone: '9988776655',
-    password: 'Priya@123'
+  businessOwner1: {
+    phone: '9000000001',
+    password: 'Password@123'
   },
-  freshValley: {
-    phone: '9988771122',
-    password: 'Vikram@123'
-  },
-  pureMilk: {
-    phone: '9988773344',
-    password: 'Ramesh@123'
+  businessOwner2: {
+    phone: '9000000002',
+    password: 'Password@123'
   }
 };

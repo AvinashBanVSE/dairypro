@@ -4,6 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Models\CustomerLedger;
 use App\Models\Customer;
+use App\Models\Delivery;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -56,6 +57,35 @@ class LedgerService
     {
         $customer = Customer::find($customerId);
         return $customer ? (float) $customer->current_balance : 0.00;
+    }
+
+    /**
+     * Record a delivery in the ledger using the canonical billing-type rule.
+     *
+     * Single source of truth for "which deliveries create a ledger entry":
+     * - prepaid / postpaid: always recorded (prepaid consumes the wallet,
+     *   postpaid adds to the amount owed)
+     * - pay_per_parcel: no ledger entry (already paid at delivery)
+     * - manual deliveries without a subscription: no ledger entry
+     *
+     * Both the dashboard path (DeliveryController) and the mobile path
+     * (MobileController) call this, so the rule cannot drift (audit N1).
+     */
+    public function recordDeliveryFor(Delivery $delivery, Carbon $date): void
+    {
+        $billingType = $delivery->subscription?->billing_type;
+
+        if (!in_array($billingType, ['prepaid', 'postpaid'], true)) {
+            return;
+        }
+
+        $this->recordDelivery(
+            $delivery->customer_id,
+            $delivery->id,
+            $delivery->getActualDeliveredAmount(),
+            $billingType,
+            $date
+        );
     }
 
     /**

@@ -43,6 +43,24 @@ class EnforceBusinessBinding
             ], 403);
         }
 
+        // SECURITY (audit C3): lock the tenant context to the authenticated user's
+        // own business. X-Business-Context / X-Branch-Context headers may only steer
+        // the context for portal owners; a business_owner or staff member must never
+        // be allowed to scope queries to another business.
+        $request->attributes->set('portal_business_context', $user->business_id);
+
+        // Validate any branch context: it must belong to the user's own business.
+        $branchId = $request->attributes->get('portal_branch_context');
+        if ($branchId) {
+            $branch = \App\Models\Branch::find($branchId);
+            if (!$branch || $branch->business_id !== $user->business_id) {
+                return response()->json([
+                    'error' => 'Invalid branch context',
+                    'message' => 'Branch does not belong to your business.'
+                ], 403);
+            }
+        }
+
         // Add business context to request for controllers to use
         $request->merge([
             'user_business_id' => $user->business_id,

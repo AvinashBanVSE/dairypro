@@ -36,7 +36,7 @@ class PaymentPolicy
     public function view(User $user, Payment $payment): bool
     {
         // Business Owner can view all payments
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $payment)) {
             return true;
         }
 
@@ -68,7 +68,7 @@ class PaymentPolicy
         }
 
         // Business Owner can update all payments
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $payment)) {
             return true;
         }
 
@@ -93,7 +93,7 @@ class PaymentPolicy
         // Only Business Owner and Manager can void payments
         if ($user->hasAnyRole(['business_owner', 'manager', 'portal_owner'])) {
             // Business Owner can void any payment
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $payment)) {
                 return true;
             }
 
@@ -117,7 +117,7 @@ class PaymentPolicy
         // Only Business Owner and Manager can process refunds
         if ($user->hasAnyRole(['business_owner', 'manager', 'portal_owner'])) {
             // Business Owner can refund any payment
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $payment)) {
                 return true;
             }
 
@@ -136,7 +136,7 @@ class PaymentPolicy
         // Business Owner and Accountant can view sensitive payment data
         if ($user->hasAnyRole(['business_owner', 'accountant', 'portal_owner'])) {
             // Business Owner can view any payment details
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $payment)) {
                 return true;
             }
 
@@ -155,7 +155,7 @@ class PaymentPolicy
         // Business Owner, Manager, Accountant, Counter Staff can download receipts
         if ($user->hasAnyRole(['business_owner', 'manager', 'accountant', 'counter_staff', 'portal_owner'])) {
             // Business Owner can download any receipt
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $payment)) {
                 return true;
             }
 
@@ -174,7 +174,7 @@ class PaymentPolicy
         // Only Business Owner and Accountant can verify payments
         if ($user->hasAnyRole(['business_owner', 'accountant', 'portal_owner'])) {
             // Business Owner can verify any payment
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $payment)) {
                 return true;
             }
 
@@ -192,5 +192,22 @@ class PaymentPolicy
     {
         // Only Business Owner and Accountant can reconcile payments
         return $user->hasAnyRole(['business_owner', 'accountant', 'portal_owner']);
+    }
+
+    /**
+     * Portal owners manage any payment; business owners are restricted to
+     * payments of their own business (audit C3).
+     */
+    private function canManage(User $user, Payment $payment): bool
+    {
+        if ($user->hasRole('portal_owner')) {
+            return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return $payment->business_id === $user->business_id;
+        }
+
+        return false;
     }
 }

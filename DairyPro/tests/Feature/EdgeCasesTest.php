@@ -354,10 +354,15 @@ class EdgeCasesTest extends TestCase
             'invoice_id' => $invoiceId,
         ]);
 
-        // Should either:
-        // 1. Accept and mark as overpayment (advance)
-        // 2. Reject with validation error
-        $this->assertContains($response->status(), [200, 201, 422]);
+        // Audit H4: overpayment is rejected (400) and must never mutate the invoice.
+        $response->assertStatus(400);
+
+        $this->assertDatabaseHas('invoices', [
+            'id' => $invoiceId,
+            'paid_amount' => 0,
+            'balance' => 100.00,
+            'status' => 'pending',
+        ]);
     }
 
     #[Test]

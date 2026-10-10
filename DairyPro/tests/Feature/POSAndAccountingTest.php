@@ -2,38 +2,41 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\ProductVariant;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class POSAndAccountingTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
         $this->createInventory($this->branch, $this->product, 100.0);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -45,17 +48,17 @@ class POSAndAccountingTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.exists', true)
-                ->assertJsonPath('data.customer_name', $this->customer->name)
-                ->assertJsonStructure([
-                    'data' => [
-                        'exists',
-                        'customer_id',
-                        'customer_name',
-                        'customer_code',
-                        'warning',
-                    ],
-                ]);
+            ->assertJsonPath('data.exists', true)
+            ->assertJsonPath('data.customer_name', $this->customer->name)
+            ->assertJsonStructure([
+                'data' => [
+                    'exists',
+                    'customer_id',
+                    'customer_name',
+                    'customer_code',
+                    'warning',
+                ],
+            ]);
 
         $warning = $response->json('data.warning');
         $this->assertStringContainsString($this->customer->name, $warning);
@@ -70,7 +73,7 @@ class POSAndAccountingTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.exists', false);
+            ->assertJsonPath('data.exists', false);
     }
 
     #[Test]
@@ -90,14 +93,14 @@ class POSAndAccountingTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('success', true)
-                ->assertJsonStructure([
-                    'data' => [
-                        'sale_id',
-                        'total_amount',
-                        'receipt_data',
-                    ],
-                ]);
+            ->assertJsonPath('success', true)
+            ->assertJsonStructure([
+                'data' => [
+                    'sale_id',
+                    'total_amount',
+                    'receipt_data',
+                ],
+            ]);
 
         $this->assertDatabaseHas('counter_sales', [
             'customer_id' => $this->customer->id,
@@ -144,18 +147,16 @@ class POSAndAccountingTest extends TestCase
                 ],
             ],
             'payment_method' => 'cash',
-            'payment_status' => 'paid',
         ]);
 
+        $response->assertStatus(201);
         $saleId = $response->json('data.sale_id');
+        $this->assertNotNull($saleId);
 
-        // Try to update customer_id (should fail per Rule R18)
-        $updateResponse = $this->putJson("/api/v1/pos/{$saleId}", [
-            'customer_id' => $this->customer->id,
-        ]);
-
-        // Should either return error or not allow customer_id update
-        // Implementation may vary, but customer_id should not change
+        // Rule R18: a walk-in sale must remain unlinked to a customer.
+        $sale = DB::table('counter_sales')->where('id', $saleId)->first();
+        $this->assertNotNull($sale);
+        $this->assertNull($sale->customer_id);
     }
 
     #[Test]
@@ -187,32 +188,48 @@ class POSAndAccountingTest extends TestCase
     #[Test]
     public function prepaid_customer_balance_deducts_on_delivery()
     {
-        // Create prepaid payment
-        DB::table('customer_ledger')->insert([
-            'id' => DB::raw('uuid_generate_v7()'),
-            'branch_id' => $this->branch->id,
-            'business_id' => $this->branch->business_id,
+        // Step 1: Customer pays a ₹1000 prepaid advance (real flow -> balance -1000).
+        $this->postJson('/api/v1/payments', [
             'customer_id' => $this->customer->id,
-            'transaction_date' => Carbon::today()->toDateString(),
-            'transaction_type' => 'prepaid_advance',
-            'description' => 'Prepaid payment',
-            'debit_amount' => 0,
-            'credit_amount' => 1000.00,
-            'balance' => 1000.00,
-            'created_at' => now(),
+            'amount' => 1000.00,
+            'payment_method' => 'upi',
+            'is_prepaid' => true,
+        ])->assertStatus(201);
+
+        $this->customer->refresh();
+        $this->assertEquals(-1000.00, (float) $this->customer->current_balance);
+
+        // Step 2: Prepaid subscription delivers ₹60 worth of product.
+        $subscription = $this->createSubscription($this->customer, $this->product, [
+            'billing_type' => 'prepaid',
         ]);
 
-        // Create delivery for ₹60
         $delivery = $this->createDelivery($this->customer, $this->product, [
-            'quantity' => 1.0,
+            'subscription_id' => $subscription->id,
+            'package_quantity' => 1,
             'unit_price' => 60.00,
             'total_amount' => 60.00,
-            'status' => 'delivered',
+            'delivery_date' => Carbon::today()->toDateString(),
+            'delivery_slot' => 'morning',
+            'status' => 'pending',
         ]);
 
-        // After delivery, balance should be ₹940
-        // This would be handled by LedgerService in real app
-        // Test verifies the business rule
+        // Step 3: Mark delivered (manager dashboard path records the prepaid consumption).
+        $this->putJson("/api/v1/deliveries/{$delivery->id}", [
+            'status' => 'delivered',
+        ])->assertStatus(200);
+
+        // Step 4: The ledger records the consumption; balance goes from -1000 to -940.
+        $this->assertDatabaseHas('customer_ledger', [
+            'customer_id' => $this->customer->id,
+            'reference_type' => 'delivery',
+            'reference_id' => $delivery->id,
+            'transaction_type' => 'delivery',
+            'debit_amount' => 60.00,
+        ]);
+
+        $this->customer->refresh();
+        $this->assertEquals(-940.00, (float) $this->customer->current_balance);
     }
 
     #[Test]
@@ -372,10 +389,10 @@ class POSAndAccountingTest extends TestCase
         $response = $this->getJson("/api/v1/customers/{$this->customer->id}/ledger");
 
         $response->assertStatus(200);
-        
+
         $ledger = $response->json('data.statement.entries');
         $this->assertCount(3, $ledger);
-        
+
         // Verify running balance
         $this->assertEquals(1000.00, $ledger[0]['balance']);
         $this->assertEquals(940.00, $ledger[1]['balance']);

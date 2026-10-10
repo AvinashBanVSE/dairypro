@@ -6,6 +6,7 @@ use App\Models\Inventory;
 use App\Models\StockMovement;
 use App\Models\Delivery;
 use App\Models\ProductVariant;
+use App\Exceptions\InsufficientStockException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -73,7 +74,7 @@ class StockMovementService
                 ->firstOrFail();
 
             if (!$inventory->hasSufficientPackages($packagesToDeduct)) {
-                throw new \Exception(
+                throw new InsufficientStockException(
                     "Insufficient stock. Required: {$packagesToDeduct} packages, Available: {$inventory->package_count} packages"
                 );
             }

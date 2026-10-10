@@ -74,7 +74,7 @@ class SubscriptionPolicy
     public function view(User $user, Subscription $subscription): bool
     {
         // Business Owner can view all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -96,7 +96,7 @@ class SubscriptionPolicy
     public function update(User $user, Subscription $subscription): bool
     {
         // Business Owner can update all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -114,7 +114,7 @@ class SubscriptionPolicy
     public function delete(User $user, Subscription $subscription): bool
     {
         // Business Owner can cancel all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -139,7 +139,7 @@ class SubscriptionPolicy
     public function pause(User $user, Subscription $subscription): bool
     {
         // Business Owner can pause all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -157,7 +157,7 @@ class SubscriptionPolicy
     public function resume(User $user, Subscription $subscription): bool
     {
         // Business Owner can resume all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -175,7 +175,7 @@ class SubscriptionPolicy
     public function manageAlternateDeliveries(User $user, Subscription $subscription): bool
     {
         // Business Owner can manage alternate deliveries for all subscriptions
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
@@ -193,13 +193,30 @@ class SubscriptionPolicy
     public function viewHistory(User $user, Subscription $subscription): bool
     {
         // Business Owner can view all subscription history
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $subscription)) {
             return true;
         }
 
         // Manager and Accountant can view history for subscriptions in their branch
         if ($user->hasAnyRole(['manager', 'accountant'])) {
             return $user->branch_id === $subscription->branch_id;
+        }
+
+        return false;
+    }
+
+    /**
+     * Portal owners manage any subscription; business owners are restricted to
+     * subscriptions of their own business (audit C3).
+     */
+    private function canManage(User $user, Subscription $subscription): bool
+    {
+        if ($user->hasRole('portal_owner')) {
+            return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return $subscription->business_id === $user->business_id;
         }
 
         return false;

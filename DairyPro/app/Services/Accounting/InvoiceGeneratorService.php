@@ -9,6 +9,7 @@ use App\Models\Delivery;
 use App\Models\CounterSale;
 use App\Services\Billing\PriceCalculatorService;
 use App\Enums\InvoiceStatus;
+use App\Exceptions\InvoiceGenerationException;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -76,7 +77,7 @@ class InvoiceGeneratorService
                 ->first();
 
             if ($existingInvoice) {
-                throw new \Exception("Invoice already exists for {$month}");
+                throw new InvoiceGenerationException("Invoice already exists for {$month}");
             }
 
             // Get all deliveries for the month (with branch isolation)
@@ -99,7 +100,7 @@ class InvoiceGeneratorService
                 ->get();
 
             if ($deliveries->isEmpty() && $counterSales->isEmpty()) {
-                throw new \Exception("No billable items found for {$month}");
+                throw new InvoiceGenerationException("No billable items found for {$month}");
             }
 
             $totalAmount = 0;
@@ -118,7 +119,23 @@ class InvoiceGeneratorService
             }
 
             if ($totalAmount <= 0) {
-                throw new \Exception("No billable amount for {$month}");
+                throw new InvoiceGenerationException("No billable amount for {$month}");
+            }
+
+            // Optional GST: applied only when the business has registered GST
+            // details (GSTIN + applicable rate) in business.settings.
+            $subtotal = $totalAmount;
+            $taxAmount = 0.00;
+            $gstRate = null;
+            $business = $customer->business;
+            $settings = $business?->settings ?? [];
+            $gstin = $settings['gstin'] ?? null;
+            $gstRatePercent = isset($settings['gst_rate']) ? floatval($settings['gst_rate']) : 0.0;
+
+            if (!empty($gstin) && $gstRatePercent > 0) {
+                $taxAmount = round($subtotal * $gstRatePercent / 100, 2);
+                $gstRate = $gstRatePercent;
+                $totalAmount = round($subtotal + $taxAmount, 2);
             }
 
             // Generate invoice number
@@ -126,7 +143,7 @@ class InvoiceGeneratorService
 
             // Get due date from settings (default 15 days)
             // Calculate from first day of next month (invoice month + 1)
-            $dueDays = config('dairy.invoice_due_days', 15);
+            $dueDays = config('invoice.due_days', 15);
             $dueDate = $endDate->copy()->addDay()->addDays($dueDays);  // End of month + 1 day + due days
 
             // Create invoice
@@ -139,6 +156,8 @@ class InvoiceGeneratorService
                 'billing_period_start' => $startDate->toDateString(),
                 'billing_period_end' => $endDate->toDateString(),
                 'total_amount' => $totalAmount,
+                'tax_amount' => $taxAmount,
+                'gst_rate' => $gstRate,
                 'paid_amount' => 0,
                 'balance' => $totalAmount,
                 'status' => 'draft',
@@ -250,7 +269,7 @@ class InvoiceGeneratorService
         $invoice = Invoice::findOrFail($invoiceId);
 
         if ($invoice->status !== InvoiceStatus::DRAFT) {
-            throw new \Exception('Only draft invoices can be finalized');
+            throw new InvoiceGenerationException('Only draft invoices can be finalized');
         }
 
         $invoice->update([
@@ -263,16 +282,31 @@ class InvoiceGeneratorService
 
     /**
      * Record payment against invoice
+     *
+     * Audit H4: the invoice row is locked (lockForUpdate) inside the transaction
+     * so two concurrent payments cannot both read the same stale paid_amount;
+     * the amount is also checked against the remaining balance so an invoice
+     * can never be overpaid into a negative balance.
      */
     public function recordInvoicePayment(string $invoiceId, float $amount, string $paymentId): void
     {
-        $invoice = Invoice::findOrFail($invoiceId);
+        DB::transaction(function () use ($invoiceId, $amount, $paymentId) {
+            $invoice = Invoice::where('id', $invoiceId)->lockForUpdate()->firstOrFail();
 
-        if ($invoice->status === InvoiceStatus::PAID) {
-            throw new \Exception('Invoice is already fully paid');
-        }
+            if ($invoice->status === InvoiceStatus::PAID) {
+                throw new InvoiceGenerationException('Invoice is already fully paid');
+            }
 
-        DB::transaction(function () use ($invoice, $amount, $paymentId) {
+            if ($amount <= 0) {
+                throw new InvoiceGenerationException('Payment amount must be greater than zero');
+            }
+
+            if ($amount > $invoice->balance) {
+                throw new InvoiceGenerationException(
+                    'Payment amount exceeds invoice balance'
+                );
+            }
+
             $newPaidAmount = $invoice->paid_amount + $amount;
             $newBalance = $invoice->total_amount - $newPaidAmount;
 

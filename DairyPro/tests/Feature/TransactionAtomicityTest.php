@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\Subscription;
+use App\Models\SubscriptionLog;
 use App\Models\ProductVariant;
 use App\Models\Inventory;
 use App\Models\Branch;
@@ -190,9 +191,10 @@ class TransactionAtomicityTest extends TestCase
             'status' => 'pending',
         ]);
 
-        // Mock ledger service to throw exception
+        // Mock ledger service to throw exception (the controller now uses the
+        // canonical recordDeliveryFor() entry point, audit N1).
         $this->mock(\App\Services\Accounting\LedgerService::class, function ($mock) {
-            $mock->shouldReceive('recordDelivery')
+            $mock->shouldReceive('recordDeliveryFor')
                 ->andThrow(new \Exception('Ledger service failed'));
         });
 
@@ -265,10 +267,10 @@ class TransactionAtomicityTest extends TestCase
                 'status' => 'delivered',
             ]);
 
-        // Assert: Operation failed
-        $response->assertStatus(500);
-        $response->assertJsonFragment(['Insufficient stock']);
-        
+        // Assert: Operation failed (business-rule error -> 400, status NOT changed)
+        $response->assertStatus(400);
+        $response->assertSee('Insufficient stock');
+
         $delivery->refresh();
         $this->assertEquals('pending', $delivery->status); // Status NOT changed
     }
@@ -343,8 +345,10 @@ class TransactionAtomicityTest extends TestCase
             'is_paused' => false,
         ]);
 
-        // Mock logPause to throw exception
-        Subscription::creating(function () {
+        // Mock log creation to throw exception (pause writes a SubscriptionLog
+        // inside the controller's DB::transaction, so a log failure must
+        // roll back the pause itself)
+        SubscriptionLog::creating(function () {
             throw new \Exception('Log creation failed');
         });
 
@@ -556,8 +560,9 @@ class TransactionAtomicityTest extends TestCase
      */
     public function test_customer_restoration_should_be_atomic()
     {
-        // This test will FAIL until CustomerController::restore() is wrapped in transaction
-        
+        // The restore route is restricted to business_owner role, so use a
+        // business_owner actor (the setUp only creates portal_owner/manager).
+
         // Arrange
         $customer = Customer::factory()->create([
             'business_id' => $this->business->id,
@@ -566,13 +571,24 @@ class TransactionAtomicityTest extends TestCase
         ]);
         $customer->delete();
 
+        $businessOwner = User::factory()->create([
+            'business_id' => $this->business->id,
+            'branch_id' => $this->branch->id,
+            'is_active' => true,
+        ]);
+        DB::table('user_roles')->insert([
+            'user_id' => $businessOwner->id,
+            'role' => 'business_owner',
+            'created_at' => now(),
+        ]);
+
         // Act: Restore customer
-        $response = $this->actingAs($this->manager, 'sanctum')
+        $response = $this->actingAs($businessOwner, 'sanctum')
             ->postJson("/api/v1/customers/{$customer->id}/restore");
 
         // Assert: Both operations completed
         $response->assertOk();
-        
+
         $customer = Customer::withTrashed()->find($customer->id);
         $this->assertNull($customer->deleted_at);
         $this->assertTrue($customer->is_active);

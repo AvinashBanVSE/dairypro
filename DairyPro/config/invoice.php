@@ -22,6 +22,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Due Date
+    |--------------------------------------------------------------------------
+    |
+    | Number of days added after the end of the billing month to compute the
+    | invoice due date. Wired to config('invoice.due_days') (audit M5).
+    |
+    */
+    'due_days' => 15,
+
+    /*
+    |--------------------------------------------------------------------------
     | PDF Settings
     |--------------------------------------------------------------------------
     |
@@ -48,14 +59,14 @@ return [
     |
     */
     'company' => [
-        'name' => 'YOUR DAIRY NAME',
-        'tagline' => 'Fresh Dairy Products & Quality Service',
-        'address' => '123 Dairy Street, Milk City, MC 123456',
-        'phone' => '+91-9876543210',
-        'email' => 'info@yourdairy.com',
-        'gstin' => '12ABCDE1234F1Z5',
-        'upi' => 'yourdairy@upi',
-        'website' => 'www.yourdairy.com',
+        'name' => '',
+        'tagline' => '',
+        'address' => '',
+        'phone' => '',
+        'email' => '',
+        'gstin' => '',
+        'upi' => '',
+        'website' => '',
     ],
 
     /*
@@ -68,11 +79,11 @@ return [
     */
     'payment' => [
         'bank' => [
-            'name' => 'State Bank of India',
-            'account' => '1234567890',
-            'ifsc' => 'ABCD0123456',
+            'name' => '',
+            'account' => '',
+            'ifsc' => '',
         ],
-        'upi' => 'yourdairy@upi',
+        'upi' => '',
         'terms' => 'Payment within 10 days of invoice date',
         'late_fee' => 'Late payment charges may apply',
     ],
@@ -142,8 +153,8 @@ return [
         'size' => 150,
         'type' => 'upi',
         'data' => [
-            'upi_id' => 'yourdairy@upi',
-            'merchant_name' => 'YOUR DAIRY NAME',
+            'upi_id' => '',
+            'merchant_name' => '',
         ],
     ],
 ];

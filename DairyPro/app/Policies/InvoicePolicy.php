@@ -36,7 +36,7 @@ class InvoicePolicy
     public function view(User $user, Invoice $invoice): bool
     {
         // Business Owner can view all invoices
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $invoice)) {
             return true;
         }
 
@@ -68,7 +68,7 @@ class InvoicePolicy
         }
 
         // Business Owner can update all invoices
-        if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+        if ($this->canManage($user, $invoice)) {
             return true;
         }
 
@@ -93,7 +93,7 @@ class InvoicePolicy
         // Only Business Owner and Manager can cancel invoices
         if ($user->hasAnyRole(['business_owner', 'manager', 'portal_owner'])) {
             // Business Owner can cancel any invoice
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $invoice)) {
                 return true;
             }
 
@@ -112,7 +112,7 @@ class InvoicePolicy
         // Business Owner, Manager, Accountant can send invoices
         if ($user->hasAnyRole(['business_owner', 'manager', 'accountant', 'portal_owner'])) {
             // Business Owner can send any invoice
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $invoice)) {
                 return true;
             }
 
@@ -131,7 +131,7 @@ class InvoicePolicy
         // Business Owner, Manager, Accountant can download invoices
         if ($user->hasAnyRole(['business_owner', 'manager', 'accountant', 'portal_owner'])) {
             // Business Owner can download any invoice
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $invoice)) {
                 return true;
             }
 
@@ -150,7 +150,7 @@ class InvoicePolicy
         // Only Business Owner, Manager, and Accountant can mark as paid
         if ($user->hasAnyRole(['business_owner', 'manager', 'accountant', 'portal_owner'])) {
             // Business Owner can mark any invoice as paid
-            if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+            if ($this->canManage($user, $invoice)) {
                 return true;
             }
 
@@ -168,5 +168,22 @@ class InvoicePolicy
     {
         // Only Business Owner, Manager, and Accountant can view financial data
         return $user->hasAnyRole(['business_owner', 'manager', 'accountant', 'portal_owner']);
+    }
+
+    /**
+     * Portal owners manage any invoice; business owners are restricted to
+     * invoices of their own business (audit C3).
+     */
+    private function canManage(User $user, Invoice $invoice): bool
+    {
+        if ($user->hasRole('portal_owner')) {
+            return true;
+        }
+
+        if ($user->hasRole('business_owner')) {
+            return $invoice->business_id === $user->business_id;
+        }
+
+        return false;
     }
 }

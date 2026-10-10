@@ -92,6 +92,11 @@ trait ChecksDynamicPermissions
                     return $user->branch_id === $model->branch_id;
                 }
             }
+            // Audit C3: a business_owner must never act on another business's record.
+            if ($user->hasRole('business_owner') && isset($model->business_id)
+                && $model->business_id !== $user->business_id) {
+                return false;
+            }
             return true;
         }
 
@@ -99,6 +104,11 @@ trait ChecksDynamicPermissions
         if (!empty($allowedRoles) && $user->hasAnyRole($allowedRoles)) {
             // Business Owner and Portal Owner can access all branches
             if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
+                // Audit C3: business owner is still limited to their own business.
+                if ($user->hasRole('business_owner') && isset($model->business_id)
+                    && $model->business_id !== $user->business_id) {
+                    return false;
+                }
                 return true;
             }
 

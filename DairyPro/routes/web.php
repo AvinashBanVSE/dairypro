@@ -3,7 +3,11 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    return response()->json([
+        'success' => true,
+        'message' => 'DairyPro API is running',
+        'api_base' => '/api/v1',
+    ]);
 });
 
 // Provide a named 'login' route for framework redirects (e.g., unauthenticated web requests).

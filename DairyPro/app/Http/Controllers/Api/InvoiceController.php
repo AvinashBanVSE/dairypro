@@ -158,7 +158,11 @@ class InvoiceController extends Controller
             return $this->forbiddenResponse('Unauthorized: Customer belongs to different branch');
         }
 
-        $invoice = $this->invoiceService->generateMonthly($customer, $request->month);
+        try {
+            $invoice = $this->invoiceService->generateMonthly($customer, $request->month);
+        } catch (\App\Exceptions\InvoiceGenerationException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        }
 
         return $this->createdResponse(
             new InvoiceResource($invoice->load(['customer', 'invoiceItems'])),
@@ -434,8 +438,12 @@ class InvoiceController extends Controller
     {
         // Authorize - check if user can update this invoice
         $this->authorize('update', $invoice);
-        
-        $invoice = $this->invoiceService->issueInvoice($invoice->id);
+
+        try {
+            $invoice = $this->invoiceService->issueInvoice($invoice->id);
+        } catch (\App\Exceptions\InvoiceGenerationException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        }
 
         return $this->successResponse(
             $invoice->load(['customer']),
@@ -517,11 +525,15 @@ class InvoiceController extends Controller
             return $this->validationErrorResponse($validator->errors()->toArray());
         }
 
-        $this->invoiceService->recordInvoicePayment(
-            $invoice->id,
-            $request->amount,
-            $request->payment_id ?? 'manual-' . now()->timestamp
-        );
+        try {
+            $this->invoiceService->recordInvoicePayment(
+                $invoice->id,
+                $request->amount,
+                $request->payment_id ?? 'manual-' . now()->timestamp
+            );
+        } catch (\App\Exceptions\InvoiceGenerationException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        }
 
         $invoice->refresh();
 
@@ -588,7 +600,7 @@ class InvoiceController extends Controller
      */
     public function pdf(Invoice $invoice)
     {
-        $invoice->load(['customer', 'invoiceItems.productVariant']);
+        $invoice->load(['customer', 'invoiceItems.productVariant', 'branch', 'business']);
         
         // Generate PDF using enhanced template
         $pdf = Pdf::view('pdfs.invoice-enhanced', ['invoice' => $invoice])

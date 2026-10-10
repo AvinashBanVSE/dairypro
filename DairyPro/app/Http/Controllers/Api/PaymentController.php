@@ -165,48 +165,74 @@ class PaymentController extends Controller
         }
 
         $branchId = $this->getBranchId($request);
-        
-        $payment = DB::transaction(function () use ($request, $branchId) {
-            $payment = Payment::create([
-                'business_id' => $request->user()->business_id,
-                'branch_id' => $branchId,
-                'customer_id' => $request->customer_id,
-                'amount' => $request->amount,
-                'payment_method' => $request->payment_method,
-                'payment_date' => $request->payment_date ?? now()->toDateString(),
-                'reference_number' => $request->reference_number,
-                'notes' => $request->notes,
-                'recorded_by' => auth()->id(),
-            ]);
 
-            // Record in ledger
-            if ($request->boolean('is_prepaid', false)) {
-                $this->ledgerService->recordPrepaidAdvance(
-                    $request->customer_id,
-                    $payment->id,
-                    $request->amount,
-                    \Carbon\Carbon::parse($payment->payment_date)
-                );
-            } else {
-                $this->ledgerService->recordPayment(
-                    $request->customer_id,
-                    $payment->id,
-                    $request->amount,
-                    \Carbon\Carbon::parse($payment->payment_date)
-                );
+        // Audit M4: the customer must belong to the branch (and, when the actor
+        // has one, to the same business) that the payment is being recorded for.
+        $customer = Customer::find($request->customer_id);
+        if (!$customer || $customer->branch_id !== $branchId) {
+            return $this->forbiddenResponse('Customer does not belong to the selected branch');
+        }
+        $user = $request->user();
+        if ($user->business_id && $customer->business_id !== $user->business_id) {
+            return $this->forbiddenResponse('Customer does not belong to your business');
+        }
+
+        // Audit H1: an invoice payment must be applied to an invoice of the SAME
+        // customer in the SAME branch — never to another customer's invoice.
+        if ($request->invoice_id) {
+            $invoice = Invoice::find($request->invoice_id);
+            if (!$invoice
+                || $invoice->customer_id !== $request->customer_id
+                || $invoice->branch_id !== $branchId) {
+                return $this->forbiddenResponse('Invoice does not belong to this customer');
             }
+        }
 
-            // If specific invoice provided, record against it
-            if ($request->invoice_id) {
-                $this->invoiceService->recordInvoicePayment(
-                    $request->invoice_id,
-                    $request->amount,
-                    $payment->id
-                );
-            }
+        try {
+            $payment = DB::transaction(function () use ($request, $branchId) {
+                $payment = Payment::create([
+                    'business_id' => $request->user()->business_id,
+                    'branch_id' => $branchId,
+                    'customer_id' => $request->customer_id,
+                    'amount' => $request->amount,
+                    'payment_method' => $request->payment_method,
+                    'payment_date' => $request->payment_date ?? now()->toDateString(),
+                    'reference_number' => $request->reference_number,
+                    'notes' => $request->notes,
+                    'recorded_by' => auth()->id(),
+                ]);
 
-            return $payment;
-        });
+                // Record in ledger
+                if ($request->boolean('is_prepaid', false)) {
+                    $this->ledgerService->recordPrepaidAdvance(
+                        $request->customer_id,
+                        $payment->id,
+                        $request->amount,
+                        \Carbon\Carbon::parse($payment->payment_date)
+                    );
+                } else {
+                    $this->ledgerService->recordPayment(
+                        $request->customer_id,
+                        $payment->id,
+                        $request->amount,
+                        \Carbon\Carbon::parse($payment->payment_date)
+                    );
+                }
+
+                // If specific invoice provided, record against it
+                if ($request->invoice_id) {
+                    $this->invoiceService->recordInvoicePayment(
+                        $request->invoice_id,
+                        $request->amount,
+                        $payment->id
+                    );
+                }
+
+                return $payment;
+            });
+        } catch (\App\Exceptions\InvoiceGenerationException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        }
 
         return $this->createdResponse(
             new PaymentResource($payment->load(['customer'])),

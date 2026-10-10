@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
 use App\Models\Delivery;
+use App\Services\Accounting\LedgerService;
 use App\Services\Inventory\StockMovementService;
 use App\Helpers\DateHelper;
 use Illuminate\Http\Request;
@@ -18,16 +19,21 @@ class MobileController extends Controller
     use ApiResponse;
 
     public function __construct(
-        private StockMovementService $stockService
+        private StockMovementService $stockService,
+        private LedgerService $ledgerService
     ) {}
     /**
      * Get assigned deliveries for the authenticated delivery staff
+     *
+     * Response matches the mobile app contract: `data` is a flat list of
+     * delivery DTOs (flattened customer/product fields + payment_status),
+     * so Gson on the Android side maps directly to Delivery.kt.
      */
     public function assignedDeliveries(Request $request): JsonResponse
     {
         $request->validate([
             'date' => 'sometimes|date',
-            'status' => ['sometimes', DeliveryStatus::validationRule()],
+            'slot' => ['sometimes', \App\Enums\DeliverySlot::validationRule()],
         ]);
 
         $user = $request->user();
@@ -38,19 +44,17 @@ class MobileController extends Controller
             ->where('assigned_to', $user->id)
             ->where('delivery_date', $date);
 
-        if ($request->has('status')) {
-            $query->where('status', $request->status);
+        if ($request->has('slot')) {
+            $query->where('delivery_slot', $request->slot);
         }
 
         $deliveries = $query->orderBy('delivery_slot')
                            ->orderBy('created_at')
                            ->get();
 
-        return $this->successResponse([
-            'date' => $date,
-            'total_count' => $deliveries->count(),
-            'deliveries' => $deliveries,
-        ]);
+        return $this->successResponse(
+            $deliveries->map(fn (Delivery $delivery) => $this->mobileDeliveryPayload($delivery))->values()
+        );
     }
 
     /**
@@ -81,6 +85,12 @@ class MobileController extends Controller
             return $this->errorResponse('Cannot update completed delivery', 400);
         }
 
+        // Audit H2/N2: delivered quantity must never exceed the ordered quantity.
+        // (Dashboard path enforces the same cap via validation max:package_quantity.)
+        if ($request->has('delivered_quantity') && (int) $request->delivered_quantity > $delivery->package_quantity) {
+            return $this->errorResponse('Delivered quantity cannot exceed ordered quantity', 400);
+        }
+
         DB::beginTransaction();
         try {
             $updateData = [
@@ -92,12 +102,13 @@ class MobileController extends Controller
                 'delivery_note' => $request->delivery_note,
             ];
 
-            // Handle partial delivery
+            // Handle partial delivery. total_amount is deliberately NOT recomputed
+            // here (audit M1/M2): billing uses the canonical
+            // Delivery::getActualDeliveredAmount(), which charges unit_price x
+            // delivered_package_count for partial deliveries and keeps the
+            // ordered total_amount (including any discount) for full ones.
             if ($request->has('delivered_quantity')) {
                 $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
-
-                // Recalculate total amount based on delivered quantity
-                $updateData['total_amount'] = $request->delivered_quantity * $delivery->unit_price;
             }
 
             $delivery->update($updateData);
@@ -107,20 +118,69 @@ class MobileController extends Controller
             // catch rolls back the delivery status update.
             if ($request->status === DeliveryStatus::DELIVERED) {
                 $this->stockService->deductForDelivery($delivery);
+                // Ledger entry using the canonical billing-type rule (audit N1):
+                // without it, mobile-completed deliveries leave the customer ledger unbalanced.
+                $this->ledgerService->recordDeliveryFor($delivery, now());
             }
 
             DB::commit();
 
             return $this->successResponse(
-                $delivery->fresh(['customer', 'productVariant']),
+                $this->mobileDeliveryPayload($delivery->fresh(['customer', 'productVariant', 'subscription'])),
                 'Delivery updated successfully'
             );
 
+        } catch (\App\Exceptions\InsufficientStockException $e) {
+            DB::rollBack();
+
+            return $this->errorResponse($e->getMessage(), 400);
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return $this->serverErrorResponse('Failed to update delivery: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Build the flat delivery DTO consumed by the mobile app (Delivery.kt).
+     *
+     * Clarification #1: payment_status is exposed for delivery staff, but no
+     * customer balance or other financial amounts are included.
+     */
+    private function mobileDeliveryPayload(Delivery $delivery): array
+    {
+        $paymentStatus = 'Due';
+
+        if ($delivery->subscription) {
+            $billingType = $delivery->subscription->billing_type;
+            if ($billingType === 'prepaid') {
+                $paymentStatus = 'Prepaid';
+            } elseif ($billingType === 'pay_per_parcel') {
+                $paymentStatus = 'Paid';
+            }
+        }
+
+        return [
+            'id' => $delivery->id,
+            'customer_id' => $delivery->customer_id,
+            'customer_name' => $delivery->customer?->name,
+            'customer_phone' => $delivery->customer?->phone,
+            'customer_address' => $delivery->customer?->address,
+            'product_variant_id' => $delivery->product_variant_id,
+            'product_name' => $delivery->productVariant?->name,
+            'package_quantity' => $delivery->package_quantity,
+            'delivered_package_count' => $delivery->delivered_package_count,
+            'unit_price' => (float) $delivery->unit_price,
+            'total_amount' => (float) $delivery->total_amount,
+            'delivery_date' => $delivery->delivery_date?->toDateString(),
+            'delivery_slot' => $delivery->delivery_slot,
+            'status' => $delivery->status,
+            'gps_latitude' => $delivery->gps_latitude !== null ? (float) $delivery->gps_latitude : null,
+            'gps_longitude' => $delivery->gps_longitude !== null ? (float) $delivery->gps_longitude : null,
+            'gps_captured' => (bool) $delivery->gps_captured,
+            'delivery_note' => $delivery->delivery_note,
+            'payment_status' => $paymentStatus,
+        ];
     }
 
     /**
@@ -171,6 +231,16 @@ class MobileController extends Controller
                         continue;
                     }
 
+                    // Audit H2/N2: delivered quantity must never exceed the ordered quantity.
+                    if (isset($update['delivered_quantity'])
+                        && (int) $update['delivered_quantity'] > $delivery->package_quantity) {
+                        $results['failed'][] = [
+                            'delivery_id' => $update['delivery_id'],
+                            'error' => 'Delivered quantity exceeds ordered quantity',
+                        ];
+                        continue;
+                    }
+
                     $updateData = [
                         'status' => $update['status'],
                         'completed_at' => $update['completed_at'] ?? now(),
@@ -180,9 +250,10 @@ class MobileController extends Controller
                         'delivery_note' => $update['delivery_note'] ?? null,
                     ];
 
+                    // total_amount is deliberately NOT recomputed here (audit M1/M2):
+                    // billing uses the canonical Delivery::getActualDeliveredAmount().
                     if (isset($update['delivered_quantity'])) {
                         $updateData['delivered_package_count'] = (int) $update['delivered_quantity'];
-                        $updateData['total_amount'] = $update['delivered_quantity'] * $delivery->unit_price;
                     }
 
                     // Deduct stock BEFORE persisting the status: each item is processed in its own
@@ -195,6 +266,8 @@ class MobileController extends Controller
                             $delivery->delivered_package_count = $updateData['delivered_package_count'];
                         }
                         $this->stockService->deductForDelivery($delivery); // throws -> caught -> item failed, status NOT saved
+                        // Ledger entry using the canonical billing-type rule (audit N1).
+                        $this->ledgerService->recordDeliveryFor($delivery, now());
                     }
 
                     $delivery->update($updateData);

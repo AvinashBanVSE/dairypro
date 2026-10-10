@@ -58,6 +58,14 @@ class Customer extends Model
     }
 
     /**
+     * Get the business this customer belongs to
+     */
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Business::class);
+    }
+
+    /**
      * Get all subscriptions for this customer
      */
     public function subscriptions(): HasMany

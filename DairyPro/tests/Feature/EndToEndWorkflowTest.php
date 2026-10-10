@@ -280,21 +280,21 @@ class EndToEndWorkflowTest extends TestCase
     {
         $this->actingAsUser($this->manager);
 
-        // Step 1: Create delivery for 2.0L
+        // Step 1: Create delivery for 2 packages
         $delivery = $this->createDelivery($this->customer, $this->product, [
-            'quantity' => 2.0,
+            'package_quantity' => 2,
             'unit_price' => 60.00,
             'total_amount' => 120.00,
             'assigned_to' => $this->deliveryStaff->id,
             'status' => 'assigned',
         ]);
 
-        // Step 2: Mark as delivered with partial quantity (1.5L)
+        // Step 2: Mark as delivered with partial quantity (1 of 2 packages)
         $this->actingAsUser($this->deliveryStaff);
-        
+
         $response = $this->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
-            'delivered_quantity' => 1.5,
+            'delivered_quantity' => 1,
             'gps_latitude' => 19.0760,
             'gps_longitude' => 72.8777,
             'gps_captured' => true,
@@ -302,14 +302,14 @@ class EndToEndWorkflowTest extends TestCase
 
         $response->assertStatus(200);
 
-        // Step 3: Verify delivered_quantity saved
+        // Step 3: Verify delivered_package_count saved
         $delivery->refresh();
-        $this->assertEquals(2.0, $delivery->quantity);
-        $this->assertEquals(1.5, $delivery->delivered_quantity);
+        $this->assertEquals(2, $delivery->package_quantity);
+        $this->assertEquals(1, $delivery->delivered_package_count);
 
-        // Step 4: Verify billing uses delivered_quantity
+        // Step 4: Verify billing uses delivered package count
         $actualAmount = $delivery->getActualDeliveredAmount();
-        $this->assertEquals(90.00, $actualAmount); // 1.5 × ₹60 = ₹90 (not ₹120)
+        $this->assertEquals(60.00, $actualAmount); // 1 × ₹60 = ₹60 (not ₹120)
     }
 
     #[Test]

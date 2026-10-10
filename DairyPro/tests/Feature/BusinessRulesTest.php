@@ -2,40 +2,43 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
-use App\Models\ProductPrice;
 use App\Models\Delivery;
+use App\Models\ProductPrice;
+use App\Models\ProductVariant;
+use App\Models\User;
 use App\Services\Billing\PriceCalculatorService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class BusinessRulesTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -144,7 +147,7 @@ class BusinessRulesTest extends TestCase
     {
         // Verify inventory table has no batch_id or expiry_date columns
         $columns = DB::getSchemaBuilder()->getColumnListing('inventory');
-        
+
         $this->assertNotContains('batch_id', $columns);
         $this->assertNotContains('batch_number', $columns);
         $this->assertNotContains('expiry_date', $columns);
@@ -156,7 +159,7 @@ class BusinessRulesTest extends TestCase
     {
         // Verify no payment gateway columns
         $columns = DB::getSchemaBuilder()->getColumnListing('payments');
-        
+
         $this->assertNotContains('gateway_transaction_id', $columns);
         $this->assertNotContains('gateway_name', $columns);
         $this->assertNotContains('gateway_response', $columns);
@@ -169,7 +172,7 @@ class BusinessRulesTest extends TestCase
     {
         // Verify no tax calculations in deliveries
         $columns = DB::getSchemaBuilder()->getColumnListing('deliveries');
-        
+
         $this->assertNotContains('tax_amount', $columns);
         $this->assertNotContains('gst_amount', $columns);
         $this->assertNotContains('cgst_amount', $columns);
@@ -236,20 +239,19 @@ class BusinessRulesTest extends TestCase
         ]);
 
         // Generate invoice for June
-        $this->postJson('/api/v1/invoices/generate-monthly', [
+        $response = $this->postJson('/api/v1/invoices/generate-monthly', [
+            'customer_id' => $this->customer->id,
             'month' => '2025-06',
         ]);
 
-        // Invoice should NOT include failed delivery
-        $invoice = DB::table('invoices')
-            ->where('customer_id', $this->customer->id)
-            ->where('invoice_month', '2025-06')
-            ->first();
+        // Only a failed delivery exists -> nothing billable, so generation is rejected.
+        $response->assertStatus(400);
 
-        // Invoice should either not exist or have ₹0 amount
-        if ($invoice) {
-            $this->assertEquals(0, $invoice->total_amount);
-        }
+        // No invoice may exist for this customer/month.
+        $this->assertDatabaseMissing('invoices', [
+            'customer_id' => $this->customer->id,
+            'invoice_month' => '2025-06',
+        ]);
     }
 
     #[Test]
@@ -257,7 +259,7 @@ class BusinessRulesTest extends TestCase
     {
         // Verify user_roles table structure
         $this->assertTrue(DB::getSchemaBuilder()->hasTable('user_roles'));
-        
+
         $columns = DB::getSchemaBuilder()->getColumnListing('user_roles');
         $this->assertContains('user_id', $columns);
         $this->assertContains('role', $columns);
@@ -376,9 +378,9 @@ class BusinessRulesTest extends TestCase
     {
         // Verify customers.branch_id is single UUID, not array
         $columnType = DB::select("SELECT data_type FROM information_schema.columns WHERE table_name = 'customers' AND column_name = 'branch_id'")[0]->data_type;
-        
+
         $this->assertEquals('uuid', $columnType);
-        
+
         // Verify it's not an array type
         $this->assertNotEquals('uuid[]', $columnType);
     }
@@ -424,7 +426,7 @@ class BusinessRulesTest extends TestCase
                 'package_quantity' => 1,
                 'unit_price' => 60.00, // Locked at ₹60
                 'total_amount' => 60.00,
-                'delivery_date' => sprintf("2025-06-%02d", $day),
+                'delivery_date' => sprintf('2025-06-%02d', $day),
                 'delivery_slot' => 'morning',
                 'status' => 'delivered',
                 'delivered_package_count' => 1,
@@ -440,7 +442,7 @@ class BusinessRulesTest extends TestCase
                 'package_quantity' => 1,
                 'unit_price' => 62.00, // Locked at ₹62
                 'total_amount' => 62.00,
-                'delivery_date' => sprintf("2025-06-%02d", $day),
+                'delivery_date' => sprintf('2025-06-%02d', $day),
                 'delivery_slot' => 'morning',
                 'status' => 'delivered',
                 'delivered_package_count' => 1,

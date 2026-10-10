@@ -999,6 +999,11 @@ class CustomerController extends Controller
 
         $customer = Customer::findOrFail($id);
 
+        // Audit (Phase 4): the ledger is financial data — it must be authorized.
+        // Previously any authenticated user (e.g. delivery staff) could read any
+        // customer's full ledger because this endpoint never called authorize().
+        $this->authorize('viewLedger', $customer);
+
         $fromDate = $request->from_date ? \Carbon\Carbon::parse($request->from_date) : null;
         $toDate = $request->to_date ? \Carbon\Carbon::parse($request->to_date) : null;
 

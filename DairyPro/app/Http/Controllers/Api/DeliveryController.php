@@ -17,7 +17,6 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Spatie\LaravelPdf\Facades\Pdf;
 
 /**
@@ -516,24 +515,36 @@ class DeliveryController extends Controller
             'delivery_note' => 'sometimes|string|max:500',
         ]);
 
-        // Update fields BEFORE status handling: handleStatusChange() deducts stock via
-        // deductForDelivery($delivery->fresh()), so delivered_package_count must be
-        // persisted first for partial deliveries to deduct the correct quantity.
-        $updateData = $request->only(['gps_latitude', 'gps_longitude', 'delivery_note']);
-        if ($request->has('delivered_quantity')) {
-            // Wire field stays 'delivered_quantity' (API contract);
-            // map internally to the real column 'delivered_package_count' (same pattern as MobileController)
-            $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
-        }
-        $delivery->update($updateData);
+        // Audit N3: the field updates and the status change must be atomic. If
+        // handleStatusChange() fails (e.g. insufficient stock), the delivered
+        // package count must NOT be committed while the delivery stays pending.
+        try {
+            $delivery = DB::transaction(function () use ($delivery, $request) {
+                // Persist delivered_package_count first: handleStatusChange() deducts
+                // stock via deductForDelivery($delivery->fresh()), so the partial
+                // quantity must already be saved for the correct deduction. A failure
+                // later rolls the whole transaction back.
+                $updateData = $request->only(['gps_latitude', 'gps_longitude', 'delivery_note']);
+                if ($request->has('delivered_quantity')) {
+                    // Wire field stays 'delivered_quantity' (API contract);
+                    // map internally to the real column 'delivered_package_count'
+                    $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
+                }
+                $delivery->update($updateData);
 
-        // Handle status changes with business logic
-        if ($request->has('status') && $request->status !== $delivery->status) {
-            $this->handleStatusChange($delivery->fresh(), $request->status, $request);
-        }
+                // Handle status changes with business logic
+                if ($request->has('status') && $request->status !== $delivery->status) {
+                    $this->handleStatusChange($delivery->fresh(), $request->status, $request);
+                }
 
-        if ($request->has('gps_latitude') && $request->has('gps_longitude')) {
-            $delivery->update(['gps_captured' => true]);
+                if ($request->has('gps_latitude') && $request->has('gps_longitude')) {
+                    $delivery->update(['gps_captured' => true]);
+                }
+
+                return $delivery;
+            });
+        } catch (\App\Exceptions\InsufficientStockException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
         }
 
         $delivery->load(['customer', 'productVariant', 'assignedTo']);
@@ -810,200 +821,6 @@ class DeliveryController extends Controller
     }
 
     /**
-     * Mobile: Get deliveries assigned to the authenticated staff member
-     * 
-     * Retrieves deliveries assigned to logged-in delivery staff for mobile app.
-     * Includes payment status indicator for delivery staff reference.
-     * 
-     * Authorization:
-     * - Delivery staff only (can only see their own assignments)
-     * - Authenticated user's deliveries only
-     * 
-     * Validation:
-     * - date: Optional, valid date (defaults to today)
-     * - slot: Optional, enum (morning, evening)
-     * 
-     * Filtering:
-     * - Automatically filtered by assigned_to = authenticated user
-     * - Filtered by delivery_date (defaults to today)
-     * - Optional slot filter (morning/evening)
-     * 
-     * Relationships Loaded:
-     * - customer: Customer name, phone, address (for delivery)
-     * - productVariant: Product name, unit (what to deliver)
-     * - subscription: Billing type for payment status (removed from response)
-     * 
-     * Payment Status Logic:
-     * - Prepaid: Customer has paid in advance (no collection needed)
-     * - Paid: Pay-per-parcel, already paid (no collection needed)
-     * - Due: Postpaid, payment due (may need to collect)
-     * - Helps delivery staff know if cash collection required
-     * 
-     * Sorting:
-     * - Primary: delivery_slot (morning first, then evening)
-     * - Secondary: customer_id (groups deliveries by customer)
-     * 
-     * Mobile Optimization:
-     * - Removes subscription object (not needed in mobile app)
-     * - Adds payment_status field for delivery staff
-     * - Returns flat array (no pagination)
-     * - Lightweight response for mobile data usage
-     * 
-     * Use Cases:
-     * - Mobile app delivery list
-     * - Delivery staff daily route
-     * - Check assigned deliveries
-     * - Delivery progress tracking
-     * 
-     * @param Request $request HTTP request with optional date/slot
-     * @return JsonResponse Array of assigned deliveries
-     */
-    public function assignedDeliveries(Request $request): JsonResponse
-    {
-        $request->validate([
-            'date' => 'sometimes|date',
-            'slot' => ['sometimes', DeliverySlot::validationRule()],
-        ]);
-
-        $userId = $request->user()->id;
-        $date = $request->get('date', now()->toDateString());
-
-        $query = Delivery::query()
-            ->where('assigned_to', $userId)
-            ->where('delivery_date', $date)
-            ->with(['customer', 'productVariant', 'subscription']);
-
-        if ($request->has('slot')) {
-            $query->where('delivery_slot', $request->slot);
-        }
-
-        $deliveries = $query->orderBy('delivery_slot')->orderBy('customer_id')->get();
-
-        // Add payment_status for delivery staff (without amounts) - Clarification #1
-        $deliveries->transform(function ($delivery) {
-            $paymentStatus = 'Due'; // default
-            
-            if ($delivery->subscription) {
-                $billingType = $delivery->subscription->billing_type;
-                if ($billingType === 'prepaid') {
-                    $paymentStatus = 'Prepaid';
-                } elseif ($billingType === 'pay_per_parcel') {
-                    $paymentStatus = 'Paid'; // Assume paid per parcel
-                } else {
-                    $paymentStatus = 'Due'; // Postpaid
-                }
-            }
-            
-            $delivery->payment_status = $paymentStatus;
-            // Remove subscription from response (not needed in mobile)
-            unset($delivery->subscription);
-            
-            return $delivery;
-        });
-
-        return $this->successResponse($deliveries, 'Assigned deliveries retrieved successfully');
-    }
-
-    /**
-     * Mobile: Update delivery status (supports partial quantities and GPS)
-     */
-    public function updateStatus(Request $request, string $id): JsonResponse
-    {
-        $user = $request->user();
-        $delivery = Delivery::findOrFail($id);
-
-        // Verify delivery belongs to user's authorized scope
-        $branchId = $this->getBranchId($request);
-        
-        // Check business access first
-        if ($delivery->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
-            return $this->forbiddenResponse('Unauthorized access to delivery from different business');
-        }
-        
-        // If specific branch context, verify resource belongs to that branch
-        if ($branchId && $delivery->branch_id !== $branchId) {
-            return $this->forbiddenResponse('Unauthorized access to delivery from different branch');
-        }
-        
-        // For managers/staff without explicit context, verify they can access their assigned branch
-        if (!$branchId && !$user->hasAnyRole(['portal_owner', 'business_owner'])) {
-            if ($delivery->branch_id !== $user->branch_id) {
-                return $this->forbiddenResponse('Unauthorized access to delivery from different branch');
-            }
-        }
-
-        $request->validate([
-            'status' => ['required', DeliveryStatus::validationRule()],
-            'delivered_quantity' => 'sometimes|numeric|min:0|max:' . $delivery->package_quantity,
-            'gps_latitude' => 'sometimes|nullable|numeric|between:-90,90',
-            'gps_longitude' => 'sometimes|nullable|numeric|between:-180,180',
-            'delivery_note' => 'sometimes|nullable|string|max:500',
-        ]);
-
-        // Update fields before status handling (for accurate amounts).
-        // Map wire field 'delivered_quantity' -> real column 'delivered_package_count'
-        $updateData = $request->only(['gps_latitude', 'gps_longitude', 'delivery_note']);
-        if ($request->has('delivered_quantity')) {
-            $updateData['delivered_package_count'] = (int) $request->delivered_quantity;
-        }
-        $delivery->update($updateData);
-        if ($request->has('gps_latitude') || $request->has('gps_longitude')) {
-            $delivery->update(['gps_captured' => !is_null($request->gps_latitude) && !is_null($request->gps_longitude)]);
-        }
-
-        // Handle business rules for status change
-        if ($request->status !== $delivery->status) {
-            $this->handleStatusChange($delivery->fresh(), $request->status, $request);
-        }
-
-        $delivery->refresh()->load(['customer', 'productVariant']);
-
-        return $this->successResponse(
-            $delivery,
-            'Delivery status updated'
-        );
-    }
-
-    /**
-     * Mobile: Sync batch of delivery status updates (offline-first)
-     */
-    public function syncBatch(Request $request): JsonResponse
-    {
-        $request->validate([
-            'updates' => 'required|array|min:1',
-            'updates.*.delivery_id' => 'required|uuid|exists:deliveries,id',
-            'updates.*.status' => ['required', Rule::in(['pending','assigned','delivered','failed','cancelled'])],
-            'updates.*.delivered_quantity' => 'sometimes|numeric|min:0',
-            'updates.*.gps_latitude' => 'sometimes|nullable|numeric|between:-90,90',
-            'updates.*.gps_longitude' => 'sometimes|nullable|numeric|between:-180,180',
-            'updates.*.delivery_note' => 'sometimes|nullable|string|max:500',
-        ]);
-
-        $results = [ 'success' => 0, 'failed' => 0, 'errors' => [] ];
-
-        foreach ($request->updates as $update) {
-            try {
-                $delivery = Delivery::findOrFail($update['delivery_id']);
-                $updateRequest = new Request($update);
-                // Reuse logic
-                $this->updateStatus($updateRequest, $delivery->id);
-                $results['success']++;
-            } catch (\Throwable $e) {
-                $results['failed']++;
-                $results['errors'][] = [
-                    'delivery_id' => $update['delivery_id'],
-                    'message' => $e->getMessage(),
-                ];
-            }
-        }
-
-        return $this->successResponse(
-            $results,
-            'Batch sync processed'
-        );
-    }
-
-    /**
      * Get delivery statistics for a date
      */
     public function stats(Request $request): JsonResponse
@@ -1038,7 +855,7 @@ class DeliveryController extends Controller
                 status,
                 COUNT(*) as count,
                 SUM(total_amount) as total_amount,
-                SUM(CASE WHEN delivered_package_count IS NOT NULL THEN delivered_package_count * unit_price ELSE total_amount END) as actual_amount
+                SUM(CASE WHEN delivered_package_count IS NOT NULL AND delivered_package_count != package_quantity THEN delivered_package_count * unit_price ELSE total_amount END) as actual_amount
             ')
             ->groupBy(['delivery_slot', 'status'])
             ->get();
@@ -1094,22 +911,10 @@ class DeliveryController extends Controller
                     // Step 2: Stock deduction only happens on delivered status
                     // This service has its own transaction, but wrapping here ensures overall atomicity
                     $this->stockService->deductForDelivery($delivery->fresh());
-                    
-                    // Step 3: Record in customer ledger based on subscription billing type
-                    if ($delivery->subscription) {
-                        $billingType = $delivery->subscription->billing_type;
-                        $actualAmount = $delivery->getActualDeliveredAmount();
-                        
-                        if (in_array($billingType, ['prepaid', 'postpaid'])) {
-                            $this->ledgerService->recordDelivery(
-                                $delivery->customer_id,
-                                $delivery->id,
-                                $actualAmount,
-                                $billingType,
-                                now()
-                            );
-                        }
-                    }
+
+                    // Step 3: Record in customer ledger using the canonical
+                    // billing-type rule (shared with the mobile path, audit N1)
+                    $this->ledgerService->recordDeliveryFor($delivery, now());
                 });
                 break;
 
