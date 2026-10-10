@@ -26,3 +26,8 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Laravel runtime framework caches (compiled views/config/sessions; auto-regenerated)
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
