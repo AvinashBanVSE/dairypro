@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -18,32 +20,38 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthenticated.'
+                'message' => 'Unauthenticated.',
             ], 401);
         }
 
-        if (!$user->is_active) {
-            // Revoke current token
-            $request->user()->currentAccessToken()->delete();
+        if (! $user->is_active) {
+            // Revoke current token (only database-backed tokens support delete)
+            $token = $request->user()->currentAccessToken();
+            if (method_exists($token, 'delete')) {
+                $token->delete();
+            }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Your account has been deactivated. Please contact administrator.',
-                'error_code' => 'USER_INACTIVE'
+                'error_code' => 'USER_INACTIVE',
             ], 403);
         }
 
         // Check if user is soft deleted
         if ($user->trashed()) {
-            $request->user()->currentAccessToken()->delete();
+            $token = $request->user()->currentAccessToken();
+            if (method_exists($token, 'delete')) {
+                $token->delete();
+            }
 
             return response()->json([
                 'success' => false,
                 'message' => 'Your account no longer exists. Please contact administrator.',
-                'error_code' => 'USER_DELETED'
+                'error_code' => 'USER_DELETED',
             ], 403);
         }
 

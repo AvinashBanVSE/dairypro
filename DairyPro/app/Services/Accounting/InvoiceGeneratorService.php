@@ -1,25 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Accounting;
 
-use App\Models\Customer;
-use App\Models\Invoice;
-use App\Models\InvoiceItem;
-use App\Models\Delivery;
-use App\Models\CounterSale;
-use App\Services\Billing\PriceCalculatorService;
 use App\Enums\InvoiceStatus;
 use App\Exceptions\InvoiceGenerationException;
+use App\Models\CounterSale;
+use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Services\Billing\PriceCalculatorService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * InvoiceGeneratorService - Monthly invoice generation and management
- * 
+ *
  * Aggregates monthly deliveries and counter sales into customer invoices.
  * Core billing component integrating transaction data into formal billing documents.
- * 
+ *
  * Invoice Generation Algorithm:
  * 1. Validate month period and check for existing invoice
  * 2. Query all delivered orders for month (deliveries + unpaid counter sales)
@@ -28,18 +29,18 @@ use Illuminate\Support\Str;
  * 5. Create invoice record with draft status
  * 6. Create invoice items for each delivery/sale
  * 7. Set due date (configurable, default 15 days)
- * 
+ *
  * Branch Isolation:
  * - All queries filtered by customer.branch_id
  * - Invoice numbers scoped per branch
  * - Prevents cross-branch invoice generation
- * 
+ *
  * Billing Rules:
  * - Only DELIVERED deliveries are billed (failed deliveries excluded)
  * - Counter sales included only if payment_status != 'paid'
  * - Partial deliveries billed at actual delivered quantity
  * - Invoice items reference original transactions
- * 
+ *
  * Invoice States:
  * - draft: Generated but not finalized
  * - pending: Finalized/issued to customer (awaiting payment)
@@ -47,8 +48,7 @@ use Illuminate\Support\Str;
  * - paid: Fully paid
  * - overdue: Past due date
  * - cancelled: Invalidated invoice
- * 
- * @package App\Services\Accounting
+ *
  * @see App\Models\Invoice
  * @see App\Models\InvoiceItem
  */
@@ -63,7 +63,7 @@ class InvoiceGeneratorService
      */
     public function generateMonthly(Customer $customer, string $month): Invoice
     {
-        $monthDate = Carbon::parse($month . '-01');
+        $monthDate = Carbon::parse($month.'-01');
         $startDate = $monthDate->copy()->startOfMonth();
         $endDate = $monthDate->copy()->endOfMonth();
 
@@ -71,7 +71,7 @@ class InvoiceGeneratorService
             // Check if invoice already exists for this customer and month (with branch isolation)
             $existingInvoice = Invoice::where('customer_id', $customer->id)
                 ->where('invoice_month', $month)
-                ->whereHas('customer', function($query) use ($customer) {
+                ->whereHas('customer', function ($query) use ($customer) {
                     $query->where('branch_id', $customer->branch_id);
                 })
                 ->first();
@@ -107,10 +107,16 @@ class InvoiceGeneratorService
 
             // Add delivery amounts
             foreach ($deliveries as $delivery) {
-                if ($delivery->status === 'delivered') {
-                    $totalAmount += $delivery->getActualDeliveredAmount();
+                if ($delivery->status !== 'delivered') {
+                    continue; // Failed/cancelled deliveries are never billed (Rule R27)
                 }
-                // Failed deliveries are not billed (Rule R27)
+                if (in_array($delivery->subscription?->billing_type, ['prepaid', 'pay_per_parcel'], true)) {
+                    // Already collected at delivery (prepaid wallet consumption /
+                    // pay-per-parcel payment): billing them again in a monthly
+                    // invoice would double-charge the customer (audit H3).
+                    continue;
+                }
+                $totalAmount += $delivery->getActualDeliveredAmount();
             }
 
             // Add counter sale amounts
@@ -132,7 +138,7 @@ class InvoiceGeneratorService
             $gstin = $settings['gstin'] ?? null;
             $gstRatePercent = isset($settings['gst_rate']) ? floatval($settings['gst_rate']) : 0.0;
 
-            if (!empty($gstin) && $gstRatePercent > 0) {
+            if (! empty($gstin) && $gstRatePercent > 0) {
                 $taxAmount = round($subtotal * $gstRatePercent / 100, 2);
                 $gstRate = $gstRatePercent;
                 $totalAmount = round($subtotal + $taxAmount, 2);
@@ -166,20 +172,25 @@ class InvoiceGeneratorService
 
             // Create invoice items for deliveries
             foreach ($deliveries as $delivery) {
-                if ($delivery->status === 'delivered') {
-                    InvoiceItem::create([
-                        'branch_id' => $customer->branch_id,
-                        'business_id' => $customer->business_id,
-                        'invoice_id' => $invoice->id,
-                        'item_type' => 'delivery',
-                        'reference_id' => $delivery->id,
-                        'item_date' => $delivery->delivery_date,
-                        'description' => $this->buildDeliveryDescription($delivery),
-                        'quantity' => $delivery->delivered_package_count ?? $delivery->package_quantity,
-                        'unit_price' => $delivery->unit_price,
-                        'amount' => $delivery->getActualDeliveredAmount(),
-                    ]);
+                if ($delivery->status !== 'delivered') {
+                    continue; // Failed/cancelled deliveries are never billed (Rule R27)
                 }
+                if (in_array($delivery->subscription?->billing_type, ['prepaid', 'pay_per_parcel'], true)) {
+                    // Skip already-collected deliveries (same rule as the totals loop).
+                    continue;
+                }
+                InvoiceItem::create([
+                    'branch_id' => $customer->branch_id,
+                    'business_id' => $customer->business_id,
+                    'invoice_id' => $invoice->id,
+                    'item_type' => 'delivery',
+                    'reference_id' => $delivery->id,
+                    'item_date' => $delivery->delivery_date,
+                    'description' => $this->buildDeliveryDescription($delivery),
+                    'quantity' => $delivery->delivered_package_count ?? $delivery->package_quantity,
+                    'unit_price' => $delivery->unit_price,
+                    'amount' => $delivery->getActualDeliveredAmount(),
+                ]);
             }
 
             // Create invoice items for counter sales
@@ -207,7 +218,7 @@ class InvoiceGeneratorService
 
         return Invoice::where('customer_id', $customer->id)
             ->where('invoice_month', $month)
-            ->whereHas('customer', function($query) use ($customer) {
+            ->whereHas('customer', function ($query) use ($customer) {
                 $query->where('branch_id', $customer->branch_id);
             })
             ->first();
@@ -223,7 +234,7 @@ class InvoiceGeneratorService
 
         // Get next sequence number for this month (with branch isolation)
         $lastInvoice = Invoice::where('invoice_number', 'LIKE', "INV-{$year}-{$monthNum}-%")
-            ->whereHas('customer', function($query) use ($customer) {
+            ->whereHas('customer', function ($query) use ($customer) {
                 $query->where('branch_id', $customer->branch_id);
             })
             ->orderBy('invoice_number', 'desc')
@@ -235,7 +246,7 @@ class InvoiceGeneratorService
             $sequence = intval($lastNumber) + 1;
         }
 
-        return "INV-{$year}-{$monthNum}-" . str_pad($sequence, 3, '0', STR_PAD_LEFT);
+        return "INV-{$year}-{$monthNum}-".str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -255,7 +266,7 @@ class InvoiceGeneratorService
             // Full delivery
             $baseDescription .= " ({$ordered} {$unitShort})";
         }
-        
+
         return $baseDescription;
     }
 
@@ -290,7 +301,7 @@ class InvoiceGeneratorService
      */
     public function recordInvoicePayment(string $invoiceId, float $amount, string $paymentId): void
     {
-        DB::transaction(function () use ($invoiceId, $amount, $paymentId) {
+        DB::transaction(function () use ($invoiceId, $amount) {
             $invoice = Invoice::where('id', $invoiceId)->lockForUpdate()->firstOrFail();
 
             if ($invoice->status === InvoiceStatus::PAID) {

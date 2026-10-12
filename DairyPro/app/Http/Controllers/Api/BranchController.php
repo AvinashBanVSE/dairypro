@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -12,52 +14,52 @@ use Illuminate\Validation\Rule;
 
 /**
  * BranchController - Branch/location management
- * 
+ *
  * Manages organizational branches with context-aware filtering for multi-tenancy.
  * Portal owners see all branches, business owners see their business branches.
- * 
+ *
  * Features: Branch CRUD, statistics, context filtering, soft deletes with validation.
  * Authorization: Uses BranchPolicy, highly restricted creation/deletion.
  * Multi-Tenancy: Context-aware (Portal/Business/Branch modes).
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Policies\BranchPolicy
  */
 class BranchController extends Controller
 {
     use ApiResponse;
+
     /**
      * Display a listing of branches with statistics
-     * 
+     *
      * Retrieves branches with context-aware filtering based on user role.
      * Includes comprehensive statistics for dashboard display.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Context-aware (Portal Mode or Business Mode)
      * - Business Owner: All branches in their business
      * - Other Roles: Only their assigned branch
-     * 
+     *
      * Portal Owner Modes:
-     * 
+     *
      * MODE 1 (Portal): No business context selected
      * - Shows all branches across all businesses
      * - Bypasses PortalOwnerContextScope for accurate counts
      * - Global system view
-     * 
+     *
      * MODE 2 (Business): Business context selected
      * - Shows only branches for selected business
      * - Normal withCount (respects business filter)
      * - Business-level view
-     * 
+     *
      * Business Owner Modes:
-     * 
+     *
      * MODE 1 (Business): No branch context
      * - Shows all branches in their business
-     * 
+     *
      * MODE 2 (Branch): Branch context selected
      * - Shows only selected branch
      * - Allows business owners to focus on specific branch
-     * 
+     *
      * Statistics Loaded:
      * - users: Count of staff members
      * - customers: Count of customers
@@ -69,34 +71,34 @@ class BranchController extends Controller
      * - invoices: Count of invoices
      * - payments: Count of payments
      * - suppliers: Count of suppliers
-     * 
+     *
      * Relationships:
      * - business: Branch's parent business
-     * 
+     *
      * Sorting:
      * - Ordered by name alphabetically
-     * 
+     *
      * Use Cases:
      * - Branch selection interface
      * - Dashboard branch statistics
      * - Performance comparison across branches
      * - Context switching for portal/business owners
-     * 
-     * @param Request $request HTTP request with user context
+     *
+     * @param  Request  $request  HTTP request with user context
      * @return \Illuminate\Http\JsonResponse Branches with statistics
      */
     public function index(Request $request)
     {
         $user = $request->user();
-        
+
         // Business-level scoping for branches
         if ($user->hasRole('portal_owner')) {
             // Portal Owners can see branches based on business context
             $businessId = $request->attributes->get('portal_business_context');
-            
+
             $query = Branch::with('business')
                 ->withCount(['users', 'brands', 'categories', 'subscriptions', 'deliveries', 'invoices', 'payments', 'suppliers']);
-            
+
             // If business context is provided, filter to only that business's branches
             if ($businessId) {
                 $query->where('business_id', $businessId);
@@ -117,14 +119,14 @@ class BranchController extends Controller
                     $query->withoutGlobalScope(\App\Models\Scopes\PortalOwnerContextScope::class);
                 }]);
             }
-            
+
             $branches = $query->orderBy('name')->get();
         } elseif ($user->hasRole('business_owner')) {
             // Business Owners can see branches in their business
             $query = Branch::where('business_id', $user->business_id)
                 ->with('business')
                 ->withCount(['users', 'customers', 'productVariants', 'brands', 'categories', 'subscriptions', 'deliveries', 'invoices', 'payments', 'suppliers']);
-            
+
             // Check if a specific branch is selected (Branch Mode)
             $branchId = $request->attributes->get('portal_branch_context');
             if ($branchId) {
@@ -132,7 +134,7 @@ class BranchController extends Controller
                 $query->where('id', $branchId);
             }
             // If no branch context, show all branches in business (Business Mode)
-            
+
             $branches = $query->orderBy('name')->get();
         } else {
             // Other roles see only their branch
@@ -147,16 +149,16 @@ class BranchController extends Controller
 
     /**
      * Store a newly created branch
-     * 
+     *
      * Creates new branch location. HIGHLY RESTRICTED - only portal owners
      * and business owners can create branches.
-     * 
+     *
      * Authorization:
      * - Uses create policy (BranchPolicy::create)
      * - Portal Owner: Can create for any business (requires business context)
      * - Business Owner: Can create for their business only
      * - All Other Roles: DENIED
-     * 
+     *
      * Validation:
      * - name: Required, string, max 255 characters
      * - code: Required, string, max 50, globally unique
@@ -164,55 +166,57 @@ class BranchController extends Controller
      * - phone: Optional, string, max 20 characters
      * - timezone: Optional, string, max 50 (for scheduling)
      * - is_active: Optional, boolean (defaults to true)
-     * 
+     *
      * Business Assignment:
      * - Portal Owner: Uses portal_business_context from middleware
      *   - Must have business selected (returns error if not)
      *   - Cannot create branch without business context
      * - Business Owner: Uses their business_id
-     * 
+     *
      * Branch Code:
      * - Must be globally unique across all branches
      * - Used for identification and reporting
      * - Cannot be changed after creation (unique constraint)
-     * 
+     *
      * Auto-Set Fields:
      * - business_id: From context or user's business
      * - is_active: Defaults to true if not provided
-     * 
+     *
      * Use Cases:
      * - Opening new physical location
      * - Expanding business to new area
      * - Creating satellite office
      * - Multi-location management
-     * 
+     *
      * Important Notes:
      * - Portal owners must select business first
      * - Branch code cannot be changed later
      * - Highly restricted operation
-     * 
-     * @param Request $request HTTP request with branch details
+     *
+     * @param  Request  $request  HTTP request with branch details
      * @return \Illuminate\Http\JsonResponse Created branch (201)
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see BranchPolicy::create() for authorization
      */
     public function store(Request $request)
     {
         // Authorize using policy
         $this->authorize('create', Branch::class);
-        
+
         $user = $request->user();
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'code' => [
-                'required','string','max:50',
-                Rule::unique('branches','code')->where(fn($q) => $q->whereNull('deleted_at')),
+                'required', 'string', 'max:50',
+                Rule::unique('branches', 'code')->where(fn ($q) => $q->whereNull('deleted_at')),
             ],
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
             'timezone' => 'nullable|string|max:50',
-            'is_active' => 'boolean'
+            'is_active' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -220,21 +224,21 @@ class BranchController extends Controller
         }
 
         $branchData = $request->only([
-            'name', 'code', 'address', 'phone', 'timezone', 'is_active'
+            'name', 'code', 'address', 'phone', 'timezone', 'is_active',
         ]);
-        
+
         // Add business_id - Portal Owners use context from middleware, Business Owners use their own
         if ($user->hasRole('portal_owner')) {
             // Get business_id from portal context (set by HandlePortalOwnerContext middleware)
             $businessId = $request->attributes->get('portal_business_context');
-            if (!$businessId) {
+            if (! $businessId) {
                 return $this->validationErrorResponse([], 'Business context is required. Please select a business first.');
             }
             $branchData['business_id'] = $businessId;
         } else {
             $branchData['business_id'] = $user->business_id;
         }
-        
+
         $branch = Branch::create($branchData);
 
         return $this->createdResponse($branch, 'Branch created successfully');
@@ -242,35 +246,36 @@ class BranchController extends Controller
 
     /**
      * Display the specified branch with details
-     * 
+     *
      * Retrieves complete branch information including statistics and user list.
-     * 
+     *
      * Authorization:
      * - Uses view policy (BranchPolicy::view)
      * - Portal Owner: Can view any branch
      * - Business Owner: Can view branches in their business
      * - Other Roles: Can view only their assigned branch
-     * 
+     *
      * Statistics Loaded:
      * - users: Count of staff
      * - customers: Count of customers
      * - inventory: Count of inventory items
-     * 
+     *
      * Relationships:
      * - users: All branch staff with:
      *   - Basic info (id, name, email, phone, is_active)
      *   - Role assignments
      *   - Filtered to active users
-     * 
+     *
      * Use Cases:
      * - Branch detail page
      * - Branch management interface
      * - Staff assignment review
      * - Branch statistics dashboard
-     * 
-     * @param Branch $branch Branch model (route binding)
-     * @param Request $request HTTP request
+     *
+     * @param  Branch  $branch  Branch model (route binding)
+     * @param  Request  $request  HTTP request
      * @return \Illuminate\Http\JsonResponse Branch with details
+     *
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
      */
     public function show(Branch $branch, Request $request)
@@ -279,9 +284,9 @@ class BranchController extends Controller
         $this->authorize('view', $branch);
 
         $branch->loadCount(['users', 'customers', 'inventory']);
-        $branch->load(['users' => function($query) {
+        $branch->load(['users' => function ($query) {
             $query->select('id', 'name', 'email', 'phone', 'is_active', 'branch_id')
-                  ->with('roles');
+                ->with('roles');
         }]);
 
         return $this->successResponse($branch, 'Branch retrieved successfully');
@@ -289,15 +294,15 @@ class BranchController extends Controller
 
     /**
      * Update the specified branch
-     * 
+     *
      * Updates branch information. RESTRICTED to owners only.
-     * 
+     *
      * Authorization:
      * - Uses update policy (BranchPolicy::update)
      * - Portal Owner: Can update any branch
      * - Business Owner: Can update branches in their business
      * - All Other Roles: DENIED
-     * 
+     *
      * Validation:
      * - name: Optional, string, max 255
      * - code: Optional, string, max 50, unique (excluding current branch)
@@ -305,20 +310,21 @@ class BranchController extends Controller
      * - phone: Optional, string, max 20
      * - timezone: Optional, string, max 50
      * - is_active: Optional, boolean
-     * 
+     *
      * Non-Updateable Fields:
      * - business_id: Cannot change branch's business
      * - created_at: Immutable
-     * 
+     *
      * Use Cases:
      * - Update branch contact info
      * - Change branch status (activate/deactivate)
      * - Update physical address
      * - Correct branch name
-     * 
-     * @param Request $request HTTP request with updates
-     * @param Branch $branch Branch model (route binding)
+     *
+     * @param  Request  $request  HTTP request with updates
+     * @param  Branch  $branch  Branch model (route binding)
      * @return \Illuminate\Http\JsonResponse Updated branch
+     *
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
      */
     public function update(Request $request, Branch $branch)
@@ -332,7 +338,7 @@ class BranchController extends Controller
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
             'timezone' => 'nullable|string|max:50',
-            'is_active' => 'boolean'
+            'is_active' => 'boolean',
         ]);
 
         if ($validator->fails()) {
@@ -340,7 +346,7 @@ class BranchController extends Controller
         }
 
         $branch->update($request->only([
-            'name', 'code', 'address', 'phone', 'timezone', 'is_active'
+            'name', 'code', 'address', 'phone', 'timezone', 'is_active',
         ]));
 
         return $this->successResponse($branch, 'Branch updated successfully');
@@ -348,49 +354,50 @@ class BranchController extends Controller
 
     /**
      * Remove the specified branch (with safety checks)
-     * 
+     *
      * Deletes branch after comprehensive validation. HIGHLY RESTRICTED operation.
-     * 
+     *
      * Authorization:
      * - Uses delete policy (BranchPolicy::delete)
      * - Portal Owner: Can delete any branch
      * - Business Owner: Can delete branches in their business
      * - All Other Roles: DENIED
-     * 
+     *
      * Pre-Deletion Validation:
-     * 
+     *
      * CHECK 1: Users
      * - Verifies no users assigned to branch
      * - Rationale: Cannot delete branch with active staff
      * - Resolution: Reassign users to other branches first
      * - Error: "Cannot delete branch with existing users"
-     * 
+     *
      * CHECK 2: Customers
      * - Verifies no customers assigned to branch
      * - Rationale: Cannot delete branch with customer data
      * - Resolution: Reassign customers to other branches
      * - Error: "Cannot delete branch with existing customers"
-     * 
+     *
      * Deletion Type:
      * - Hard delete (permanently removes record)
      * - All related data must be cleaned up first
      * - Cannot be undone
-     * 
+     *
      * Use Cases:
      * - Closing physical location
      * - Consolidating branches
      * - Removing test/demo branches
      * - Business restructuring
-     * 
+     *
      * Important Notes:
      * - PERMANENT deletion (no soft delete)
      * - Must clean up all relationships first
      * - Highly restricted operation
      * - Cannot delete if any users or customers exist
-     * 
-     * @param Branch $branch Branch model (route binding)
-     * @param Request $request HTTP request
+     *
+     * @param  Branch  $branch  Branch model (route binding)
+     * @param  Request  $request  HTTP request
      * @return \Illuminate\Http\JsonResponse Success confirmation
+     *
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
      */
     public function destroy(Branch $branch, Request $request)
@@ -433,7 +440,7 @@ class BranchController extends Controller
             'total_deliveries_today' => $branch->customers()
                 ->join('deliveries', 'customers.id', '=', 'deliveries.customer_id')
                 ->whereDate('deliveries.delivery_date', today())
-                ->count()
+                ->count(),
         ];
 
         return $this->successResponse($stats, 'Branch statistics retrieved successfully');
@@ -445,14 +452,14 @@ class BranchController extends Controller
     public function switchBranch(Request $request)
     {
         $user = $request->user();
-        
+
         // Only business owners and portal owners can switch branches
-        if (!$user->hasAnyRole(['business_owner', 'portal_owner'])) {
+        if (! $user->hasAnyRole(['business_owner', 'portal_owner'])) {
             return $this->forbiddenResponse('Only business owners and portal owners can switch branches');
         }
 
         $validator = Validator::make($request->all(), [
-            'branch_id' => 'required|uuid|exists:branches,id'
+            'branch_id' => 'required|uuid|exists:branches,id',
         ]);
 
         if ($validator->fails()) {
@@ -460,10 +467,16 @@ class BranchController extends Controller
         }
 
         $branch = Branch::findOrFail($request->branch_id);
-        
+
+        // Isolation: business owners may only switch into branches of their own
+        // business; portal owners may switch anywhere.
+        if (! $user->hasRole('portal_owner') && $branch->business_id !== $user->business_id) {
+            return $this->forbiddenResponse('Branch does not belong to your business');
+        }
+
         // Update user's branch
         $user->update(['branch_id' => $branch->id]);
-        
+
         // Refresh user data
         $user->load(['branch', 'roles']);
 
@@ -490,24 +503,24 @@ class BranchController extends Controller
     public function availableBranches(Request $request)
     {
         $user = $request->user();
-        
+
         // Business owners and portal owners can see available branches
-        if (!$user->hasAnyRole(['business_owner', 'portal_owner'])) {
+        if (! $user->hasAnyRole(['business_owner', 'portal_owner'])) {
             return $this->forbiddenResponse('Only business owners and portal owners can view all branches');
         }
 
         // Portal owners see branches based on business context
         if ($user->hasRole('portal_owner')) {
             $businessId = $request->attributes->get('portal_business_context');
-            
+
             $query = Branch::where('is_active', true)
                 ->select('id', 'name', 'code', 'address', 'phone', 'business_id');
-            
+
             // If business context is provided, filter to only that business's branches
             if ($businessId) {
                 $query->where('business_id', $businessId);
             }
-            
+
             $branches = $query->orderBy('name')->get();
         } else {
             // Business owners see only their business branches

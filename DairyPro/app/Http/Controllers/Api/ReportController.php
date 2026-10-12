@@ -1,47 +1,72 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
-use App\Models\Delivery;
 use App\Models\CounterSale;
-use App\Models\CounterSaleItem;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
-use App\Models\Invoice;
+use App\Models\Delivery;
 use App\Models\Inventory;
-use App\Models\ProductPrice;
-use App\Models\ProductVariant;
-use App\Models\StockMovement;
+use App\Models\Invoice;
 use App\Models\Subscription;
-use App\Services\Inventory\StockMovementService;
 use App\Services\Accounting\LedgerService;
+use App\Services\Inventory\StockMovementService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
  * ReportController - Business intelligence and reporting
- * 
+ *
  * Generates comprehensive reports for deliveries, sales, inventory, and financials.
  * Aggregates data across operations for management insights.
- * 
+ *
  * Features: Delivery reports, sales reports, stock movements, customer aging, financial summaries.
  * Authorization: Management-level access (owners, managers, accountants).
  * Multi-Tenancy: Branch-filtered reports with business-wide aggregation.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Services\Inventory\StockMovementService
  * @see App\Services\Accounting\LedgerService
  */
 class ReportController extends Controller
 {
     use ApiResponse;
+
     public function __construct(
         private StockMovementService $stockService,
         private LedgerService $ledgerService
     ) {}
+
+    /**
+     * Resolve the effective branch scope for report queries.
+     *
+     * Isolation: staff roles (manager/accountant/...) are locked to their own
+     * branch — a foreign branch_id is rejected outright. Owners (portal /
+     * business) may narrow by branch_id or branch context; business owners are
+     * additionally confined to their own business by PortalOwnerContextScope.
+     */
+    private function resolveBranchScope(Request $request): ?string
+    {
+        $user = $request->user();
+
+        if (! $user->hasRole('portal_owner') && ! $user->hasRole('business_owner')) {
+            if ($request->has('branch_id') && $request->branch_id !== $user->branch_id) {
+                abort(403, 'You can only view data for your own branch');
+            }
+
+            return $user->branch_id;
+        }
+
+        if ($request->has('branch_id')) {
+            return $request->branch_id;
+        }
+
+        return $request->attributes->get('portal_branch_context');
+    }
 
     /**
      * Delivery report
@@ -64,12 +89,14 @@ class ReportController extends Controller
             ->with(['customer', 'productVariant', 'assignedTo'])
             ->whereBetween('delivery_date', [
                 $request->date_from ?? now()->toDateString(),
-                $request->date_to ?? now()->toDateString()
+                $request->date_to ?? now()->toDateString(),
             ]);
 
-        if ($request->has('branch_id')) {
-            $query->whereHas('customer', function ($q) use ($request) {
-                $q->where('branch_id', $request->branch_id);
+        // Isolation: reports are always confined to the caller's branch scope.
+        $branchId = $this->resolveBranchScope($request);
+        if ($branchId) {
+            $query->whereHas('customer', function ($q) use ($branchId) {
+                $q->where('branch_id', $branchId);
             });
         }
 
@@ -124,8 +151,10 @@ class ReportController extends Controller
             ->with(['customer', 'counterSaleItems.productVariant'])
             ->whereBetween('sale_date', [$dateFrom, $dateTo]);
 
-        if ($request->has('branch_id')) {
-            $counterSalesQuery->where('branch_id', $request->branch_id);
+        // Isolation: reports are always confined to the caller's branch scope.
+        $branchId = $this->resolveBranchScope($request);
+        if ($branchId) {
+            $counterSalesQuery->where('branch_id', $branchId);
         }
 
         $counterSales = $counterSalesQuery->get();
@@ -136,9 +165,9 @@ class ReportController extends Controller
             ->whereBetween('delivery_date', [$dateFrom, $dateTo])
             ->where('status', 'delivered');
 
-        if ($request->has('branch_id')) {
-            $deliveriesQuery->whereHas('customer', function ($q) use ($request) {
-                $q->where('branch_id', $request->branch_id);
+        if ($branchId) {
+            $deliveriesQuery->whereHas('customer', function ($q) use ($branchId) {
+                $q->where('branch_id', $branchId);
             });
         }
 
@@ -166,7 +195,7 @@ class ReportController extends Controller
                     'from' => $dateFrom,
                     'to' => $dateTo,
                 ],
-            ]
+            ],
         ], 'Sales report generated successfully');
     }
 
@@ -185,8 +214,11 @@ class ReportController extends Controller
             return $this->validationErrorResponse($validator->errors()->toArray());
         }
 
+        // Isolation: the requested branch must be within the caller's scope.
+        $branchId = $this->resolveBranchScope($request);
+
         $movements = $this->stockService->getMovementHistory(
-            $request->branch_id,
+            $branchId,
             $request->product_variant_id,
             $request->days ?? 30
         );
@@ -213,9 +245,11 @@ class ReportController extends Controller
             ->with(['customer'])
             ->orderBy('balance', 'desc');
 
-        if ($request->has('branch_id')) {
-            $query->whereHas('customer', function ($q) use ($request) {
-                $q->where('branch_id', $request->branch_id);
+        // Isolation: reports are always confined to the caller's branch scope.
+        $branchId = $this->resolveBranchScope($request);
+        if ($branchId) {
+            $query->whereHas('customer', function ($q) use ($branchId) {
+                $q->where('branch_id', $branchId);
             });
         }
 
@@ -257,7 +291,7 @@ class ReportController extends Controller
                 'average_balance' => $customers->count() > 0
                     ? round($customers->sum('outstanding_balance') / $customers->count(), 2)
                     : 0,
-            ]
+            ],
         ], 'Customer aging report generated successfully');
     }
 
@@ -276,7 +310,8 @@ class ReportController extends Controller
             return $this->validationErrorResponse($validator->errors()->toArray());
         }
 
-        $stockLevels = $this->stockService->getCurrentStockLevels($request->branch_id);
+        // Isolation: the requested branch must be within the caller's scope.
+        $stockLevels = $this->stockService->getCurrentStockLevels($this->resolveBranchScope($request));
 
         if ($request->boolean('low_stock_only')) {
             $threshold = $request->threshold ?? 10; // Default threshold
@@ -295,7 +330,7 @@ class ReportController extends Controller
                 'out_of_stock_items' => count(array_filter($stockLevels, function ($item) {
                     return $item['quantity_available'] <= 0;
                 })),
-            ]
+            ],
         ], 'Stock levels report generated successfully');
     }
 
@@ -326,9 +361,11 @@ class ReportController extends Controller
             $query->where('status', $request->status);
         }
 
-        if ($request->has('branch_id')) {
-            $query->whereHas('customer', function ($q) use ($request) {
-                $q->where('branch_id', $request->branch_id);
+        // Isolation: reports are always confined to the caller's branch scope.
+        $branchId = $this->resolveBranchScope($request);
+        if ($branchId) {
+            $query->whereHas('customer', function ($q) use ($branchId) {
+                $q->where('branch_id', $branchId);
             });
         }
 
@@ -350,7 +387,7 @@ class ReportController extends Controller
 
         return $this->successResponse([
             'invoices' => $invoices,
-            'summary' => $summary
+            'summary' => $summary,
         ], 'Invoice report generated successfully');
     }
 
@@ -370,29 +407,34 @@ class ReportController extends Controller
         }
 
         // Generate export file (simplified - in production would use proper export library)
-        $filename = "{$request->report_type}_report_" . now()->format('Y-m-d_H-i-s') . ".{$request->format}";
+        $filename = "{$request->report_type}_report_".now()->format('Y-m-d_H-i-s').".{$request->format}";
         $path = storage_path("app/exports/{$filename}");
 
         // Ensure export directory exists
-        if (!file_exists(dirname($path))) {
+        if (! file_exists(dirname($path))) {
             mkdir(dirname($path), 0755, true);
         }
 
         // Generate basic CSV export as example
         if ($request->format === 'csv') {
-            $this->generateCsvExport($request->report_type, $request->filters, $path);
+            $this->generateCsvExport(
+                $request->report_type,
+                $request->filters,
+                $path,
+                $this->resolveBranchScope($request)
+            );
         }
 
         return $this->successResponse([
             'download_url' => "/exports/{$filename}",
-            'filename' => $filename
+            'filename' => $filename,
         ], 'Export generated successfully');
     }
 
     /**
      * Generate CSV export (simplified implementation)
      */
-    private function generateCsvExport(string $reportType, array $filters, string $path): void
+    private function generateCsvExport(string $reportType, array $filters, string $path, ?string $branchId = null): void
     {
         $fp = fopen($path, 'w');
 
@@ -403,9 +445,17 @@ class ReportController extends Controller
                     ->with(['customer', 'productVariant'])
                     ->whereBetween('delivery_date', [
                         $filters['date_from'] ?? now()->toDateString(),
-                        $filters['date_to'] ?? now()->toDateString()
-                    ])
-                    ->get();
+                        $filters['date_to'] ?? now()->toDateString(),
+                    ]);
+
+                // Isolation: exports are always confined to the caller's branch scope.
+                if ($branchId) {
+                    $deliveries->whereHas('customer', function ($q) use ($branchId) {
+                        $q->where('branch_id', $branchId);
+                    });
+                }
+
+                $deliveries = $deliveries->get();
 
                 foreach ($deliveries as $delivery) {
                     $qty = $delivery->delivered_package_count ?? $delivery->package_quantity;
@@ -425,7 +475,7 @@ class ReportController extends Controller
                 // Implementation similar to deliveries
                 break;
 
-            // Add other report types as needed
+                // Add other report types as needed
         }
 
         fclose($fp);
@@ -468,7 +518,7 @@ class ReportController extends Controller
                 ],
                 'branch_id' => $branchId,
                 'generated_at' => now()->toIso8601String(),
-            ]
+            ],
         ], 'Dashboard statistics retrieved successfully');
     }
 
@@ -498,7 +548,7 @@ class ReportController extends Controller
 
         while ($currentDate->lte($dateTo)) {
             $dateStr = $currentDate->toDateString();
-            
+
             // Counter sales for this date
             $counterSalesQuery = CounterSale::where('sale_date', $dateStr);
             if ($branchId) {
@@ -510,13 +560,13 @@ class ReportController extends Controller
             // Subscription deliveries for this date
             $deliveriesQuery = Delivery::where('delivery_date', $dateStr)
                 ->where('status', 'delivered');
-            
+
             if ($branchId) {
                 $deliveriesQuery->whereHas('customer', function ($q) use ($branchId) {
                     $q->where('branch_id', $branchId);
                 });
             }
-            
+
             $deliveryAmount = $deliveriesQuery->sum('total_amount');
             $deliveryCount = $deliveriesQuery->count();
 
@@ -541,7 +591,7 @@ class ReportController extends Controller
                 ],
                 'group_by' => $groupBy,
                 'branch_id' => $branchId,
-            ]
+            ],
         ], 'Sales trend report generated successfully');
     }
 
@@ -561,9 +611,9 @@ class ReportController extends Controller
         }
 
         $branchId = $this->resolveBranchId($request);
-        
+
         $query = Delivery::whereBetween('delivery_date', [$request->date_from, $request->date_to]);
-        
+
         if ($branchId) {
             $query->whereHas('customer', function ($q) use ($branchId) {
                 $q->where('branch_id', $branchId);
@@ -575,7 +625,7 @@ class ReportController extends Controller
 
         $statusData = [];
         $statuses = ['delivered' => 'Completed', 'pending' => 'Pending', 'assigned' => 'Assigned', 'failed' => 'Failed'];
-        
+
         foreach ($statuses as $key => $label) {
             $count = $deliveries->where('status', $key)->count();
             if ($key === 'pending' || $key === 'assigned') {
@@ -583,7 +633,7 @@ class ReportController extends Controller
                 continue;
             }
             $percentage = $total > 0 ? round(($count / $total) * 100, 1) : 0;
-            
+
             $statusData[] = [
                 'status' => $label,
                 'count' => $count,
@@ -611,7 +661,7 @@ class ReportController extends Controller
                     'to' => $request->date_to,
                 ],
                 'branch_id' => $branchId,
-            ]
+            ],
         ], 'Delivery status report generated successfully');
     }
 
@@ -647,11 +697,11 @@ class ReportController extends Controller
                 DB::raw('SUM(counter_sale_items.total_amount) as revenue')
             )
             ->whereBetween('counter_sales.sale_date', [$dateFrom, $dateTo]);
-        
+
         if ($branchId) {
             $counterProducts->where('counter_sales.branch_id', $branchId);
         }
-        
+
         $counterProducts = $counterProducts
             ->groupBy('product_variants.id', 'product_variants.name')
             ->get();
@@ -660,7 +710,7 @@ class ReportController extends Controller
         $deliveryProducts = Delivery::with('productVariant')
             ->whereBetween('delivery_date', [$dateFrom, $dateTo])
             ->where('status', 'delivered');
-        
+
         if ($branchId) {
             $deliveryProducts->whereHas('customer', function ($q) use ($branchId) {
                 $q->where('branch_id', $branchId);
@@ -671,6 +721,7 @@ class ReportController extends Controller
             ->groupBy('product_variant_id')
             ->map(function ($items) {
                 $first = $items->first();
+
                 return [
                     'product_id' => $first->product_variant_id,
                     'product_name' => $first->productVariant->name,
@@ -681,7 +732,7 @@ class ReportController extends Controller
 
         // Merge and aggregate
         $allProducts = collect();
-        
+
         foreach ($counterProducts as $cp) {
             $allProducts->push([
                 'product_id' => $cp->product_id,
@@ -695,11 +746,12 @@ class ReportController extends Controller
             $existing = $allProducts->firstWhere('product_id', $dp['product_id']);
             if ($existing) {
                 // Update existing product - transform collection
-                $allProducts = $allProducts->map(function($item) use ($dp) {
+                $allProducts = $allProducts->map(function ($item) use ($dp) {
                     if ($item['product_id'] === $dp['product_id']) {
                         $item['sales_units'] += $dp['sales_units'];
                         $item['revenue'] += $dp['revenue'];
                     }
+
                     return $item;
                 });
             } else {
@@ -719,7 +771,7 @@ class ReportController extends Controller
                     'to' => $dateTo,
                 ],
                 'branch_id' => $branchId,
-            ]
+            ],
         ], 'Top products report generated successfully');
     }
 
@@ -729,14 +781,14 @@ class ReportController extends Controller
     private function resolveBranchId(Request $request)
     {
         $branchId = $request->branch_id;
-        
-        if (!$branchId) {
+
+        if (! $branchId) {
             $user = $request->user();
-            if ($user && !$user->hasAnyRole(['portal_owner', 'business_owner'])) {
+            if ($user && ! $user->hasAnyRole(['portal_owner', 'business_owner'])) {
                 $branchId = $user->branch_id;
             }
         }
-        
+
         return $branchId;
     }
 
@@ -755,13 +807,13 @@ class ReportController extends Controller
         // Subscription deliveries (delivered only)
         $subscriptionSalesQuery = Delivery::whereBetween('delivery_date', [$dateFrom, $dateTo])
             ->where('status', 'delivered');
-        
+
         if ($branchId) {
             $subscriptionSalesQuery->whereHas('customer', function ($q) use ($branchId) {
                 $q->where('branch_id', $branchId);
             });
         }
-        
+
         $subscriptionSales = $subscriptionSalesQuery->sum('total_amount');
         $totalSales = $counterSales + $subscriptionSales;
 
@@ -805,7 +857,7 @@ class ReportController extends Controller
         $periodLength = Carbon::parse($dateFrom)->diffInDays($dateTo);
         $previousPeriodFrom = Carbon::parse($dateFrom)->subDays($periodLength)->toDateString();
         $previousPeriodTo = Carbon::parse($dateFrom)->subDay()->toDateString();
-        
+
         $previousCounterQuery = CounterSale::whereBetween('sale_date', [$previousPeriodFrom, $previousPeriodTo]);
         if ($branchId) {
             $previousCounterQuery->where('branch_id', $branchId);
@@ -822,8 +874,8 @@ class ReportController extends Controller
         $previousDelivery = $previousDeliveryQuery->sum('total_amount');
         $previousSales = $previousCounter + $previousDelivery;
 
-        $growth = $previousSales > 0 
-            ? round((($totalSales - $previousSales) / $previousSales) * 100, 2) 
+        $growth = $previousSales > 0
+            ? round((($totalSales - $previousSales) / $previousSales) * 100, 2)
             : 0;
 
         return [
@@ -831,7 +883,7 @@ class ReportController extends Controller
             'week' => round($weekSales, 2),
             'month' => round($totalSales, 2),
             'growth' => $growth,
-            'currency' => 'INR'
+            'currency' => 'INR',
         ];
     }
 
@@ -841,7 +893,7 @@ class ReportController extends Controller
     private function calculateDeliveryStats($branchId, $dateFrom, $dateTo)
     {
         $query = Delivery::whereBetween('delivery_date', [$dateFrom, $dateTo]);
-        
+
         if ($branchId) {
             $query->whereHas('customer', function ($q) use ($branchId) {
                 $q->where('branch_id', $branchId);
@@ -861,7 +913,7 @@ class ReportController extends Controller
             'completed' => $completed,
             'pending' => $pending,
             'failed' => $failed,
-            'completion_rate' => $completionRate
+            'completion_rate' => $completionRate,
         ];
     }
 
@@ -905,7 +957,7 @@ class ReportController extends Controller
         if ($branchId) {
             $inventoryQuery->where('branch_id', $branchId);
         }
-        
+
         $inventory = $inventoryQuery->get();
         $totalProducts = $inventory->count();
         $lowStock = $inventory->where('package_count', '<=', 10)->count();
