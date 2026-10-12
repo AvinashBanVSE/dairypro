@@ -5,6 +5,10 @@ echo Starting DairyPro Application Servers
 echo ============================================
 echo.
 
+REM Resolve the project root from this script's own location so the batch
+REM works from any drive/folder (no hardcoded paths, audit issue #7).
+set "PROJECT_ROOT=%~dp0"
+
 echo [CLEANUP] Stopping all existing server processes...
 
 REM 1. Kill by Port (Precision Kill)
@@ -31,10 +35,10 @@ echo Closing old server windows...
 taskkill /F /FI "WINDOWTITLE eq DairyPro Backend" >nul 2>&1
 taskkill /F /FI "WINDOWTITLE eq DairyPro Frontend" >nul 2>&1
 
-REM 3. Kill Orphaned PHP/Node processes (Optional but safer)
+REM 3. Kill Orphaned PHP/Node processes.
+REM    Replaces the deprecated `wmic` (removed from Windows 11) with PowerShell.
 echo Cleaning up orphaned processes...
-wmic process where "CommandLine like '%%artisan serve%%'" call terminate >nul 2>&1
-wmic process where "CommandLine like '%%vite%%'" call terminate >nul 2>&1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*artisan serve*' -or $_.CommandLine -like '*vite*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 
 echo.
 echo [WAITING] Allowing 3 seconds for full cleanup...
@@ -45,11 +49,11 @@ echo [STARTING] Launching fresh servers...
 
 REM Start Backend (Laravel) in a new window
 echo [1/2] Starting Backend Server (Laravel)...
-start "DairyPro Backend" cmd /k "cd /d F:\DairyPro\DairyPro && php artisan serve"
+start "DairyPro Backend" cmd /k "cd /d ""%PROJECT_ROOT%DairyPro"" && php artisan serve"
 
 REM Start Frontend (React) in a new window
 echo [2/2] Starting Frontend Server (React)...
-start "DairyPro Frontend" cmd /k "cd /d F:\DairyPro\frontend && npm run dev"
+start "DairyPro Frontend" cmd /k "cd /d ""%PROJECT_ROOT%frontend"" && npm run dev"
 
 echo.
 echo ============================================
