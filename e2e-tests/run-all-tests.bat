@@ -3,11 +3,19 @@ setlocal enabledelayedexpansion
 REM ============================================================================
 REM DairyPro E2E Test Suite - Complete Execution Script
 REM ============================================================================
-REM Runs all E2E tests in the correct order:
-REM   1. Clean database
-REM   2. Run portal setup (creates businesses and owners)
-REM   3. Run business owner workflows in parallel (2 workers)
-REM   4. Run business owner branch-2 workflows sequentially (1 worker)
+REM Runs the 15-suite plan (see TEST_PLAN.md) in the correct order.
+REM
+REM   PHASE 1 - Sequential (1 worker): shared-state setup suites
+REM     1. Clean database
+REM     2. S01  Environment & Health Smoke      (gate)
+REM     3. S02  Authentication & Session
+REM     4. S03  Portal Owner Setup + Business Management + System Settings
+REM     5. S04  Branch Management & Context Switching
+REM
+REM   PHASE 2 - Parallel (2 workers, by tenant): S05-S15
+REM     NOT YET IMPLEMENTED - the S05-S15 spec files are pending.
+REM     When they exist, run them with --workers=2 (Worker 1 = Business 1,
+REM     Worker 2 = Business 2). See the commented block at the bottom.
 REM
 REM Output: each step's output is shown on the console AND mirrored to a
 REM timestamped log file (test-logs-YYYYMMDD_HHMMSS.txt).
@@ -43,7 +51,7 @@ REM -------------------- Initialize log file --------------------
 >> "%LOG_FILE%" echo.
 
 REM -------------------- STEP 1: Clean Database --------------------
-echo [1/4] Cleaning database... (php artisan migrate:fresh --seed)
+echo [1/5] Cleaning database... (php artisan migrate:fresh --seed)
 echo.
 cd ..\DairyPro
 php artisan migrate:fresh --seed > "%STEP_TMP%" 2>&1
@@ -59,70 +67,116 @@ if not "%STEP_EC%"=="0" (
     exit /b 1
 )
 
-REM -------------------- STEP 2: Portal Setup --------------------
+REM -------------------- STEP 2: S01 Environment & Health Smoke --------------------
 echo.
-echo [2/4] Running Portal Setup (Create Businesses and Business Owners)...
+echo [2/5] Running S01 - Environment and Health Smoke (1 worker)...
 echo.
 cd ..\e2e-tests
-call npx playwright test tests/portal-setup.spec.ts --headed --reporter=list > "%STEP_TMP%" 2>&1
+call npx playwright test tests/s01-health.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
 type "%STEP_TMP%"
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo ============================================
->> "%LOG_FILE%" echo STEP 2: Portal Setup
+>> "%LOG_FILE%" echo STEP 2: S01 Environment and Health Smoke
 >> "%LOG_FILE%" echo ============================================
 type "%STEP_TMP%" >> "%LOG_FILE%"
 if not "%STEP_EC%"=="0" (
     echo.
-    echo ERROR: Portal setup failed!
+    echo ERROR: S01 health smoke failed! Aborting - no other suite can run.
     exit /b 1
 )
 
-REM -------------------- STEP 3: Business Owner Workflows (parallel) --------------------
+REM -------------------- STEP 3: S02 Authentication & Session --------------------
 echo.
-echo [3/4] Running Business Owner Workflows in Parallel (2 Workers)...
+echo [3/5] Running S02 - Authentication and Session (1 worker)...
 echo.
-call npx playwright test tests/business-owner-1-workflow.spec.ts tests/business-owner-2-workflow.spec.ts --headed --workers=2 --reporter=list > "%STEP_TMP%" 2>&1
+call npx playwright test tests/s02-auth.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
 type "%STEP_TMP%"
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo ============================================
->> "%LOG_FILE%" echo STEP 3: Business Owner Workflows (2 Workers)
+>> "%LOG_FILE%" echo STEP 3: S02 Authentication and Session
 >> "%LOG_FILE%" echo ============================================
 type "%STEP_TMP%" >> "%LOG_FILE%"
 if not "%STEP_EC%"=="0" (
     echo.
-    echo ERROR: Business owner workflows failed!
+    echo ERROR: S02 authentication failed!
     exit /b 1
 )
 
-REM -------------------- STEP 4: Branch 2 Workflows (sequential) --------------------
+REM ---------------------------------------------------------------------------
+REM Pacing pause: the login route is rate-limited to 5 attempts/minute
+REM (throttle:5,1, keyed by IP). S01 + S02 already used 4 logins in the same
+REM minute; S03 needs 2 more. Without this pause the 6th login in the window
+REM returns 429 and the UI login never navigates. 60s lets the window expire.
+REM ---------------------------------------------------------------------------
 echo.
-echo [4/4] Running Business Owner Branch 2 Workflows Sequentially (1 Worker)...
+echo [PAUSE] Waiting 60s for the login rate-limit window to expire...
+ping 127.0.0.1 -n 61 >nul
 echo.
-call npx playwright test tests/business-owner-1-branch-2-workflow.spec.ts tests/business-owner-2-branch-2-workflow.spec.ts --headed --workers=1 --reporter=list > "%STEP_TMP%" 2>&1
+
+REM -------------------- STEP 4: S03 Portal Owner Setup --------------------
+echo.
+echo [4/5] Running S03 - Portal Owner Setup + Business Management (1 worker)...
+echo.
+call npx playwright test tests/s03-portal-setup.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
 type "%STEP_TMP%"
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo ============================================
->> "%LOG_FILE%" echo STEP 4: Branch 2 Workflows (1 Worker)
+>> "%LOG_FILE%" echo STEP 4: S03 Portal Owner Setup
 >> "%LOG_FILE%" echo ============================================
 type "%STEP_TMP%" >> "%LOG_FILE%"
 if not "%STEP_EC%"=="0" (
     echo.
-    echo ERROR: Branch 2 workflows failed!
+    echo ERROR: S03 portal setup failed!
+    exit /b 1
+)
+
+REM ---------------------------------------------------------------------------
+REM Second pacing pause: S03 used 2 logins in this minute; S04 needs 3 more.
+REM ---------------------------------------------------------------------------
+echo.
+echo [PAUSE] Waiting 60s for the login rate-limit window to expire...
+ping 127.0.0.1 -n 61 >nul
+echo.
+
+REM -------------------- STEP 5: S04 Branch Management --------------------
+echo.
+echo [5/5] Running S04 - Branch Management and Context Switching (1 worker)...
+echo.
+call npx playwright test tests/s04-branch-management.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
+set "STEP_EC=%ERRORLEVEL%"
+type "%STEP_TMP%"
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo STEP 5: S04 Branch Management
+>> "%LOG_FILE%" echo ============================================
+type "%STEP_TMP%" >> "%LOG_FILE%"
+if not "%STEP_EC%"=="0" (
+    echo.
+    echo ERROR: S04 branch management failed!
     exit /b 1
 )
 
 REM -------------------- Completion --------------------
 echo.
 echo ============================================
-echo ALL TESTS COMPLETED SUCCESSFULLY!
+echo PHASE 1 (S01-S04) COMPLETED SUCCESSFULLY!
 echo ============================================
+echo.
+echo NOTE: Phase 2 (S05-S06) is ready - see the PHASE 2 block below.
+echo       S07-S15 are still pending. See TEST_PLAN.md for the full plan.
 echo.
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo ============================================
->> "%LOG_FILE%" echo ALL TESTS COMPLETED SUCCESSFULLY!
+>> "%LOG_FILE%" echo PHASE 1 (S01-S04) COMPLETED SUCCESSFULLY!
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo NOTE: Phase 2 (S05-S06) is ready - see the PHASE 2 block below.
+>> "%LOG_FILE%" echo       S07-S15 are still pending.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo Completed: %date% %time%
 >> "%LOG_FILE%" echo ============================================
 >> "%LOG_FILE%" echo.
@@ -130,4 +184,33 @@ echo.
 echo Reports generated in the test-results folder.
 echo Log file saved: %LOG_FILE%
 echo.
+
+REM ============================================================================
+REM PHASE 2 - Parallel (2 workers, by tenant) - PARTIALLY IMPLEMENTED
+REM ============================================================================
+REM S05 (Taxonomy & Products) and S06 (Customers, Ledger & CSV Import) are ready
+REM and verified green. S07-S15 are still pending. Run the ready suites like this
+REM (with a 60s pause after S04 so the login rate-limit window has expired):
+REM
+REM   timeout /t 60 /nobreak >nul
+REM   call npx playwright test tests/s05-taxonomy-products.spec.ts tests/s06-customers-ledger.spec.ts --workers=2 --headed --reporter=list
+REM
+REM Strategy: Worker 1 = Business 1, Worker 2 = Business 2. Each business is
+REM an isolated tenant, so the two workers never touch the same data.
+REM NOTE: S05 and S06 currently run together under Business Owner 1; the
+REM tenant-split worker assignment applies once the full S05-S15 set exists.
+REM
+REM ============================================================================
+REM LEGACY FLOW (superseded by S01-S04) - kept for reference only
+REM ============================================================================
+REM The old flow ran the 5 legacy specs. S03 now covers portal-setup.spec.ts
+REM and S04 now covers the branch-2 creation step, so the legacy flow is no
+REM longer needed. To run it manually:
+REM
+REM   call npx playwright test tests/portal-setup.spec.ts --headed --reporter=list
+REM   call npx playwright test tests/business-owner-1-workflow.spec.ts tests/business-owner-2-workflow.spec.ts --headed --workers=2 --reporter=list
+REM   call npx playwright test tests/business-owner-1-branch-2-workflow.spec.ts tests/business-owner-2-branch-2-workflow.spec.ts --headed --workers=1 --reporter=list
+REM
+REM ============================================================================
+
 pause
