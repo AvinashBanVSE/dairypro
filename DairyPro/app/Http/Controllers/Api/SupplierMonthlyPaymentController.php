@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\SupplierMonthlyPaymentResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\SupplierMonthlyPayment;
 use App\Services\Accounting\SupplierMonthlyBillingService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class SupplierMonthlyPaymentController extends Controller
 {
@@ -61,8 +63,8 @@ class SupplierMonthlyPaymentController extends Controller
         }
 
         $payments = $query->orderBy('payment_date', 'desc')
-                         ->orderBy('created_at', 'desc')
-                         ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             SupplierMonthlyPaymentResource::collection($payments)->response()->getData(true)
@@ -93,7 +95,7 @@ class SupplierMonthlyPaymentController extends Controller
         try {
             $payment = $this->billingService->recordMonthlyPayment(
                 $request->statement_id,
-                $request->amount,
+                (float) $request->amount,
                 $request->payment_method,
                 $request->payment_date,
                 $user->id,
@@ -108,7 +110,7 @@ class SupplierMonthlyPaymentController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to record monthly payment: ' . $e->getMessage(),
+                'Failed to record monthly payment: '.$e->getMessage(),
                 400
             );
         }
@@ -139,7 +141,7 @@ class SupplierMonthlyPaymentController extends Controller
             ->where('branch_id', $branchId)
             ->first();
 
-        if (!$statement) {
+        if (! $statement) {
             return $this->notFoundResponse('Statement not found');
         }
 
@@ -173,7 +175,7 @@ class SupplierMonthlyPaymentController extends Controller
             ->where('branch_id', $branchId)
             ->first();
 
-        if (!$supplier) {
+        if (! $supplier) {
             return $this->notFoundResponse('Supplier not found');
         }
 
@@ -190,8 +192,8 @@ class SupplierMonthlyPaymentController extends Controller
         }
 
         $payments = $query->orderBy('payment_date', 'desc')
-                         ->orderBy('created_at', 'desc')
-                         ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             SupplierMonthlyPaymentResource::collection($payments)->response()->getData(true)

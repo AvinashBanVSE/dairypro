@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Save, Search } from 'lucide-react'
 import apiService from '@/services/api'
+import toast from 'react-hot-toast'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Customer, ProductVariant } from '@/types'
 import { getTodayLocal } from '@/utils/dateUtils'
@@ -73,6 +74,7 @@ export default function DeliveryCreatePage() {
     mutationFn: () => apiService.createDelivery(form),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['deliveries'] })
+      toast.success('Delivery created successfully')
       // Navigate to the created delivery if API returns it
       const id = (res as any)?.data?.id
       if (id) navigate(`/deliveries/${id}`)
@@ -199,7 +201,7 @@ export default function DeliveryCreatePage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
-            <input type="number" min={0.001} step={0.001} className="input" value={form.quantity} onChange={e => setForm({ ...form, quantity: parseFloat(e.target.value) || 0 })} />
+            <input type="number" min={1} step={1} className="input" value={form.quantity} onChange={e => setForm({ ...form, quantity: parseInt(e.target.value) || 0 })} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Unit Price</label>

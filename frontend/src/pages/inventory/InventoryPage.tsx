@@ -68,7 +68,7 @@ export default function InventoryPage() {
   // Form schema
   const adjustmentSchema = yup.object({
     product_variant_id: yup.string().required('Product is required'),
-    quantity: yup.number().typeError('Quantity must be a number').positive('Quantity must be positive').required('Quantity is required'),
+    quantity: yup.number().typeError('Quantity must be a number').integer('Quantity must be a whole number').positive('Quantity must be positive').required('Quantity is required'),
     movement_type: yup.string().oneOf(['purchase', 'adjustment']).required(),
     reason: yup.string().required('Reason is required'),
   })
@@ -393,8 +393,8 @@ export default function InventoryPage() {
                   type="number"
                   className="input"
                   placeholder="Enter quantity"
-                  min="0"
-                  step="0.01"
+                  min="1"
+                  step="1"
                 />
                 {errors.quantity && (
                   <p className="text-red-600 text-sm mt-1">{errors.quantity.message}</p>

@@ -1,25 +1,26 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
 use App\Models\Inventory;
 use App\Services\Inventory\StockMovementService;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * InventoryController - Stock level tracking and movement management
- * 
+ *
  * Manages real-time inventory with automated alerts and movement history.
  * Integrates with delivery and sales for automatic stock reduction.
- * 
+ *
  * Features: Stock viewing, additions, adjustments, movement history, next-day alerts.
  * Authorization: Managers control inventory, accountants view-only.
  * Multi-Tenancy: Branch-scoped inventory tracking.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Services\Inventory\StockMovementService
  * @see App\Policies\InventoryPolicy
  */
@@ -37,7 +38,7 @@ class InventoryController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -50,7 +51,7 @@ class InventoryController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
@@ -62,16 +63,16 @@ class InventoryController extends Controller
     {
         // Authorize - check if user can view inventory
         $this->authorize('viewAny', Inventory::class);
-        
+
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // Inventory is branch-specific - require branch selection
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && ! $branchId) {
             return $this->getContextWarning($request, $businessId);
         }
-        
+
         $request->validate([
             'product_variant_id' => 'sometimes|uuid|exists:product_variants,id',
             'status' => 'sometimes|in:out_of_stock,low,medium,high',
@@ -91,8 +92,9 @@ class InventoryController extends Controller
             $branchIdForFilter = $this->getBranchId($request);
             $stockLevels = array_filter($stockLevels, function ($item) use ($branchIdForFilter) {
                 $inventory = Inventory::where('product_variant_id', $item['product_variant_id'])
-                                   ->where('branch_id', $branchIdForFilter)
-                                   ->first();
+                    ->where('branch_id', $branchIdForFilter)
+                    ->first();
+
                 return $inventory && $inventory->getStockStatus() === $request->status;
             });
         }
@@ -102,13 +104,11 @@ class InventoryController extends Controller
 
     /**
      * Get context warning for inventory
-     * 
+     *
      * Inventory is branch-specific and cannot be aggregated.
      * Returns available branches for selection.
-     * 
-     * @param Request $request
-     * @param string|null $businessId Optional business filter
-     * @return JsonResponse
+     *
+     * @param  string|null  $businessId  Optional business filter
      */
     private function getContextWarning(Request $request, ?string $businessId = null): JsonResponse
     {
@@ -120,23 +120,23 @@ class InventoryController extends Controller
                 ->whereNull('b.deleted_at')
                 ->where('b.is_active', true)
                 ->where('bus.is_active', true);
-            
+
             if ($businessId) {
                 $query->where('bus.id', $businessId);
             }
-            
+
             $branches = $query->orderBy('bus.business_name')->orderBy('b.name')->get();
-            
+
             return $this->successResponse([
                 'mode' => 'context_required',
                 'message' => 'Inventory is branch-specific. Please select a branch to view inventory.',
                 'requires' => 'branch_selection',
                 'reason' => 'Inventory levels are tracked separately at each location to ensure accuracy. Aggregating inventory across branches would not provide meaningful data.',
-                'available_branches' => $branches
+                'available_branches' => $branches,
             ], 'Branch selection required', 200);
         } catch (\Exception $e) {
-            \Log::error('Inventory context warning error: ' . $e->getMessage());
-            
+            \Log::error('Inventory context warning error: '.$e->getMessage());
+
             return $this->errorResponse(
                 'Failed to generate context warning',
                 500,
@@ -152,10 +152,10 @@ class InventoryController extends Controller
     {
         // Authorize - check if user can modify inventory
         $this->authorize('create', Inventory::class);
-        
+
         $request->validate([
             'product_variant_id' => 'required|uuid|exists:product_variants,id',
-            'quantity' => 'required|numeric|min:0.001',
+            'quantity' => 'required|integer|min:1',
             'movement_type' => 'required|in:purchase,adjustment',
             'reason' => 'required|string|max:255',
             'reference_number' => 'nullable|string|max:100',
@@ -180,7 +180,7 @@ class InventoryController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to add stock: ' . $e->getMessage(),
+                'Failed to add stock: '.$e->getMessage(),
                 400
             );
         }
@@ -193,10 +193,10 @@ class InventoryController extends Controller
     {
         // Authorize - check if user can adjust inventory
         $this->authorize('update', Inventory::class);
-        
+
         $request->validate([
             'product_variant_id' => 'required|uuid|exists:product_variants,id',
-            'adjustment_quantity' => 'required|numeric|not_in:0',
+            'adjustment_quantity' => 'required|integer|not_in:0',
             'reason' => 'required|string|max:255',
         ]);
 
@@ -219,7 +219,7 @@ class InventoryController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to adjust stock: ' . $e->getMessage(),
+                'Failed to adjust stock: '.$e->getMessage(),
                 400
             );
         }
@@ -253,17 +253,14 @@ class InventoryController extends Controller
 
     /**
      * Get inventory alerts
-     * 
+     *
      * Returns detailed list of products with low or critical stock levels
      * based on their reorder_level threshold.
-     * 
+     *
      * Alert Levels:
      * - critical: stock = 0 OR stock <= (reorder_level * 0.5)
      * - warning: stock <= reorder_level
      * - ok: stock > reorder_level
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function alerts(Request $request): JsonResponse
     {
@@ -293,7 +290,7 @@ class InventoryController extends Controller
                     WHEN i.package_count <= (pv.reorder_level * 0.5) THEN \'critical\'
                     WHEN i.package_count <= pv.reorder_level THEN \'warning\'
                     ELSE \'ok\'
-                END as alert_level')
+                END as alert_level'),
             ])
             ->get();
 
@@ -317,13 +314,13 @@ class InventoryController extends Controller
     public function dashboard(Request $request): JsonResponse
     {
         $branchId = $this->getBranchId($request);
-        
+
         // Get current stock levels
         $stockLevels = $this->stockService->getCurrentStockLevels($branchId);
-        
+
         // Get alerts
         $alerts = $this->stockService->checkNextDayAlert($branchId);
-        
+
         // Calculate summary statistics
         $totalProducts = count($stockLevels);
         $outOfStock = 0;
@@ -332,13 +329,17 @@ class InventoryController extends Controller
 
         foreach ($stockLevels as $stock) {
             $inventory = Inventory::where('product_variant_id', $stock['product_variant_id'])
-                               ->where('branch_id', $branchId)
-                               ->first();
-            
+                ->where('branch_id', $branchId)
+                ->first();
+
             if ($inventory) {
                 $status = $inventory->getStockStatus();
-                if ($status === 'out_of_stock') $outOfStock++;
-                if ($status === 'low') $lowStock++;
+                if ($status === 'out_of_stock') {
+                    $outOfStock++;
+                }
+                if ($status === 'low') {
+                    $lowStock++;
+                }
             }
         }
 
@@ -391,6 +392,7 @@ class InventoryController extends Controller
         // Filter movements by date range
         $filteredMovements = array_filter($movements, function ($movement) use ($fromDate, $toDate) {
             $movementDate = \Carbon\Carbon::parse($movement['created_at'])->toDateString();
+
             return $movementDate >= $fromDate && $movementDate <= $toDate;
         });
 

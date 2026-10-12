@@ -1,46 +1,48 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Enums\DeliverySlot;
 use App\Enums\DeliveryStatus;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\DeliveryResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\Delivery;
-use App\Services\Delivery\AutoAssignmentService;
-use App\Services\Inventory\StockMovementService;
 use App\Services\Accounting\LedgerService;
+use App\Services\Delivery\AutoAssignmentService;
 use App\Services\Delivery\DeliveryGeneratorService;
+use App\Services\Inventory\StockMovementService;
 use App\Traits\ValidateBranchContext;
 use Carbon\Carbon;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Spatie\LaravelPdf\Facades\Pdf;
 
 /**
  * DeliveryController - Manages daily delivery operations and lifecycle
- * 
+ *
  * Handles the complete delivery workflow from generation to completion with integrated
  * inventory tracking and financial ledger updates.
- * 
+ *
  * Key Services:
  * - DeliveryGeneratorService: Auto-generates deliveries from subscriptions
  * - AutoAssignmentService: Assigns deliveries to delivery staff
  * - StockMovementService: Tracks inventory reduction on delivery
  * - LedgerService: Updates customer ledger on delivery completion
- * 
+ *
  * Authorization: Branch-scoped, delivery staff see only assigned deliveries.
  * Multi-Tenancy: business_id and branch_id enforced, portal owner context supported.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Models\Delivery
  * @see App\Policies\DeliveryPolicy
  */
 class DeliveryController extends Controller
 {
     use ApiResponse, ValidateBranchContext;
+
     public function __construct(
         private AutoAssignmentService $assignmentService,
         private StockMovementService $stockService,
@@ -50,17 +52,17 @@ class DeliveryController extends Controller
 
     /**
      * Display a listing of deliveries with filters
-     * 
+     *
      * Retrieves paginated list of deliveries with comprehensive filtering capabilities.
      * Defaults to today's deliveries if no date specified.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can view all deliveries (context-dependent)
      * - Business Owner: Can view all deliveries in their business
      * - Manager: Can view deliveries from their branch
      * - Delivery Staff: Can view deliveries assigned to them
      * - Accountant: Can view deliveries from their branch (for billing)
-     * 
+     *
      * Validation:
      * - date: Optional, valid date (defaults to today)
      * - status: Optional, enum (pending, assigned, out_for_delivery, delivered, failed, cancelled)
@@ -69,35 +71,36 @@ class DeliveryController extends Controller
      * - delivery_slot: Optional, enum (morning, evening)
      * - per_page: Optional, 1-100 (default: 20)
      * - branch_id: Optional, UUID for owners with multi-branch access
-     * 
+     *
      * Multi-Tenancy:
      * - Portal/Business owners: Use portal_branch_context or branch_id parameter
      * - Regular staff: Automatically filtered by user.branch_id
      * - Ensures branch isolation
-     * 
+     *
      * Relationships Loaded:
      * - customer: Delivery customer details
      * - productVariant: Product being delivered
      * - assignedTo: Delivery staff member
      * - subscription: Source subscription (if from subscription)
-     * 
+     *
      * Default Behavior:
      * - Shows today's deliveries if no date filter provided
      * - Prevents accidental loading of all historical deliveries
-     * 
+     *
      * Sorting:
      * - Primary: delivery_date DESC (most recent first)
      * - Secondary: delivery_slot (morning before evening)
-     * 
+     *
      * Use Cases:
      * - Daily delivery dispatch board
      * - Delivery staff assignment interface
      * - Customer delivery history
      * - Delivery performance tracking
      * - Route planning
-     * 
-     * @param Request $request HTTP request with filters
+     *
+     * @param  Request  $request  HTTP request with filters
      * @return JsonResponse Paginated delivery list
+     *
      * @see DeliveryResource for response structure
      */
     public function index(Request $request): JsonResponse
@@ -118,18 +121,18 @@ class DeliveryController extends Controller
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Mode (portal owner, no business selected)
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             return $this->getPortalDeliverySummary($request);
         }
-        
+
         // MODE 2: Business Mode (portal/business owner, business selected, no branch)
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) 
-            && $businessId && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner'))
+            && $businessId && ! $branchId) {
             return $this->getPortalDeliverySummary($request, $businessId);
         }
-        
+
         // MODE 3: Branch Mode - normal query
         $query = Delivery::query()
             ->with(['customer', 'productVariant', 'assignedTo', 'subscription']);
@@ -137,13 +140,13 @@ class DeliveryController extends Controller
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context') ?? $request->input('branch_id');
-        
+
         // MODE 1: Portal Owner, no business selected - show all deliveries
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filter - show all deliveries
         }
         // MODE 2: Business Mode - business selected, all branches in that business
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -155,7 +158,7 @@ class DeliveryController extends Controller
         }
 
         // Delivery staff must only see their own assigned deliveries (Q4/Q23)
-        if ($user->hasRole('delivery_staff') && !$user->hasAnyRole(['business_owner','manager'])) {
+        if ($user->hasRole('delivery_staff') && ! $user->hasAnyRole(['business_owner', 'manager'])) {
             $query->where('assigned_to', $user->id);
         }
 
@@ -181,13 +184,13 @@ class DeliveryController extends Controller
         }
 
         // Default to today's deliveries if no date filter
-        if (!$request->has('date')) {
+        if (! $request->has('date')) {
             $query->whereDate('delivery_date', now()->toDateString());
         }
 
         $deliveries = $query->orderBy('delivery_date', 'desc')
-                          ->orderBy('delivery_slot')
-                          ->paginate($request->get('per_page', 20));
+            ->orderBy('delivery_slot')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             DeliveryResource::collection($deliveries)->response()->getData(true),
@@ -197,12 +200,11 @@ class DeliveryController extends Controller
 
     /**
      * Get portal-level delivery summary
-     * 
+     *
      * Returns aggregated delivery data grouped by business and branch.
      * Includes status breakdown and today's deliveries count.
-     * 
-     * @param Request $request
-     * @param string|null $businessId Optional business UUID filter
+     *
+     * @param  string|null  $businessId  Optional business UUID filter
      * @return JsonResponse
      */
     private function getPortalDeliverySummary(Request $request, ?string $businessId = null)
@@ -210,7 +212,7 @@ class DeliveryController extends Controller
         try {
             $query = \DB::table('branches as b')
                 ->join('businesses as bus', 'b.business_id', '=', 'bus.id')
-                ->leftJoin('deliveries as d', function($join) {
+                ->leftJoin('deliveries as d', function ($join) {
                     $join->on('b.id', '=', 'd.branch_id');
                 })
                 ->select([
@@ -231,12 +233,12 @@ class DeliveryController extends Controller
                 ])
                 ->whereNull('b.deleted_at')
                 ->where('bus.is_active', true);
-            
+
             // Filter by business if provided
             if ($businessId) {
                 $query->where('bus.id', $businessId);
             }
-            
+
             $summary = $query->groupBy('bus.id', 'bus.business_name', 'bus.business_code', 'b.id', 'b.name', 'b.code')
                 ->orderBy('bus.business_name')
                 ->orderBy('b.name')
@@ -256,11 +258,11 @@ class DeliveryController extends Controller
                     'failed' => (int) $summary->sum('failed'),
                     'cancelled' => (int) $summary->sum('cancelled'),
                     'today' => (int) $summary->sum('today_deliveries'),
-                ]
+                ],
             ], 'Portal-level delivery summary');
         } catch (\Exception $e) {
-            \Log::error('Delivery portal summary error: ' . $e->getMessage());
-            
+            \Log::error('Delivery portal summary error: '.$e->getMessage());
+
             return $this->errorResponse(
                 'Failed to generate delivery summary',
                 500,
@@ -271,17 +273,17 @@ class DeliveryController extends Controller
 
     /**
      * Store a newly created delivery (manual delivery creation)
-     * 
+     *
      * Creates ad-hoc delivery outside of subscription automation.
      * Useful for one-time orders or walk-in customers.
-     * 
+     *
      * Authorization:
      * - Uses create policy (DeliveryPolicy::create)
      * - Portal Owner: Can create for any branch
      * - Business Owner: Can create for any branch in their business
      * - Manager: Can create for their branch customers
      * - Counter Staff: Can create for their branch
-     * 
+     *
      * Validation:
      * - customer_id: Required, UUID, must exist
      * - product_variant_id: Required, UUID, product to deliver
@@ -292,54 +294,56 @@ class DeliveryController extends Controller
      * - delivery_date: Required, date, must be >= today
      * - delivery_slot: Required, enum (morning, evening)
      * - delivery_note: Optional, string, max 500 characters
-     * 
+     *
      * Delivery Group Logic:
      * - Groups multiple items for same customer/date/slot
      * - If existing delivery for same customer+date+slot exists, reuses delivery_group_id
      * - Otherwise generates new UUID for delivery_group_id
      * - Enables batching deliveries for efficient routing
-     * 
+     *
      * Amount Calculation:
      * - subtotal = quantity × unit_price
      * - total_amount = subtotal - discount_amount
      * - Ensures total doesn't go negative (max(0, subtotal - discount))
-     * 
+     *
      * Auto-Set Fields:
      * - business_id: From authenticated user
      * - branch_id: From authenticated user
      * - status: PENDING (default initial status)
      * - delivery_group_id: Generated or reused
-     * 
+     *
      * Multi-Tenancy:
      * - Cannot create delivery for customer in different branch
      * - business_id and branch_id enforced
-     * 
+     *
      * Use Cases:
      * - Walk-in customer purchase
      * - One-time delivery order
      * - Manual delivery creation by counter staff
      * -補delivery for failed/missed subscription delivery
      * - Special order outside subscription
-     * 
-     * @param Request $request HTTP request with delivery details
+     *
+     * @param  Request  $request  HTTP request with delivery details
      * @return JsonResponse Created delivery resource (201)
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see DeliveryPolicy::create() for authorization
      */
     public function store(Request $request): JsonResponse
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize - check if user can create deliveries
         $this->authorize('create', Delivery::class);
-        
+
         $request->validate([
             'customer_id' => 'required|uuid|exists:customers,id',
             'product_variant_id' => 'required|uuid|exists:product_variants,id',
             'subscription_id' => 'nullable|uuid|exists:subscriptions,id',
-            'quantity' => 'required|numeric|min:0.001',
+            'quantity' => 'required|integer|min:1',
             'unit_price' => 'required|numeric|min:0.01',
             'discount_amount' => 'nullable|numeric|min:0|max:999999.99',
             'delivery_date' => 'required|date|after_or_equal:today',
@@ -388,9 +392,9 @@ class DeliveryController extends Controller
 
     /**
      * Display the specified delivery with complete details
-     * 
+     *
      * Retrieves full delivery details including customer, product, assigned staff, and subscription info.
-     * 
+     *
      * Authorization:
      * - Uses view policy (DeliveryPolicy::view)
      * - Portal Owner: Can view any delivery
@@ -398,34 +402,36 @@ class DeliveryController extends Controller
      * - Manager: Can view deliveries from their branch
      * - Delivery Staff: Can view deliveries assigned to them
      * - Returns 403 if unauthorized
-     * 
+     *
      * Relationships Loaded:
      * - customer: Delivery customer details
      * - productVariant: Product being delivered
      * - assignedTo: Delivery staff details (if assigned)
      * - subscription: Source subscription (if applicable)
-     * 
+     *
      * Use Cases:
      * - Delivery detail page
      * - Before updating delivery status
      * - Customer inquiry about delivery
      * - Delivery performance review
      * - Dispute resolution
-     * 
-     * @param Request $request HTTP request
-     * @param string $id Delivery UUID
+     *
+     * @param  Request  $request  HTTP request
+     * @param  string  $id  Delivery UUID
      * @return JsonResponse Delivery resource with details
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see DeliveryPolicy::view() for authorization
      */
     public function show(Request $request, string $id): JsonResponse
     {
         $delivery = Delivery::with([
-            'customer', 
-            'productVariant', 
-            'assignedTo', 
-            'subscription'
+            'customer',
+            'productVariant',
+            'assignedTo',
+            'subscription',
         ])->findOrFail($id);
 
         // Authorize using policy
@@ -439,24 +445,24 @@ class DeliveryController extends Controller
 
     /**
      * Update delivery status and details with business logic
-     * 
+     *
      * Updates delivery information with intelligent status transition handling,
      * inventory tracking, and financial ledger integration.
-     * 
+     *
      * Authorization:
      * - Uses update policy (DeliveryPolicy::update)
      * - Portal Owner: Can update any delivery
      * - Business Owner: Can update deliveries in their business
      * - Manager: Can update deliveries from their branch
      * - Delivery Staff: Can update deliveries assigned to them (status only)
-     * 
+     *
      * Validation:
      * - status: Optional, enum (pending, assigned, out_for_delivery, delivered, failed, cancelled)
      * - delivered_quantity: Optional, numeric, 0 to package_quantity (for partial delivery)
      * - gps_latitude: Optional, numeric, -90 to 90
      * - gps_longitude: Optional, numeric, -180 to 180
      * - delivery_note: Optional, string, max 500 characters
-     * 
+     *
      * Status Transition Logic:
      * Handled by handleStatusChange() method:
      * - pending → assigned: Assigns delivery staff
@@ -467,21 +473,21 @@ class DeliveryController extends Controller
      *   - Records GPS coordinates
      * - any → failed: Marks delivery as failed
      * - any → cancelled: Cancels delivery (no inventory/ledger impact)
-     * 
+     *
      * GPS Capture:
      * - If gps_latitude and gps_longitude provided, sets gps_captured = true
      * - Used for delivery proof and route tracking
      * - Important for delivery staff accountability
-     * 
+     *
      * Partial Delivery:
      * - delivered_quantity can be less than package_quantity
      * - Inventory reduced by delivered_quantity, not package_quantity
      * - Ledger charged for delivered_quantity only
-     * 
+     *
      * Multi-Tenancy:
      * - Policy enforces branch_id match
      * - Cannot update delivery from different branch
-     * 
+     *
      * Use Cases:
      * - Delivery staff marks as delivered
      * - Manager cancels delivery
@@ -489,12 +495,14 @@ class DeliveryController extends Controller
      * - Record GPS proof of delivery
      * - Handle partial delivery
      * - Mark as failed delivery
-     * 
-     * @param Request $request HTTP request with updates
-     * @param string $id Delivery UUID
+     *
+     * @param  Request  $request  HTTP request with updates
+     * @param  string  $id  Delivery UUID
      * @return JsonResponse Updated delivery resource
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see DeliveryPolicy::update() for authorization
      * @see handleStatusChange() for status transition logic
      */
@@ -504,12 +512,12 @@ class DeliveryController extends Controller
 
         // Authorize using policy
         $this->authorize('update', $delivery);
-        
+
         $user = $request->user();
 
         $request->validate([
             'status' => ['sometimes', DeliveryStatus::validationRule()],
-            'delivered_quantity' => 'sometimes|numeric|min:0|max:' . $delivery->package_quantity,
+            'delivered_quantity' => 'sometimes|integer|min:0|max:'.$delivery->package_quantity,
             'gps_latitude' => 'sometimes|numeric|between:-90,90',
             'gps_longitude' => 'sometimes|numeric|between:-180,180',
             'delivery_note' => 'sometimes|string|max:500',
@@ -557,42 +565,44 @@ class DeliveryController extends Controller
 
     /**
      * Assign delivery to staff member
-     * 
+     *
      * Assigns or reassigns delivery to specific delivery staff member.
      * Changes status to 'assigned' if currently pending.
-     * 
+     *
      * Authorization:
      * - Implicit via policy (managers can assign)
      * - Portal Owner: Can assign in any branch
      * - Business Owner: Can assign in their business
      * - Manager: Can assign deliveries in their branch
      * - Delivery Staff: Cannot assign (management function)
-     * 
+     *
      * Validation:
      * - assigned_to: Required, UUID, must be valid user
-     * 
+     *
      * Business Rules:
      * - Can only assign deliveries with status: pending or assigned
      * - Cannot reassign delivered/failed/cancelled deliveries
      * - Validates delivery belongs to user's business and branch
      * - Returns 403 if cross-branch assignment attempt
-     * 
+     *
      * Assignment Process:
      * - Calls AutoAssignmentService::reassignDelivery()
      * - Updates assigned_to field
      * - Changes status to 'assigned' if was 'pending'
      * - Logs assignment activity
-     * 
+     *
      * Use Cases:
      * - Initial delivery staff assignment
      * - Reassignment due to staff unavailability
      * - Load balancing between delivery staff
      * - Replace staff member
-     * 
-     * @param Request $request HTTP request with assigned_to
-     * @param string $id Delivery UUID
+     *
+     * @param  Request  $request  HTTP request with assigned_to
+     * @param  string  $id  Delivery UUID
      * @return JsonResponse Updated delivery with assigned staff
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see AutoAssignmentService::reassignDelivery()
      */
     public function assign(Request $request, string $id): JsonResponse
@@ -606,27 +616,27 @@ class DeliveryController extends Controller
 
         // Verify delivery belongs to user's authorized scope
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($delivery->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($delivery->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to delivery from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $delivery->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to delivery from different branch');
         }
-        
+
         // For managers/staff without explicit context, verify they can access their assigned branch
-        if (!$branchId && !$user->hasAnyRole(['portal_owner', 'business_owner'])) {
+        if (! $branchId && ! $user->hasAnyRole(['portal_owner', 'business_owner'])) {
             if ($delivery->branch_id !== $user->branch_id) {
                 return $this->forbiddenResponse('Unauthorized access to delivery from different branch');
             }
         }
 
-        if (!in_array($delivery->status, [DeliveryStatus::PENDING, DeliveryStatus::ASSIGNED])) {
+        if (! in_array($delivery->status, [DeliveryStatus::PENDING, DeliveryStatus::ASSIGNED])) {
             return $this->errorResponse(
-                'Cannot reassign delivery with status: ' . $delivery->status,
+                'Cannot reassign delivery with status: '.$delivery->status,
                 400
             );
         }
@@ -651,19 +661,19 @@ class DeliveryController extends Controller
 
     /**
      * Auto-assign pending deliveries for a date
-     * 
+     *
      * Automatically assigns all pending deliveries for specified date to available delivery staff.
      * Uses intelligent algorithm to balance workload and optimize routes.
-     * 
+     *
      * Authorization:
      * - Manager-level access required
      * - Portal Owner: Can auto-assign for any branch
      * - Business Owner: Can auto-assign for any branch in their business
      * - Manager: Can auto-assign for their branch
-     * 
+     *
      * Validation:
      * - date: Required, valid date
-     * 
+     *
      * Auto-Assignment Algorithm:
      * - Finds all pending deliveries for specified date and branch
      * - Identifies available delivery staff (active, assigned to branch)
@@ -671,24 +681,26 @@ class DeliveryController extends Controller
      * - Considers delivery slot (morning/evening)
      * - Optimizes for route efficiency if GPS data available
      * - Updates all assigned deliveries' status to 'assigned'
-     * 
+     *
      * Branch Context:
      * - Uses portal_branch_context for owners
      * - Uses user.branch_id for managers
      * - Cannot auto-assign across branches
-     * 
+     *
      * Response:
      * - Returns count of successfully assigned deliveries
-     * 
+     *
      * Use Cases:
      * - Daily morning assignment before dispatch
      * - Bulk assignment after delivery generation
      * - Reassignment after staff changes
      * - Emergency redistribution
-     * 
-     * @param Request $request HTTP request with date
+     *
+     * @param  Request  $request  HTTP request with date
      * @return JsonResponse Assignment summary with count
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see AutoAssignmentService::assignPendingDeliveries()
      */
     public function autoAssign(Request $request): JsonResponse
@@ -699,10 +711,10 @@ class DeliveryController extends Controller
 
         $user = $request->user();
         $date = \Carbon\Carbon::parse($request->date);
-        
+
         // Get branch context from middleware or user's branch
         $branchId = $request->attributes->get('portal_branch_context') ?? $user->branch_id;
-        
+
         $assigned = $this->assignmentService->assignPendingDeliveries(
             $date,
             null, // slot filter
@@ -718,21 +730,21 @@ class DeliveryController extends Controller
 
     /**
      * Generate deliveries for a specific date from subscriptions
-     * 
+     *
      * Automatically creates delivery records from active subscriptions for specified date.
      * CRITICAL operation that drives daily delivery automation.
-     * 
+     *
      * Authorization:
      * - Manager-level access required
      * - Portal Owner: Can generate for any branch
      * - Business Owner: Can generate for any branch in their business
      * - Manager: Can generate for their branch
-     * 
+     *
      * Validation:
      * - date: Required, valid date
      * - slot: Optional, enum (morning, evening, both) - default: both
      * - branch_id: Optional, UUID (for owners)
-     * 
+     *
      * Generation Process:
      * 1. Find all active subscriptions for the branch
      * 2. Filter by delivery schedule (checks if delivery should occur on this date)
@@ -745,7 +757,7 @@ class DeliveryController extends Controller
      *    - unit_price from current product price
      *    - status: PENDING
      * 6. Group deliveries by customer+date+slot (delivery_group_id)
-     * 
+     *
      * Schedule Evaluation:
      * - DAILY: Generates every day
      * - ALTERNATE: Every other day from start_date
@@ -753,33 +765,35 @@ class DeliveryController extends Controller
      * - INTERVAL: Every N days
      * - Respects excluded_dates (skips holidays/vacations)
      * - Respects subscription start_date and end_date
-     * 
+     *
      * Branch Context:
      * - Uses portal_branch_context for owners
      * - Uses branch_id parameter if provided
      * - Uses user.branch_id for managers
-     * 
+     *
      * Response:
      * - deliveries_created: Total count
      * - morning: Morning slot count
      * - evening: Evening slot count
      * - slot_requested: Which slot was requested
-     * 
+     *
      * Use Cases:
      * - Daily automated delivery generation (scheduled job)
      * - Manual regeneration after subscription changes
      * - Advance generation for upcoming dates
      * - Slot-specific generation (morning only, evening only)
-     * 
+     *
      * Important Notes:
      * - Idempotent: Won't create duplicates if run multiple times
      * - Respects subscription pause status (skips paused subscriptions)
      * - Skips inactive customers
      * - Uses current price from product_prices table
-     * 
-     * @param Request $request HTTP request with date and optional slot
+     *
+     * @param  Request  $request  HTTP request with date and optional slot
      * @return JsonResponse Generation summary with counts
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see DeliveryGeneratorService::generateForDate()
      */
     public function generateForDate(Request $request): JsonResponse
@@ -793,23 +807,23 @@ class DeliveryController extends Controller
         $user = $request->user();
         $date = Carbon::parse($request->date);
         $slot = $request->input('slot', 'both'); // Default to both if not specified
-        
+
         // Get branch context using standard method (no fallback to user->branch_id)
         $branchId = $this->getBranchId($request);
-        
+
         // Convert 'both' to null for the service method
         $slotFilter = $slot === 'both' ? null : $slot;
-        
+
         $deliveries = $this->generator->generateForDate($date, $slotFilter, $branchId, $user->business_id);
 
         $morning = $deliveries->where('delivery_slot', 'morning')->count();
         $evening = $deliveries->where('delivery_slot', 'evening')->count();
 
-        $message = match($slot) {
-            'morning' => "Morning deliveries generated successfully",
-            'evening' => "Evening deliveries generated successfully", 
-            'both' => "Deliveries generated successfully",
-            default => "Deliveries generated successfully"
+        $message = match ($slot) {
+            'morning' => 'Morning deliveries generated successfully',
+            'evening' => 'Evening deliveries generated successfully',
+            'both' => 'Deliveries generated successfully',
+            default => 'Deliveries generated successfully'
         };
 
         return $this->successResponse([
@@ -831,14 +845,14 @@ class DeliveryController extends Controller
 
         $date = $request->get('date', now()->toDateString());
         $user = $request->user();
-        
+
         $query = Delivery::where('delivery_date', $date);
-        
+
         // Apply business and branch filtering based on user role
         if ($user->hasRole('portal_owner')) {
             // Portal owners can filter by branch context
             $branchId = $request->attributes->get('portal_branch_context') ?? $request->input('branch_id');
-            
+
             if ($branchId) {
                 $query->where('branch_id', $branchId);
             }
@@ -849,7 +863,7 @@ class DeliveryController extends Controller
             $branchIdToUse = $this->getBranchId($request);
             $query->where('branch_id', $branchIdToUse);
         }
-        
+
         $stats = $query->selectRaw('
                 delivery_slot,
                 status,
@@ -873,7 +887,7 @@ class DeliveryController extends Controller
                 'delivered' => 0,
                 'failed' => 0,
                 'cancelled' => 0,
-            ]
+            ],
         ];
 
         foreach ($stats as $stat) {
@@ -887,7 +901,7 @@ class DeliveryController extends Controller
 
     /**
      * Handle status change business logic
-     * 
+     *
      * CRITICAL: Delivery status update with transaction atomicity
      * Ensures that status change, stock deduction, and ledger update happen atomically.
      * If any operation fails, all changes are rolled back to maintain data integrity.
@@ -907,7 +921,7 @@ class DeliveryController extends Controller
                         'status' => $newStatus,
                         'completed_at' => now(),
                     ]);
-                    
+
                     // Step 2: Stock deduction only happens on delivered status
                     // This service has its own transaction, but wrapping here ensures overall atomicity
                     $this->stockService->deductForDelivery($delivery->fresh());
@@ -941,13 +955,13 @@ class DeliveryController extends Controller
     public function pdf(Delivery $delivery)
     {
         $delivery->load(['customer', 'productVariant']);
-        
+
         // Generate PDF using Spatie Laravel PDF
         $pdf = Pdf::view('pdfs.delivery-receipt', ['delivery' => $delivery])
             ->format('a4')
             ->margins(15, 15, 15, 15)
-            ->name('delivery-receipt-' . $delivery->id . '.pdf');
-            
+            ->name('delivery-receipt-'.$delivery->id.'.pdf');
+
         return $pdf;
     }
 }

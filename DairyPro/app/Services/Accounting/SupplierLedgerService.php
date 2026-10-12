@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Accounting;
 
-use App\Models\SupplierLedger;
 use App\Models\Supplier;
+use App\Models\SupplierLedger;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +17,7 @@ class SupplierLedgerService
     public function getCurrentBalance(string $supplierId): float
     {
         $supplier = Supplier::find($supplierId);
+
         return $supplier ? (float) $supplier->current_balance : 0.00;
     }
 
@@ -35,7 +38,7 @@ class SupplierLedgerService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$supplier) {
+            if (! $supplier) {
                 throw new \Exception("Supplier not found: {$supplierId}");
             }
 
@@ -53,7 +56,7 @@ class SupplierLedgerService
                 'transaction_type' => 'purchase',
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
-                'description' => "Purchase recorded",
+                'description' => 'Purchase recorded',
                 'debit_amount' => $amount,
                 'credit_amount' => 0,
                 'balance' => $newBalance,
@@ -78,7 +81,7 @@ class SupplierLedgerService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$supplier) {
+            if (! $supplier) {
                 throw new \Exception("Supplier not found: {$supplierId}");
             }
 
@@ -96,7 +99,7 @@ class SupplierLedgerService
                 'transaction_type' => 'payment',
                 'reference_type' => 'payment',
                 'reference_id' => $paymentId,
-                'description' => "Payment made to supplier",
+                'description' => 'Payment made to supplier',
                 'debit_amount' => 0,
                 'credit_amount' => $amount,
                 'balance' => $newBalance,
@@ -117,7 +120,7 @@ class SupplierLedgerService
     ): void {
         DB::transaction(function () use ($supplierId, $paymentId, $amount, $date, $userId) {
             $supplier = Supplier::find($supplierId);
-            if (!$supplier) {
+            if (! $supplier) {
                 throw new \Exception("Supplier not found: {$supplierId}");
             }
 
@@ -135,7 +138,7 @@ class SupplierLedgerService
                 'transaction_type' => 'advance',
                 'reference_type' => 'payment',
                 'reference_id' => $paymentId,
-                'description' => "Advance payment made to supplier",
+                'description' => 'Advance payment made to supplier',
                 'debit_amount' => 0,
                 'credit_amount' => $amount,
                 'balance' => $newBalance,
@@ -157,7 +160,7 @@ class SupplierLedgerService
     ): void {
         DB::transaction(function () use ($supplierId, $noteId, $amount, $reason, $date, $userId) {
             $supplier = Supplier::find($supplierId);
-            if (!$supplier) {
+            if (! $supplier) {
                 throw new \Exception("Supplier not found: {$supplierId}");
             }
 
@@ -172,7 +175,7 @@ class SupplierLedgerService
                 'transaction_type' => 'credit_note',
                 'reference_type' => 'adjustment_note',
                 'reference_id' => $noteId,
-                'description' => "Credit note: " . $reason,
+                'description' => 'Credit note: '.$reason,
                 'debit_amount' => 0,
                 'credit_amount' => $amount,
                 'balance' => $newBalance,
@@ -197,7 +200,7 @@ class SupplierLedgerService
     ): void {
         DB::transaction(function () use ($supplierId, $noteId, $amount, $reason, $date, $userId) {
             $supplier = Supplier::find($supplierId);
-            if (!$supplier) {
+            if (! $supplier) {
                 throw new \Exception("Supplier not found: {$supplierId}");
             }
 
@@ -212,7 +215,7 @@ class SupplierLedgerService
                 'transaction_type' => 'debit_note',
                 'reference_type' => 'adjustment_note',
                 'reference_id' => $noteId,
-                'description' => "Debit note: " . $reason,
+                'description' => 'Debit note: '.$reason,
                 'debit_amount' => $amount,
                 'credit_amount' => 0,
                 'balance' => $newBalance,
@@ -229,11 +232,11 @@ class SupplierLedgerService
      */
     public function getLedgerStatement(
         string $supplierId,
-        Carbon $fromDate = null,
-        Carbon $toDate = null
+        ?Carbon $fromDate = null,
+        ?Carbon $toDate = null
     ): array {
         $supplier = Supplier::find($supplierId);
-        if (!$supplier) {
+        if (! $supplier) {
             throw new \Exception("Supplier not found: {$supplierId}");
         }
 
@@ -278,7 +281,7 @@ class SupplierLedgerService
                     'transaction_type' => $entry->transaction_type,
                     'reference_type' => $entry->reference_type,
                     'reference_id' => $entry->reference_id,
-                    'reference_number' => $entry->reference_type . '-' . substr($entry->reference_id, 0, 8),
+                    'reference_number' => $entry->reference_type.'-'.substr($entry->reference_id, 0, 8),
                     'debit_amount' => (float) $entry->debit_amount,
                     'credit_amount' => (float) $entry->credit_amount,
                     'balance' => (float) $entry->balance,
@@ -324,7 +327,7 @@ class SupplierLedgerService
     public function recalculateSupplierBalance(string $supplierId): float
     {
         $supplier = Supplier::find($supplierId);
-        if (!$supplier) {
+        if (! $supplier) {
             throw new \Exception("Supplier not found: {$supplierId}");
         }
 
@@ -342,8 +345,8 @@ class SupplierLedgerService
      */
     public function getPurchaseSummary(
         string $supplierId,
-        Carbon $fromDate = null,
-        Carbon $toDate = null
+        ?Carbon $fromDate = null,
+        ?Carbon $toDate = null
     ): array {
         $query = SupplierLedger::where('supplier_id', $supplierId)
             ->where('transaction_type', 'purchase');

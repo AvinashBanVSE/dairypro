@@ -1,33 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\CounterSaleResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\CounterSale;
 use App\Services\Sales\POSService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * POSController - Point of Sale / Counter Sales management
- * 
+ *
  * Handles immediate walk-in customer sales at branch counter.
  * Integrated with inventory tracking and customer ledger.
- * 
+ *
  * Features:
  * - Multi-item sales processing
  * - Real-time inventory reduction
  * - Customer prepaid balance utilization
  * - Multiple payment methods (cash, UPI, card, cheque, bank transfer)
  * - Daily sales summary and reporting
- * 
+ *
  * Authorization: Counter staff can create sales, managers can void.
  * Multi-Tenancy: Branch-scoped, portal owner context supported.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Models\CounterSale
  * @see App\Services\Sales\POSService
  * @see App\Policies\CounterSalePolicy
@@ -35,6 +36,7 @@ use Illuminate\Http\JsonResponse;
 class POSController extends Controller
 {
     use ApiResponse, ValidateBranchContext;
+
     public function __construct(
         private POSService $posService
     ) {}
@@ -45,7 +47,7 @@ class POSController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context or explicit param
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -58,7 +60,7 @@ class POSController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
@@ -71,12 +73,12 @@ class POSController extends Controller
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // POS operations are branch-specific - require branch selection
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && ! $branchId) {
             return $this->getContextWarning($request, $businessId);
         }
-        
+
         $request->validate([
             'date' => 'sometimes|date',
             'customer_id' => 'sometimes|uuid|exists:customers,id',
@@ -113,7 +115,7 @@ class POSController extends Controller
         }
 
         $sales = $query->orderBy('created_at', 'desc')
-                      ->paginate($request->get('per_page', 20));
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             CounterSaleResource::collection($sales)->response()->getData(true),
@@ -123,13 +125,11 @@ class POSController extends Controller
 
     /**
      * Get context warning for POS
-     * 
+     *
      * POS operations are branch-specific and require branch selection.
      * Returns available branches for selection.
-     * 
-     * @param Request $request
-     * @param string|null $businessId Optional business filter
-     * @return JsonResponse
+     *
+     * @param  string|null  $businessId  Optional business filter
      */
     private function getContextWarning(Request $request, ?string $businessId = null): JsonResponse
     {
@@ -137,19 +137,19 @@ class POSController extends Controller
         $query = \DB::table('branches as b')
             ->join('businesses as bus', 'b.business_id', '=', 'bus.id')
             ->select('b.id', 'b.name', 'b.code', 'bus.business_name', 'bus.id as business_id');
-        
+
         if ($businessId) {
             $query->whereRaw('bus.id::text = ?', [$businessId]);
         }
-        
+
         $branches = $query->orderBy('bus.business_name')->orderBy('b.name')->get();
-        
+
         return $this->successResponse([
             'mode' => 'context_required',
             'message' => 'POS operations are branch-specific. Please select a branch to process sales.',
             'requires' => 'branch_selection',
             'reason' => 'Counter sales are processed at specific branch locations. Inventory and cash handling must be tracked per location.',
-            'available_branches' => $branches
+            'available_branches' => $branches,
         ], 'Branch selection required', 200);
     }
 
@@ -160,10 +160,10 @@ class POSController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize - check if user can create counter sales
         $this->authorize('create', CounterSale::class);
-        
+
         $user = $request->user();
         $branchId = $this->getBranchId($request);
 
@@ -171,7 +171,7 @@ class POSController extends Controller
             'customer_id' => 'nullable|uuid|exists:customers,id',
             'items' => 'required|array|min:1',
             'items.*.product_variant_id' => 'required|uuid|exists:product_variants,id',
-            'items.*.quantity' => 'required|numeric|min:0.001',
+            'items.*.quantity' => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0.01',
             'payment_method' => 'nullable|in:cash,upi,card,cheque,bank_transfer',
             'use_prepaid_balance' => 'sometimes|boolean',
@@ -209,7 +209,7 @@ class POSController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to process sale: ' . $e->getMessage(),
+                'Failed to process sale: '.$e->getMessage(),
                 400
             );
         }
@@ -244,7 +244,7 @@ class POSController extends Controller
 
         $branchId = $this->getBranchId($request);
         $result = $this->posService->checkCustomerByPhone(
-            $request->phone, 
+            $request->phone,
             $branchId
         );
 

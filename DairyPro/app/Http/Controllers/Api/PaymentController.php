@@ -1,38 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PaymentResource;
 use App\Http\Traits\ApiResponse;
-use App\Models\Payment;
 use App\Models\Customer;
 use App\Models\Invoice;
-use App\Services\Accounting\LedgerService;
+use App\Models\Payment;
 use App\Services\Accounting\InvoiceGeneratorService;
+use App\Services\Accounting\LedgerService;
 use App\Traits\ValidateBranchContext;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * PaymentController - Customer payment recording and tracking
- * 
+ *
  * Handles payment transactions, customer ledger integration, and invoice settlement.
  * Supports prepaid advances and direct invoice payments.
- * 
+ *
  * Features: Multiple payment methods, ledger integration, invoice allocation, outstanding tracking.
  * Authorization: Counter staff record, accountants verify, managers manage.
  * Multi-Tenancy: Branch-scoped via business_id and branch_id.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Services\Accounting\LedgerService
  * @see App\Policies\PaymentPolicy
  */
 class PaymentController extends Controller
 {
     use ApiResponse, ValidateBranchContext;
+
     public function __construct(
         private LedgerService $ledgerService,
         private InvoiceGeneratorService $invoiceService
@@ -44,7 +46,7 @@ class PaymentController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -57,17 +59,17 @@ class PaymentController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
 
     /**
      * Record customer payment with ledger and invoice integration
-     * 
+     *
      * Records payment transaction, updates customer ledger, and optionally applies to invoice.
      * Supports both prepaid advances and direct invoice payments.
-     * 
+     *
      * Authorization:
      * - Uses create policy (PaymentPolicy::create)
      * - Portal Owner: Can record for any branch
@@ -75,7 +77,7 @@ class PaymentController extends Controller
      * - Manager: Can record for their branch
      * - Accountant: Can record for their branch
      * - Counter Staff: Can record for their branch
-     * 
+     *
      * Validation:
      * - customer_id: Required, UUID, must exist
      * - amount: Required, numeric, min 0.01
@@ -85,21 +87,21 @@ class PaymentController extends Controller
      * - notes: Optional, string, max 500 characters
      * - is_prepaid: Optional, boolean (marks as prepaid advance)
      * - invoice_id: Optional, UUID (apply payment to specific invoice)
-     * 
+     *
      * Payment Types:
-     * 
+     *
      * PREPAID ADVANCE (is_prepaid=true):
      * - Customer pays in advance without specific invoice
      * - Credits customer ledger (negative balance)
      * - Used for subsequent deliveries
      * - Common in subscription-based businesses
-     * 
+     *
      * INVOICE PAYMENT (is_prepaid=false, default):
      * - Payment against deliveries/invoices
      * - Credits customer ledger (reduces outstanding)
      * - If invoice_id provided, applies to specific invoice
      * - Updates invoice paid_amount and balance
-     * 
+     *
      * Transaction Processing:
      * 1. Create payment record in payments table
      * 2. Record in ledger:
@@ -110,22 +112,22 @@ class PaymentController extends Controller
      *    - Updates invoice paid_amount
      *    - Updates invoice status if fully paid
      * 4. Update customer.current_balance
-     * 
+     *
      * Transaction Safety:
      * - Wrapped in DB transaction
      * - Ensures atomicity (payment + ledger + invoice all succeed or all rollback)
      * - Prevents partial updates on failure
-     * 
+     *
      * Auto-Set Fields:
      * - business_id: From authenticated user
      * - branch_id: From context or user's branch
      * - recorded_by: Authenticated user ID (audit trail)
      * - payment_date: Defaults to today if not provided
-     * 
+     *
      * Multi-Tenancy:
      * - Uses getBranchId() for context-aware branch selection
      * - Cannot record payment for customer in different branch
-     * 
+     *
      * Use Cases:
      * - Customer pays cash at counter
      * - Record online payment received
@@ -133,10 +135,12 @@ class PaymentController extends Controller
      * - Customer prepays for upcoming deliveries
      * - Partial invoice payment
      * - Full invoice settlement
-     * 
-     * @param Request $request HTTP request with payment details
+     *
+     * @param  Request  $request  HTTP request with payment details
      * @return \Illuminate\Http\JsonResponse Created payment resource (201)
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see LedgerService::recordPayment()
      * @see LedgerService::recordPrepaidAdvance()
      * @see InvoiceGeneratorService::recordInvoicePayment()
@@ -145,10 +149,10 @@ class PaymentController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize - check if user can create payments
         $this->authorize('create', Payment::class);
-        
+
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|uuid|exists:customers,id',
             'amount' => 'required|numeric|min:0.01',
@@ -169,7 +173,7 @@ class PaymentController extends Controller
         // Audit M4: the customer must belong to the branch (and, when the actor
         // has one, to the same business) that the payment is being recorded for.
         $customer = Customer::find($request->customer_id);
-        if (!$customer || $customer->branch_id !== $branchId) {
+        if (! $customer || $customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Customer does not belong to the selected branch');
         }
         $user = $request->user();
@@ -181,7 +185,7 @@ class PaymentController extends Controller
         // customer in the SAME branch — never to another customer's invoice.
         if ($request->invoice_id) {
             $invoice = Invoice::find($request->invoice_id);
-            if (!$invoice
+            if (! $invoice
                 || $invoice->customer_id !== $request->customer_id
                 || $invoice->branch_id !== $branchId) {
                 return $this->forbiddenResponse('Invoice does not belong to this customer');
@@ -207,14 +211,14 @@ class PaymentController extends Controller
                     $this->ledgerService->recordPrepaidAdvance(
                         $request->customer_id,
                         $payment->id,
-                        $request->amount,
+                        (float) $request->amount,
                         \Carbon\Carbon::parse($payment->payment_date)
                     );
                 } else {
                     $this->ledgerService->recordPayment(
                         $request->customer_id,
                         $payment->id,
-                        $request->amount,
+                        (float) $request->amount,
                         \Carbon\Carbon::parse($payment->payment_date)
                     );
                 }
@@ -223,7 +227,7 @@ class PaymentController extends Controller
                 if ($request->invoice_id) {
                     $this->invoiceService->recordInvoicePayment(
                         $request->invoice_id,
-                        $request->amount,
+                        (float) $request->amount,
                         $payment->id
                     );
                 }
@@ -242,48 +246,48 @@ class PaymentController extends Controller
 
     /**
      * Get customer payments list with filtering
-     * 
+     *
      * Retrieves paginated list of payment transactions for the branch.
      * Supports portal summary mode for aggregated payment data.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can view payments (context-dependent)
      * - Business Owner: Can view payments in their business
      * - Manager: Can view payments from their branch
      * - Accountant: Can view payments from their branch
-     * 
+     *
      * Modes:
      * - Portal Mode: No business selected → getPortalPaymentSummary()
      * - Business Mode: Business selected, no branch → getPortalPaymentSummary($businessId)
      * - Branch Mode: Both selected or user is staff → normal paginated list
-     * 
+     *
      * Multi-Tenancy:
      * - Uses getBranchId() for context-aware branch
      * - Automatically filtered by branch_id
-     * 
+     *
      * Filters:
      * - customer_id: Optional, UUID - filter by specific customer
      * - date_from: Optional, date - payments >= this date
      * - date_to: Optional, date - payments <= this date
      * - payment_method: Optional, enum (cash, card, upi, etc.)
-     * 
+     *
      * Relationships Loaded:
      * - customer: Payment customer details
-     * 
+     *
      * Sorting:
      * - Ordered by payment_date DESC (most recent first)
-     * 
+     *
      * Pagination:
      * - 20 records per page (hardcoded)
-     * 
+     *
      * Use Cases:
      * - Payment history review
      * - Daily payment summary
      * - Customer payment tracking
      * - Reconciliation with bank statements
      * - Cash collection report
-     * 
-     * @param Request $request HTTP request with filter parameters
+     *
+     * @param  Request  $request  HTTP request with filter parameters
      * @return \Illuminate\Http\JsonResponse Paginated list of payments or portal summary
      */
     public function index(Request $request)
@@ -291,45 +295,45 @@ class PaymentController extends Controller
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Mode (portal owner, no business selected)
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             return $this->getPortalPaymentSummary($request);
         }
-        
+
         // MODE 2: Business Mode (portal/business owner, business selected, no branch)
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) 
-            && $businessId && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner'))
+            && $businessId && ! $branchId) {
             return $this->getPortalPaymentSummary($request, $businessId);
         }
-        
+
         // MODE 3: Branch Mode - normal query
         $branchId = $this->getBranchId($request);
-        
+
         $query = Payment::query()
             ->where('branch_id', $branchId)
             ->with(['customer']);
-        
+
         // Optional filters
         if ($request->has('customer_id')) {
             $query->where('customer_id', $request->customer_id);
         }
-        
+
         if ($request->has('date_from')) {
             $query->whereDate('payment_date', '>=', $request->date_from);
         }
-        
+
         if ($request->has('date_to')) {
             $query->whereDate('payment_date', '<=', $request->date_to);
         }
-        
+
         if ($request->has('payment_method')) {
             $query->where('payment_method', $request->payment_method);
         }
-        
+
         $payments = $query->orderBy('payment_date', 'DESC')
             ->paginate($request->get('per_page', 20));
-        
+
         return $this->successResponse(
             \App\Http\Resources\PaymentResource::collection($payments)->response()->getData(true),
             'Payments retrieved successfully'
@@ -338,12 +342,11 @@ class PaymentController extends Controller
 
     /**
      * Get portal-level payment summary
-     * 
+     *
      * Returns aggregated payment data grouped by business and branch.
      * Includes payment method breakdown and totals.
-     * 
-     * @param Request $request
-     * @param string|null $businessId Optional business UUID filter
+     *
+     * @param  string|null  $businessId  Optional business UUID filter
      * @return \Illuminate\Http\JsonResponse
      */
     private function getPortalPaymentSummary(Request $request, ?string $businessId = null)
@@ -351,7 +354,7 @@ class PaymentController extends Controller
         try {
             $query = \DB::table('branches as b')
                 ->join('businesses as bus', 'b.business_id', '=', 'bus.id')
-                ->leftJoin('payments as p', function($join) {
+                ->leftJoin('payments as p', function ($join) {
                     $join->on('b.id', '=', 'p.branch_id');
                 })
                 ->select([
@@ -367,11 +370,11 @@ class PaymentController extends Controller
                     \DB::raw('SUM(CASE WHEN p.payment_method = \'bank_transfer\' THEN p.amount ELSE 0 END) as bank_transfer_total'),
                     \DB::raw('SUM(CASE WHEN p.payment_method = \'cheque\' THEN p.amount ELSE 0 END) as cheque_total'),
                 ]);
-            
+
             if ($businessId) {
                 $query->whereRaw('bus.id::text = ?', [$businessId]);
             }
-            
+
             $summary = $query->groupBy('bus.id', 'bus.business_name', 'b.id', 'b.name')
                 ->orderBy('bus.business_name')
                 ->get();
@@ -389,7 +392,7 @@ class PaymentController extends Controller
                     'card_total' => $summary->sum('card_total'),
                     'bank_transfer_total' => $summary->sum('bank_transfer_total'),
                     'cheque_total' => $summary->sum('cheque_total'),
-                ]
+                ],
             ], 'Portal-level payment summary');
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to retrieve payment summary', 500);
@@ -398,10 +401,10 @@ class PaymentController extends Controller
 
     /**
      * Get customer outstanding invoices
-     * 
+     *
      * Retrieves list of invoices for a customer that still have balance due.
-     * 
-     * @param Customer $customer Customer model (route binding)
+     *
+     * @param  Customer  $customer  Customer model (route binding)
      * @return \Illuminate\Http\JsonResponse Outstanding invoices
      */
     public function outstandingInvoices(Customer $customer)
@@ -421,27 +424,28 @@ class PaymentController extends Controller
 
     /**
      * Get customers with outstanding balances
-     * 
+     *
      * Retrieves list of customers who owe money (for collections).
-     * 
+     *
      * Authorization:
      * - Implicit via policy
-     * 
+     *
      * Data Source:
      * - LedgerService::getCustomersWithOutstandingBalances()
      * - Calculates from ledger entries
      * - Real-time balance calculation
-     * 
+     *
      * Response:
      * - Array of customers with balance > 0
      * - Includes customer details and outstanding amount
-     * 
+     *
      * Use Cases:
      * - Accounts receivable dashboard
      * - Collection prioritization
      * - Payment follow-up list
-     * 
+     *
      * @return \Illuminate\Http\JsonResponse Customers with outstanding
+     *
      * @see LedgerService::getCustomersWithOutstandingBalances()
      */
     public function customersWithOutstanding()
@@ -456,32 +460,32 @@ class PaymentController extends Controller
 
     /**
      * Get payment summary for date range
-     * 
+     *
      * Provides aggregated payment statistics grouped by payment method.
      * Essential for daily/weekly/monthly financial reporting.
-     * 
+     *
      * Authorization:
      * - Implicit via policy (financial staff only)
-     * 
+     *
      * Validation:
      * - date_from: Required, valid date
      * - date_to: Required, valid date, must be >= date_from
-     * 
+     *
      * Multi-Tenancy:
      * - Uses getBranchId() for context-aware branch
      * - Automatically filtered by branch_id
-     * 
+     *
      * Aggregations:
      * - Grouped by payment_method
      * - For each method:
      *   - total_amount: SUM of all payments
      *   - count: Number of payments
-     * 
+     *
      * Summary Totals:
      * - total_amount: Grand total across all methods
      * - total_payments: Total count across all methods
      * - date_range: Confirmation of requested range
-     * 
+     *
      * Response Structure:
      * {
      *   "payments_by_method": [
@@ -494,16 +498,17 @@ class PaymentController extends Controller
      *     "date_range": {"from": "2024-01-01", "to": "2024-01-31"}
      *   }
      * }
-     * 
+     *
      * Use Cases:
      * - Daily cash reconciliation
      * - Weekly payment report
      * - Monthly financial summary
      * - Payment method analysis
      * - Cash vs digital payment tracking
-     * 
-     * @param Request $request HTTP request with date range
+     *
+     * @param  Request  $request  HTTP request with date range
      * @return \Illuminate\Http\JsonResponse Payment summary with aggregations
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
      */
     public function summary(Request $request)
@@ -543,8 +548,8 @@ class PaymentController extends Controller
                 'date_range' => [
                     'from' => $request->date_from,
                     'to' => $request->date_to,
-                ]
-            ]
+                ],
+            ],
         ], 'Payment summary retrieved successfully');
     }
 }

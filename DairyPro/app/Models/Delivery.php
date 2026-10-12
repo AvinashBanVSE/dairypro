@@ -1,17 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\DeliveryStatus;
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Delivery extends Model
 {
-    use HasUuids, HasFactory;
+    use HasFactory, HasUuids;
 
     protected $fillable = [
         'business_id',
@@ -58,7 +60,7 @@ class Delivery extends Model
      */
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
 
         static::creating(function (Delivery $delivery) {
             // Auto-fill branch_id and business_id if missing
@@ -144,7 +146,7 @@ class Delivery extends Model
 
     /**
      * Get total content to be delivered
-     * 
+     *
      * @return float Total content (packages × content_per_package)
      */
     public function getTotalContentOrdered(): float
@@ -154,7 +156,7 @@ class Delivery extends Model
 
     /**
      * Get actual content delivered (for partial deliveries)
-     * 
+     *
      * @return float|null Actual content delivered, null if not yet delivered
      */
     public function getActualContentDelivered(): ?float
@@ -162,31 +164,32 @@ class Delivery extends Model
         if ($this->delivered_package_count === null) {
             return null;
         }
-        
+
         return $this->delivered_package_count * $this->productVariant->content_quantity;
     }
 
     /**
      * Get actual delivered amount (for partial deliveries)
-     * 
+     *
      * @return float Actual amount to charge
      */
     public function getActualDeliveredAmount(): float
     {
         if ($this->delivered_package_count !== null && $this->delivered_package_count != $this->package_quantity) {
-            return $this->unit_price * $this->delivered_package_count;
+            return (float) $this->unit_price * $this->delivered_package_count;
         }
-        return $this->total_amount;
+
+        return (float) $this->total_amount;
     }
 
     /**
      * Check if this is a partial delivery
-     * 
+     *
      * @return bool True if delivered less than ordered
      */
     public function isPartialDelivery(): bool
     {
-        return $this->delivered_package_count !== null 
+        return $this->delivered_package_count !== null
             && $this->delivered_package_count < $this->package_quantity;
     }
 }

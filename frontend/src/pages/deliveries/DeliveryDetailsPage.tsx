@@ -420,11 +420,11 @@ export default function DeliveryDetailsPage() {
                 </label>
                 <input
                   type="number"
-                  step="0.001"
+                  step="1"
                   min="0"
                   max={deliveryData.package_quantity}
                   value={editData.delivered_quantity}
-                  onChange={(e) => setEditData({ ...editData, delivered_quantity: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => setEditData({ ...editData, delivered_quantity: parseInt(e.target.value) || 0 })}
                   className="input"
                 />
               </div>

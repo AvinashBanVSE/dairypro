@@ -1,15 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Purchase;
 
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
-use App\Models\PurchaseOrder;
-use App\Models\PurchaseOrderItem;
-use App\Services\Inventory\StockMovementService;
 use App\Services\Accounting\SupplierLedgerService;
+use App\Services\Inventory\StockMovementService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class GoodsReceiptService
 {
@@ -26,7 +25,7 @@ class GoodsReceiptService
         return DB::transaction(function () use ($data) {
             // Generate receipt number
             $receiptNumber = $this->generateReceiptNumber($data['branch_id']);
-            
+
             // Create goods receipt
             $goodsReceipt = GoodsReceipt::create([
                 'branch_id' => $data['branch_id'],
@@ -55,7 +54,7 @@ class GoodsReceiptService
                     'quality_notes' => $itemData['quality_notes'] ?? null,
                     'notes' => $itemData['notes'] ?? null,
                 ]);
-                
+
                 $totalAmount += $item->total_cost;
             }
 
@@ -71,7 +70,7 @@ class GoodsReceiptService
      */
     public function processGoodsReceipt(GoodsReceipt $goodsReceipt): GoodsReceipt
     {
-        if (!$goodsReceipt->canBeModified()) {
+        if (! $goodsReceipt->canBeModified()) {
             throw new \Exception('Goods receipt cannot be processed in current status');
         }
 
@@ -79,16 +78,23 @@ class GoodsReceiptService
             // Process each item
             foreach ($goodsReceipt->items as $item) {
                 if ($item->isBrandedProduct()) {
-                    // Add branded product directly to inventory (package-based)
-                    // quantity_received should represent package count
-                    $packageCount = (int) $item->quantity_received;
-                    
+                    // Add branded product directly to inventory (package-based).
+                    // Branded goods are whole packages: reject fractional counts
+                    // instead of silently truncating them (audit M3).
+                    $quantityReceived = (float) $item->quantity_received;
+                    if ($quantityReceived != floor($quantityReceived)) {
+                        throw new \Exception(
+                            "Branded product quantity must be a whole number of packages, received: {$quantityReceived}"
+                        );
+                    }
+                    $packageCount = (int) $quantityReceived;
+
                     $this->stockService->addStock(
                         $goodsReceipt->branch_id,
                         $item->product_variant_id,
                         $packageCount,  // INTEGER package count
                         'purchase',
-                        'Goods receipt: ' . $goodsReceipt->receipt_number,
+                        'Goods receipt: '.$goodsReceipt->receipt_number,
                         'goods_receipt',
                         $goodsReceipt->id,
                         $goodsReceipt->received_by
@@ -106,7 +112,7 @@ class GoodsReceiptService
             $this->ledgerService->recordPurchase(
                 $goodsReceipt->supplier_id,
                 $goodsReceipt->id,
-                $goodsReceipt->total_amount,
+                (float) $goodsReceipt->total_amount,
                 $goodsReceipt->receipt_date,
                 $goodsReceipt->received_by
             );
@@ -124,8 +130,8 @@ class GoodsReceiptService
     private function updatePurchaseOrderFromReceipt(GoodsReceipt $goodsReceipt): void
     {
         $purchaseOrder = $goodsReceipt->purchaseOrder;
-        
-        if (!$purchaseOrder) {
+
+        if (! $purchaseOrder) {
             return;
         }
 
@@ -136,7 +142,7 @@ class GoodsReceiptService
                 $purchaseOrderItem = $purchaseOrder->items()
                     ->where('product_variant_id', $receiptItem->product_variant_id)
                     ->first();
-                
+
                 if ($purchaseOrderItem) {
                     $newReceivedQuantity = $purchaseOrderItem->quantity_received + $receiptItem->quantity_received;
                     $purchaseOrderItem->update(['quantity_received' => $newReceivedQuantity]);
@@ -156,17 +162,17 @@ class GoodsReceiptService
     /**
      * Cancel goods receipt
      */
-    public function cancelGoodsReceipt(GoodsReceipt $goodsReceipt, string $reason = null): GoodsReceipt
+    public function cancelGoodsReceipt(GoodsReceipt $goodsReceipt, ?string $reason = null): GoodsReceipt
     {
-        if (!$goodsReceipt->canBeCancelled()) {
+        if (! $goodsReceipt->canBeCancelled()) {
             throw new \Exception('Goods receipt cannot be cancelled in current status');
         }
 
         $goodsReceipt->update([
             'status' => 'cancelled',
-            'notes' => $goodsReceipt->notes . "\nCancelled: " . ($reason ?? 'No reason provided'),
+            'notes' => $goodsReceipt->notes."\nCancelled: ".($reason ?? 'No reason provided'),
         ]);
-        
+
         return $goodsReceipt->load(['items', 'supplier', 'receivedBy']);
     }
 
@@ -176,11 +182,11 @@ class GoodsReceiptService
     public function getGoodsReceiptStats(string $branchId, $fromDate = null, $toDate = null): array
     {
         $query = GoodsReceipt::where('branch_id', $branchId);
-        
+
         if ($fromDate) {
             $query->where('receipt_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('receipt_date', '<=', $toDate);
         }
@@ -190,13 +196,13 @@ class GoodsReceiptService
             COUNT(*) as count,
             SUM(total_amount) as total_amount
         ')
-        ->groupBy('status')
-        ->get();
+            ->groupBy('status')
+            ->get();
 
         $summary = [
             'total_receipts' => 0,
             'total_amount' => 0,
-            'by_status' => []
+            'by_status' => [],
         ];
 
         foreach ($stats as $stat) {
@@ -219,10 +225,10 @@ class GoodsReceiptService
         $prefix = 'GR';
         $year = date('Y');
         $month = date('m');
-        
+
         // Get the last receipt number for this month
         $lastReceipt = GoodsReceipt::where('branch_id', $branchId)
-            ->where('receipt_number', 'like', $prefix . $year . $month . '%')
+            ->where('receipt_number', 'like', $prefix.$year.$month.'%')
             ->orderBy('receipt_number', 'desc')
             ->first();
 
@@ -233,7 +239,7 @@ class GoodsReceiptService
             $newNumber = 1;
         }
 
-        return $prefix . $year . $month . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.$year.$month.str_pad((string) $newNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -250,15 +256,24 @@ class GoodsReceiptService
             // Reverse inventory movements for branded products
             foreach ($goodsReceipt->items as $item) {
                 if ($item->isBrandedProduct()) {
-                    $packageCount = (int) $item->quantity_received;
-                    
+                    // Reversal mirrors processGoodsReceipt: branded goods are
+                    // whole packages, so a fractional count cannot be reversed
+                    // 1:1 and must be rejected (audit M3).
+                    $quantityReceived = (float) $item->quantity_received;
+                    if ($quantityReceived != floor($quantityReceived)) {
+                        throw new \Exception(
+                            "Branded product quantity must be a whole number of packages, received: {$quantityReceived}"
+                        );
+                    }
+                    $packageCount = (int) $quantityReceived;
+
                     // Deduct stock (reverse the addition)
                     $this->stockService->addStock(
                         $goodsReceipt->branch_id,
                         $item->product_variant_id,
                         -$packageCount,  // Negative to reverse
                         'purchase_reversal',
-                        'Goods receipt reversal: ' . $goodsReceipt->receipt_number . ' - ' . $reason,
+                        'Goods receipt reversal: '.$goodsReceipt->receipt_number.' - '.$reason,
                         'goods_receipt_reversal',
                         $goodsReceipt->id,
                         $reversedBy
@@ -270,8 +285,8 @@ class GoodsReceiptService
             $this->ledgerService->recordCreditNote(
                 $goodsReceipt->supplier_id,
                 $goodsReceipt->id,
-                $goodsReceipt->total_amount,
-                'GR Reversal: ' . $reason,
+                (float) $goodsReceipt->total_amount,
+                'GR Reversal: '.$reason,
                 now(),
                 $reversedBy
             );
@@ -279,9 +294,9 @@ class GoodsReceiptService
             // Update GR status
             $goodsReceipt->update([
                 'status' => 'reversed',
-                'notes' => $goodsReceipt->notes . "\n\nReversed on " . now()->format('Y-m-d H:i:s') . 
-                          "\nReason: " . $reason . 
-                          "\nReversed by: " . $reversedBy,
+                'notes' => $goodsReceipt->notes."\n\nReversed on ".now()->format('Y-m-d H:i:s').
+                          "\nReason: ".$reason.
+                          "\nReversed by: ".$reversedBy,
             ]);
 
             // If linked to PO, update PO status
@@ -299,8 +314,8 @@ class GoodsReceiptService
     private function reverseUpdatePurchaseOrder(GoodsReceipt $goodsReceipt): void
     {
         $purchaseOrder = $goodsReceipt->purchaseOrder;
-        
-        if (!$purchaseOrder) {
+
+        if (! $purchaseOrder) {
             return;
         }
 
@@ -310,7 +325,7 @@ class GoodsReceiptService
                 $purchaseOrderItem = $purchaseOrder->items()
                     ->where('product_variant_id', $receiptItem->product_variant_id)
                     ->first();
-                
+
                 if ($purchaseOrderItem) {
                     $newReceivedQuantity = max(0, $purchaseOrderItem->quantity_received - $receiptItem->quantity_received);
                     $purchaseOrderItem->update(['quantity_received' => $newReceivedQuantity]);
@@ -333,8 +348,8 @@ class GoodsReceiptService
     public function getMatchingAnalysis(GoodsReceipt $goodsReceipt): array
     {
         $purchaseOrder = $goodsReceipt->purchaseOrder;
-        
-        if (!$purchaseOrder) {
+
+        if (! $purchaseOrder) {
             return [
                 'has_po' => false,
                 'matching_status' => 'no_po',
@@ -344,7 +359,7 @@ class GoodsReceiptService
 
         $poItems = $purchaseOrder->items->keyBy('product_variant_id');
         $grItems = $goodsReceipt->items->keyBy('product_variant_id');
-        
+
         $itemMatches = [];
         $totalVariance = 0;
         $hasQuantityMismatch = false;
@@ -354,8 +369,8 @@ class GoodsReceiptService
         // Check all GR items against PO items
         foreach ($goodsReceipt->items as $grItem) {
             $poItem = $poItems->get($grItem->product_variant_id);
-            
-            if (!$poItem) {
+
+            if (! $poItem) {
                 // Item not in PO
                 $itemMatches[] = [
                     'item_description' => $grItem->item_description,
@@ -369,13 +384,14 @@ class GoodsReceiptService
                     'status' => 'not_in_po',
                 ];
                 $hasUnmatchedItems = true;
+
                 continue;
             }
 
             $quantityVariance = $grItem->quantity_received - $poItem->quantity_ordered;
             $priceVariance = $grItem->unit_cost - $poItem->unit_cost;
-            $priceVariancePercent = $poItem->unit_cost > 0 
-                ? round(($priceVariance / $poItem->unit_cost) * 100, 2) 
+            $priceVariancePercent = $poItem->unit_cost > 0
+                ? round(($priceVariance / $poItem->unit_cost) * 100, 2)
                 : 0;
 
             $itemStatus = 'matched';
@@ -409,7 +425,7 @@ class GoodsReceiptService
         // Check for PO items not in GR
         foreach ($purchaseOrder->items as $poItem) {
             $grItem = $grItems->get($poItem->product_variant_id);
-            if (!$grItem) {
+            if (! $grItem) {
                 $itemMatches[] = [
                     'item_description' => $poItem->item_description,
                     'product_variant_id' => $poItem->product_variant_id,
@@ -479,29 +495,29 @@ class GoodsReceiptService
         $errors = [];
 
         // Validate supplier
-        if (!isset($data['supplier_id'])) {
+        if (! isset($data['supplier_id'])) {
             $errors[] = 'Supplier is required';
         }
 
         // Validate items
-        if (!isset($data['items']) || empty($data['items'])) {
+        if (! isset($data['items']) || empty($data['items'])) {
             $errors[] = 'At least one item is required';
         } else {
             foreach ($data['items'] as $index => $item) {
-                if (!isset($item['item_description']) || empty($item['item_description'])) {
-                    $errors[] = "Item description is required for item " . ($index + 1);
+                if (! isset($item['item_description']) || empty($item['item_description'])) {
+                    $errors[] = 'Item description is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['quantity_received']) || $item['quantity_received'] <= 0) {
-                    $errors[] = "Valid quantity is required for item " . ($index + 1);
+
+                if (! isset($item['quantity_received']) || $item['quantity_received'] <= 0) {
+                    $errors[] = 'Valid quantity is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
-                    $errors[] = "Valid unit cost is required for item " . ($index + 1);
+
+                if (! isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
+                    $errors[] = 'Valid unit cost is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['unit']) || empty($item['unit'])) {
-                    $errors[] = "Unit is required for item " . ($index + 1);
+
+                if (! isset($item['unit']) || empty($item['unit'])) {
+                    $errors[] = 'Unit is required for item '.($index + 1);
                 }
             }
         }

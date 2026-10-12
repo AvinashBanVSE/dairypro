@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GoodsReceiptItem extends Model
@@ -52,7 +54,7 @@ class GoodsReceiptItem extends Model
      */
     public function isBrandedProduct(): bool
     {
-        return !is_null($this->product_variant_id);
+        return ! is_null($this->product_variant_id);
     }
 
     /**
@@ -60,7 +62,7 @@ class GoodsReceiptItem extends Model
      */
     public function isRawMaterial(): bool
     {
-        return !is_null($this->raw_material_type);
+        return ! is_null($this->raw_material_type);
     }
 
     /**
@@ -71,9 +73,9 @@ class GoodsReceiptItem extends Model
         if ($this->isBrandedProduct()) {
             return 'Branded Product';
         } elseif ($this->isRawMaterial()) {
-            return 'Raw Material: ' . ucfirst(str_replace('_', ' ', $this->raw_material_type));
+            return 'Raw Material: '.ucfirst(str_replace('_', ' ', $this->raw_material_type));
         }
-        
+
         return 'Other';
     }
 
@@ -85,7 +87,7 @@ class GoodsReceiptItem extends Model
         if ($this->isBrandedProduct() && $this->productVariant) {
             return $this->productVariant->name;
         }
-        
+
         return $this->item_description;
     }
 
@@ -94,7 +96,7 @@ class GoodsReceiptItem extends Model
      */
     public function getCostPerUnit(): float
     {
-        return $this->unit_cost;
+        return (float) $this->unit_cost;
     }
 
     /**
@@ -102,7 +104,7 @@ class GoodsReceiptItem extends Model
      */
     public function getTotalCost(): float
     {
-        return $this->total_cost;
+        return (float) $this->total_cost;
     }
 
     /**
@@ -110,7 +112,7 @@ class GoodsReceiptItem extends Model
      */
     public function hasQualityNotes(): bool
     {
-        return !empty($this->quality_notes);
+        return ! empty($this->quality_notes);
     }
 
     /**
@@ -121,7 +123,7 @@ class GoodsReceiptItem extends Model
         if ($this->isRawMaterial()) {
             return ucfirst(str_replace('_', ' ', $this->raw_material_type));
         }
-        
+
         return 'N/A';
     }
 }

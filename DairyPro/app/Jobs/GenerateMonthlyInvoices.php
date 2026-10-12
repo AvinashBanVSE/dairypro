@@ -1,17 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Jobs;
 
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Queue\Queueable;
+use App\Helpers\DateHelper;
 use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
-use App\Helpers\DateHelper;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class GenerateMonthlyInvoices implements ShouldQueue
 {
@@ -22,7 +24,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(Carbon $billingMonth = null)
+    public function __construct(?Carbon $billingMonth = null)
     {
         $this->billingMonth = $billingMonth ?? DateHelper::now()->subMonth();
     }
@@ -34,7 +36,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
     {
         try {
             Log::info('Starting monthly invoice generation', [
-                'billing_month' => $this->billingMonth->format('Y-m')
+                'billing_month' => $this->billingMonth->format('Y-m'),
             ]);
 
             $startDate = $this->billingMonth->copy()->startOfMonth();
@@ -49,7 +51,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
             DB::transaction(function () use ($customersWithDeliveries, $startDate, $endDate, &$invoicesGenerated, &$totalAmount) {
                 foreach ($customersWithDeliveries as $customerId) {
                     $invoiceData = $this->generateInvoiceForCustomer($customerId, $startDate, $endDate);
-                    
+
                     if ($invoiceData) {
                         $invoicesGenerated++;
                         $totalAmount += $invoiceData['total_amount'];
@@ -60,14 +62,14 @@ class GenerateMonthlyInvoices implements ShouldQueue
             Log::info('Monthly invoices generated successfully', [
                 'billing_month' => $this->billingMonth->format('Y-m'),
                 'invoices_generated' => $invoicesGenerated,
-                'total_amount' => $totalAmount
+                'total_amount' => $totalAmount,
             ]);
 
         } catch (\Exception $e) {
             Log::error('Failed to generate monthly invoices', [
                 'billing_month' => $this->billingMonth->format('Y-m'),
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             throw $e;
@@ -94,7 +96,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
     private function generateInvoiceForCustomer(string $customerId, Carbon $startDate, Carbon $endDate): ?array
     {
         $customer = Customer::find($customerId);
-        if (!$customer) {
+        if (! $customer) {
             return null;
         }
 
@@ -106,8 +108,9 @@ class GenerateMonthlyInvoices implements ShouldQueue
         if ($existingInvoice) {
             Log::info('Invoice already exists for customer', [
                 'customer_id' => $customerId,
-                'billing_month' => $this->billingMonth->format('Y-m')
+                'billing_month' => $this->billingMonth->format('Y-m'),
             ]);
+
             return null;
         }
 
@@ -166,13 +169,13 @@ class GenerateMonthlyInvoices implements ShouldQueue
             'invoice_id' => $invoice->id,
             'invoice_number' => $invoiceNumber,
             'total_amount' => $totalAmount,
-            'deliveries_count' => $deliveries->count()
+            'deliveries_count' => $deliveries->count(),
         ]);
 
         return [
             'invoice_id' => $invoice->id,
             'total_amount' => $totalAmount,
-            'deliveries_count' => $deliveries->count()
+            'deliveries_count' => $deliveries->count(),
         ];
     }
 
@@ -181,8 +184,8 @@ class GenerateMonthlyInvoices implements ShouldQueue
      */
     private function generateInvoiceNumber(string $branchId, Carbon $month): string
     {
-        $prefix = 'INV-' . $month->format('Ym') . '-';
-        
+        $prefix = 'INV-'.$month->format('Ym').'-';
+
         $lastInvoice = Invoice::join('customers', 'invoices.customer_id', '=', 'customers.id')
             ->where('customers.branch_id', $branchId)
             ->where('invoices.invoice_month', $month->format('Y-m'))
@@ -195,7 +198,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
             $nextNumber = $lastNumber + 1;
         }
 
-        return $prefix . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -205,7 +208,7 @@ class GenerateMonthlyInvoices implements ShouldQueue
     {
         return [
             'invoice-generation',
-            'month:' . $this->billingMonth->format('Y-m')
+            'month:'.$this->billingMonth->format('Y-m'),
         ];
     }
 }

@@ -1,15 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Accounting;
 
 use App\Models\Supplier;
-use App\Models\SupplierMonthlyStatement;
-use App\Models\SupplierMonthlyPayment;
 use App\Models\SupplierLedger;
-use App\Services\Accounting\SupplierLedgerService;
+use App\Models\SupplierMonthlyPayment;
+use App\Models\SupplierMonthlyStatement;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class SupplierMonthlyBillingService
 {
@@ -26,11 +26,11 @@ class SupplierMonthlyBillingService
         string $userId
     ): SupplierMonthlyStatement {
         $supplier = Supplier::find($supplierId);
-        if (!$supplier) {
+        if (! $supplier) {
             throw new \Exception("Supplier not found: {$supplierId}");
         }
 
-        $monthDate = Carbon::parse($month . '-01');
+        $monthDate = Carbon::parse($month.'-01');
         $startDate = $monthDate->copy()->startOfMonth();
         $endDate = $monthDate->copy()->endOfMonth();
 
@@ -55,8 +55,8 @@ class SupplierMonthlyBillingService
             $totalPurchases = $transactions->where('transaction_type', 'purchase')->sum('debit_amount');
             $totalPayments = $transactions->where('transaction_type', 'payment')->sum('credit_amount');
             $totalAdjustments = $transactions->whereIn('transaction_type', ['credit_note', 'debit_note', 'advance'])->sum(function ($transaction) {
-                return $transaction->transaction_type === 'credit_note' || $transaction->transaction_type === 'advance' 
-                    ? $transaction->credit_amount 
+                return $transaction->transaction_type === 'credit_note' || $transaction->transaction_type === 'advance'
+                    ? $transaction->credit_amount
                     : $transaction->debit_amount;
             });
 
@@ -139,11 +139,11 @@ class SupplierMonthlyBillingService
         string $paymentMethod,
         string $paymentDate,
         string $userId,
-        string $referenceNumber = null,
-        string $notes = null
+        ?string $referenceNumber = null,
+        ?string $notes = null
     ): SupplierMonthlyPayment {
         $statement = SupplierMonthlyStatement::find($statementId);
-        if (!$statement) {
+        if (! $statement) {
             throw new \Exception("Statement not found: {$statementId}");
         }
 
@@ -177,7 +177,7 @@ class SupplierMonthlyBillingService
             // Update statement totals and status
             $newTotalPayments = $statement->total_payments + $amount;
             $newClosingBalance = $statement->opening_balance + $statement->total_purchases - $newTotalPayments - $statement->total_adjustments;
-            
+
             $statement->update([
                 'total_payments' => $newTotalPayments,
                 'closing_balance' => $newClosingBalance,
@@ -197,7 +197,7 @@ class SupplierMonthlyBillingService
         $statement = SupplierMonthlyStatement::with(['supplier', 'payments.recordedBy'])
             ->find($statementId);
 
-        if (!$statement) {
+        if (! $statement) {
             throw new \Exception("Statement not found: {$statementId}");
         }
 
@@ -220,15 +220,15 @@ class SupplierMonthlyBillingService
 
         // Combine ledger transactions and payment records, excluding duplicate payment entries
         $allTransactions = collect();
-        
+
         // Add ledger transactions (excluding payment entries that have corresponding payment records)
         foreach ($ledgerTransactions as $transaction) {
             // Skip ledger entries that correspond to monthly payments
-            if ($transaction->transaction_type === 'payment' && 
+            if ($transaction->transaction_type === 'payment' &&
                 in_array($transaction->reference_id, $paymentIds)) {
                 continue;
             }
-            
+
             $allTransactions->push([
                 'id' => $transaction->id,
                 'date' => $transaction->transaction_date,
@@ -248,7 +248,7 @@ class SupplierMonthlyBillingService
         // Add payment records
         foreach ($paymentRecords as $payment) {
             $allTransactions->push([
-                'id' => 'payment_' . $payment->id,
+                'id' => 'payment_'.$payment->id,
                 'date' => $payment->payment_date,
                 'transaction_type' => 'payment',
                 'reference_type' => 'payment',
@@ -257,7 +257,7 @@ class SupplierMonthlyBillingService
                 'debit_amount' => 0,
                 'credit_amount' => $payment->amount,
                 'balance' => null, // Will be calculated
-                'description' => "Payment via " . $payment->getPaymentMethodDescription(),
+                'description' => 'Payment via '.$payment->getPaymentMethodDescription(),
                 'payment_method' => $payment->payment_method,
                 'payment_date' => $payment->payment_date,
             ]);
@@ -322,7 +322,7 @@ class SupplierMonthlyBillingService
             $sequence = intval($lastNumber) + 1;
         }
 
-        return "STMT-{$year}-{$monthNum}-" . str_pad($sequence, 3, '0', STR_PAD_LEFT);
+        return "STMT-{$year}-{$monthNum}-".str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -330,9 +330,9 @@ class SupplierMonthlyBillingService
      */
     private function generatePaymentNumber(string $branchId): string
     {
-        $prefix = 'PAY-' . now()->format('Ymd') . '-';
-        
-        $lastPayment = SupplierMonthlyPayment::where('payment_number', 'LIKE', $prefix . '%')
+        $prefix = 'PAY-'.now()->format('Ymd').'-';
+
+        $lastPayment = SupplierMonthlyPayment::where('payment_number', 'LIKE', $prefix.'%')
             ->where('branch_id', $branchId)
             ->orderBy('payment_number', 'desc')
             ->first();
@@ -343,7 +343,7 @@ class SupplierMonthlyBillingService
             $nextNumber = $lastNumber + 1;
         }
 
-        return $prefix . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -361,7 +361,7 @@ class SupplierMonthlyBillingService
     /**
      * Get monthly statements for a branch
      */
-    public function getBranchMonthlyStatements(string $branchId, string $month = null): array
+    public function getBranchMonthlyStatements(string $branchId, ?string $month = null): array
     {
         $query = SupplierMonthlyStatement::where('branch_id', $branchId)
             ->with(['supplier', 'payments']);

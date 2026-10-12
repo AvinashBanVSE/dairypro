@@ -1,19 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Helpers\PortalContextResolver;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
-use App\Models\Customer;
 use App\Models\Branch;
+use App\Models\Customer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class CustomerImportController extends Controller
 {
     use ApiResponse;
+
     /**
      * Step 1: Validate CSV without importing
      */
@@ -26,7 +29,7 @@ class CustomerImportController extends Controller
         try {
             $file = $request->file('file');
             $data = array_map('str_getcsv', file($file->getRealPath()));
-            
+
             if (empty($data)) {
                 return $this->validationErrorResponse(['file' => ['CSV file is empty']]);
             }
@@ -37,9 +40,9 @@ class CustomerImportController extends Controller
             $requiredHeaders = ['name', 'phone', 'address', 'branch_code'];
             $missingHeaders = array_diff($requiredHeaders, array_map('strtolower', $headers));
 
-            if (!empty($missingHeaders)) {
+            if (! empty($missingHeaders)) {
                 return $this->validationErrorResponse([
-                    'headers' => ['Missing required headers: ' . implode(', ', $missingHeaders)]
+                    'headers' => ['Missing required headers: '.implode(', ', $missingHeaders)],
                 ]);
             }
 
@@ -52,9 +55,9 @@ class CustomerImportController extends Controller
             $businessId = $resolver->resolveBusinessId();
 
             // Portal owners / unassigned users must select a business before importing
-            if (!$businessId) {
+            if (! $businessId) {
                 return $this->validationErrorResponse([
-                    'business_context' => ['Business context required. Please select a business before importing customers.']
+                    'business_context' => ['Business context required. Please select a business before importing customers.'],
                 ]);
             }
 
@@ -69,14 +72,15 @@ class CustomerImportController extends Controller
 
             foreach ($data as $index => $row) {
                 $rowNumber = $index + 2; // +2 because header is row 1, data starts row 2
-                
+
                 if (count($row) < count($headers)) {
                     $errors[] = "Row {$rowNumber}: Incomplete data (missing columns)";
+
                     continue;
                 }
 
                 $rowData = array_combine(array_map('strtolower', $headers), $row);
-                
+
                 // Validate each field
                 $validator = Validator::make($rowData, [
                     'name' => 'required|string|max:255',
@@ -91,12 +95,14 @@ class CustomerImportController extends Controller
                     foreach ($validator->errors()->all() as $error) {
                         $errors[] = "Row {$rowNumber}: {$error}";
                     }
+
                     continue;
                 }
 
                 // Check if branch code exists in the current business
-                if (!in_array($rowData['branch_code'], $branchCodes)) {
+                if (! in_array($rowData['branch_code'], $branchCodes)) {
                     $errors[] = "Row {$rowNumber}: Branch code '{$rowData['branch_code']}' does not exist in your business or you do not have access to it";
+
                     continue;
                 }
 
@@ -118,12 +124,12 @@ class CustomerImportController extends Controller
                 'invalid_rows' => $totalRows - $validRows,
                 'errors' => $errors,
                 'warnings' => $warnings,
-            ], $isValid 
-                ? "Validation passed. {$validRows} rows ready for import." 
-                : "Validation failed. Please fix errors and try again.");
+            ], $isValid
+                ? "Validation passed. {$validRows} rows ready for import."
+                : 'Validation failed. Please fix errors and try again.');
 
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Failed to validate CSV: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to validate CSV: '.$e->getMessage());
         }
     }
 
@@ -140,7 +146,7 @@ class CustomerImportController extends Controller
         try {
             $file = $request->file('file');
             $data = array_map('str_getcsv', file($file->getRealPath()));
-            
+
             if (empty($data)) {
                 return $this->validationErrorResponse(['file' => ['CSV file is empty']]);
             }
@@ -151,9 +157,9 @@ class CustomerImportController extends Controller
             $resolver = new PortalContextResolver($request);
             $businessId = $resolver->resolveBusinessId();
 
-            if (!$businessId) {
+            if (! $businessId) {
                 return $this->validationErrorResponse([
-                    'business_context' => ['Business context required. Please select a business before importing customers.']
+                    'business_context' => ['Business context required. Please select a business before importing customers.'],
                 ]);
             }
 
@@ -172,17 +178,19 @@ class CustomerImportController extends Controller
 
             foreach ($data as $index => $row) {
                 $rowNumber = $index + 2;
-                
+
                 if (count($row) < count($headers)) {
                     $skipped++;
+
                     continue;
                 }
 
                 $rowData = array_combine(array_map('strtolower', $headers), $row);
-                
+
                 // Skip if phone already exists
                 if (in_array($rowData['phone'], $existingPhones)) {
                     $skipped++;
+
                     continue;
                 }
 
@@ -196,12 +204,13 @@ class CustomerImportController extends Controller
                     'alternate_phone' => 'nullable|digits:10',
                 ]);
 
-                if ($validator->fails() || !isset($branches[$rowData['branch_code']])) {
+                if ($validator->fails() || ! isset($branches[$rowData['branch_code']])) {
                     // Foreign/unreachable branch codes are rejected, never imported
-                    if (!$validator->fails() && !isset($branches[$rowData['branch_code']])) {
+                    if (! $validator->fails() && ! isset($branches[$rowData['branch_code']])) {
                         $errors[] = "Row {$rowNumber}: Branch code '{$rowData['branch_code']}' does not exist in your business or you do not have access to it";
                     }
                     $skipped++;
+
                     continue;
                 }
 
@@ -224,7 +233,7 @@ class CustomerImportController extends Controller
                 ]);
 
                 $imported++;
-                
+
                 // Add to existing phones to prevent duplicates within same import
                 $existingPhones[] = $rowData['phone'];
             }
@@ -238,7 +247,7 @@ class CustomerImportController extends Controller
             ];
 
             // Attach per-row errors when rows were rejected (e.g. foreign branch codes)
-            if (!empty($errors)) {
+            if (! empty($errors)) {
                 $response['errors'] = $errors;
             }
 
@@ -246,8 +255,8 @@ class CustomerImportController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
-            return $this->serverErrorResponse('Failed to import customers: ' . $e->getMessage());
+
+            return $this->serverErrorResponse('Failed to import customers: '.$e->getMessage());
         }
     }
 
@@ -260,8 +269,8 @@ class CustomerImportController extends Controller
         $lastCustomer = Customer::whereHas('branch', function ($query) use ($branchCode) {
             $query->where('code', $branchCode);
         })
-        ->orderBy('created_at', 'desc')
-        ->first();
+            ->orderBy('created_at', 'desc')
+            ->first();
 
         if ($lastCustomer && preg_match('/(\d+)$/', $lastCustomer->customer_code, $matches)) {
             $nextNumber = intval($matches[1]) + 1;
@@ -269,12 +278,12 @@ class CustomerImportController extends Controller
             $nextNumber = 1;
         }
 
-        $code = strtoupper($branchCode) . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        $code = strtoupper($branchCode).str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
 
         // Ensure uniqueness
         while (Customer::where('customer_code', $code)->exists()) {
             $nextNumber++;
-            $code = strtoupper($branchCode) . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+            $code = strtoupper($branchCode).str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
         }
 
         return $code;
@@ -293,12 +302,12 @@ class CustomerImportController extends Controller
 
         $filename = 'customer_import_template.csv';
         $handle = fopen('php://temp', 'r+');
-        
+
         fputcsv($handle, $headers);
         foreach ($sampleData as $row) {
             fputcsv($handle, $row);
         }
-        
+
         rewind($handle);
         $content = stream_get_contents($handle);
         fclose($handle);

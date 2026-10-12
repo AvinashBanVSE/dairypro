@@ -1,18 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\OlaMapService;
 use App\Models\Delivery;
-use Illuminate\Http\Request;
+use App\Services\OlaMapService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Route Controller
- * 
+ *
  * Handles route optimization and map-related requests for mobile app
  * All map services (Ola Maps) are handled here, mobile app just consumes the data
  */
@@ -31,7 +33,7 @@ class RouteController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context or explicit param
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -44,16 +46,13 @@ class RouteController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
 
     /**
      * Optimize route for multiple deliveries
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function optimizeRoute(Request $request): JsonResponse
     {
@@ -77,10 +76,10 @@ class RouteController extends Controller
         try {
             $deliveryIds = $request->input('delivery_ids');
             $startLocation = $request->input('start_location');
-            
+
             // Get business and branch context
             $branchId = $this->getBranchId($request);
-            
+
             // Fetch deliveries
             $deliveries = Delivery::whereIn('id', $deliveryIds)
                 ->where('branch_id', $branchId)
@@ -96,7 +95,7 @@ class RouteController extends Controller
 
             // Build waypoints array
             $waypoints = [];
-            
+
             // Add start location if provided
             if ($startLocation) {
                 $waypoints[] = [
@@ -129,7 +128,7 @@ class RouteController extends Controller
                 'vehicle_type' => 'two_wheeler',
             ]);
 
-            if (!$optimizedData) {
+            if (! $optimizedData) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Failed to optimize route. Please try again.',
@@ -149,6 +148,7 @@ class RouteController extends Controller
                     'duration_seconds' => $optimizedData['duration_seconds'] ?? 0,
                     'waypoints' => array_map(function ($waypoint, $idx) use ($deliveries) {
                         $waypoint['type'] = $idx === 0 ? 'start' : ($idx === count($deliveries) ? 'end' : 'delivery');
+
                         return $waypoint;
                     }, $optimizedData['waypoints'] ?? [], array_keys($optimizedData['waypoints'] ?? [])),
                     'instructions' => $optimizedData['instructions'] ?? [],
@@ -175,7 +175,7 @@ class RouteController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Route optimization failed: ' . $e->getMessage(), [
+            Log::error('Route optimization failed: '.$e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
 
@@ -188,10 +188,6 @@ class RouteController extends Controller
 
     /**
      * Get route for a specific delivery
-     * 
-     * @param Request $request
-     * @param string $deliveryId
-     * @return JsonResponse
      */
     public function getDeliveryRoute(Request $request, string $deliveryId): JsonResponse
     {
@@ -204,14 +200,14 @@ class RouteController extends Controller
                 ->with(['customer', 'branch'])
                 ->first();
 
-            if (!$delivery) {
+            if (! $delivery) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Delivery not found',
                 ], 404);
             }
 
-            if (!$delivery->customer || !$delivery->customer->latitude || !$delivery->customer->longitude) {
+            if (! $delivery->customer || ! $delivery->customer->latitude || ! $delivery->customer->longitude) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Customer location not available',
@@ -232,7 +228,7 @@ class RouteController extends Controller
             // Get route from Ola Maps
             $routeData = $this->olaMapService->getRoute($origin, $destination);
 
-            if (!$routeData) {
+            if (! $routeData) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Failed to get route',
@@ -256,7 +252,7 @@ class RouteController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Failed to get delivery route: ' . $e->getMessage(), [
+            Log::error('Failed to get delivery route: '.$e->getMessage(), [
                 'delivery_id' => $deliveryId,
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -270,9 +266,6 @@ class RouteController extends Controller
 
     /**
      * Reverse geocode coordinates to address
-     * 
-     * @param Request $request
-     * @return JsonResponse
      */
     public function reverseGeocode(Request $request): JsonResponse
     {
@@ -290,13 +283,13 @@ class RouteController extends Controller
         }
 
         try {
-            $latitude = $request->input('latitude');
-            $longitude = $request->input('longitude');
+            $latitude = (float) $request->input('latitude');
+            $longitude = (float) $request->input('longitude');
 
             // Call Ola Maps reverse geocoding
             $geocodeData = $this->olaMapService->reverseGeocode($latitude, $longitude);
 
-            if (!$geocodeData) {
+            if (! $geocodeData) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Failed to geocode location',
@@ -321,7 +314,7 @@ class RouteController extends Controller
             ]);
 
         } catch (\Exception $e) {
-            Log::error('Reverse geocoding failed: ' . $e->getMessage());
+            Log::error('Reverse geocoding failed: '.$e->getMessage());
 
             return response()->json([
                 'success' => false,

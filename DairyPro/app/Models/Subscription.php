@@ -1,16 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Subscription extends Model
 {
@@ -66,7 +68,7 @@ class Subscription extends Model
     protected static function booted(): void
     {
         // Re-enabled for consistent multi-tenancy filtering
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     /**
@@ -122,12 +124,12 @@ class Subscription extends Model
      */
     public function isCurrentlyActive(): bool
     {
-        if (!$this->is_active) {
+        if (! $this->is_active) {
             return false;
         }
 
         $today = now()->toDateString();
-        
+
         if ($this->start_date > $today) {
             return false;
         }
@@ -144,12 +146,12 @@ class Subscription extends Model
      */
     public function isActiveAndNotPaused(): bool
     {
-        if (!$this->is_active || $this->is_paused) {
+        if (! $this->is_active || $this->is_paused) {
             return false;
         }
 
         $today = now()->toDateString();
-        
+
         if ($this->start_date > $today) {
             return false;
         }
@@ -163,7 +165,7 @@ class Subscription extends Model
 
     /**
      * Check if delivery is scheduled for a specific date
-     * 
+     *
      * Schedule Types:
      * - daily: Every day
      * - alternate: Every other day from start_date (date-based)
@@ -172,7 +174,7 @@ class Subscription extends Model
      */
     public function isScheduledForDate(\Carbon\Carbon $date): bool
     {
-        if (!$this->isCurrentlyActive()) {
+        if (! $this->isCurrentlyActive()) {
             return false;
         }
 
@@ -191,6 +193,7 @@ class Subscription extends Model
                 // Calculate days from start_date (date-based)
                 $startDate = \Carbon\Carbon::parse($this->start_date);
                 $daysDiff = $startDate->diffInDays($date);
+
                 return $daysDiff % 2 === 0;
 
             case 'interval':
@@ -198,6 +201,7 @@ class Subscription extends Model
                 $startDate = \Carbon\Carbon::parse($this->start_date);
                 $intervalDays = $this->interval_days ?? 3;
                 $daysDiff = $startDate->diffInDays($date);
+
                 return $daysDiff % $intervalDays === 0;
 
             case 'weekly_once':
@@ -209,7 +213,7 @@ class Subscription extends Model
                 // Use full day name format to match database storage
                 $dayOfWeekFull = strtolower($date->format('l')); // 'monday', 'tuesday', etc.
                 $deliveryDays = $this->delivery_days ?? [];
-                
+
                 // Normalize short keys (mon, tue) to full keys (monday, tuesday) if needed
                 $map = [
                     'mon' => 'monday', 'tue' => 'tuesday', 'wed' => 'wednesday',
@@ -221,7 +225,7 @@ class Subscription extends Model
                     $key = $map[$key] ?? $key;
                     $normalized[$key] = (bool) $v;
                 }
-                
+
                 return isset($normalized[$dayOfWeekFull]) && $normalized[$dayOfWeekFull];
         }
     }
@@ -229,7 +233,7 @@ class Subscription extends Model
     /**
      * Pause subscription
      */
-    public function pause(\Carbon\Carbon $startDate, \Carbon\Carbon $endDate = null): void
+    public function pause(\Carbon\Carbon $startDate, ?\Carbon\Carbon $endDate = null): void
     {
         $this->update([
             'is_paused' => true,
@@ -258,7 +262,7 @@ class Subscription extends Model
         $excludedDates = $this->excluded_dates ?? [];
         $dateString = $date->toDateString();
 
-        if (!in_array($dateString, $excludedDates)) {
+        if (! in_array($dateString, $excludedDates)) {
             $excludedDates[] = $dateString;
             $this->update(['excluded_dates' => $excludedDates]);
         }
@@ -267,7 +271,7 @@ class Subscription extends Model
     /**
      * Log subscription activity
      */
-    public function logActivity(string $action, array $oldValues = null, array $newValues = null, array $changes = null, string $reason = null, string $notes = null): void
+    public function logActivity(string $action, ?array $oldValues = null, ?array $newValues = null, ?array $changes = null, ?string $reason = null, ?string $notes = null): void
     {
         $this->logs()->create([
             'action' => $action,
@@ -300,7 +304,7 @@ class Subscription extends Model
     /**
      * Log subscription pause
      */
-    public function logPause(string $startDate, string $endDate = null, string $reason = null): void
+    public function logPause(string $startDate, ?string $endDate = null, ?string $reason = null): void
     {
         $this->logActivity('paused', null, [
             'pause_start_date' => $startDate,
@@ -311,7 +315,7 @@ class Subscription extends Model
     /**
      * Log subscription resume
      */
-    public function logResume(string $reason = null): void
+    public function logResume(?string $reason = null): void
     {
         $this->logActivity('resumed', null, null, null, $reason, 'Subscription resumed');
     }
@@ -319,14 +323,14 @@ class Subscription extends Model
     /**
      * Log subscription cancellation
      */
-    public function logCancellation(string $reason = null): void
+    public function logCancellation(?string $reason = null): void
     {
         $this->logActivity('cancelled', null, null, null, $reason, 'Subscription cancelled');
     }
 
     /**
      * Get expected content amount per delivery
-     * 
+     *
      * @return float Total content per delivery (e.g., 2 packages of 1L = 2.0 liters)
      */
     public function getExpectedContentPerDelivery(): float
@@ -336,34 +340,34 @@ class Subscription extends Model
 
     /**
      * Get subscription display summary
-     * 
+     *
      * @return string Formatted subscription summary
      */
     public function getSubscriptionSummary(): string
     {
         $contentPerDelivery = $this->getExpectedContentPerDelivery();
         $contentUnit = $this->productVariant->getContentUnitShort();
-        
+
         return "{$this->package_quantity} packages ({$contentPerDelivery}{$contentUnit}) per delivery";
     }
 
     /**
      * Log quantity change
      */
-    public function logQuantityChange(int $oldQuantity, int $newQuantity, string $reason = null): void
+    public function logQuantityChange(int $oldQuantity, int $newQuantity, ?string $reason = null): void
     {
         $this->logActivity('quantity_changed', null, null, [
             'package_quantity' => [
                 'old' => $oldQuantity,
-                'new' => $newQuantity
-            ]
+                'new' => $newQuantity,
+            ],
         ], $reason, "Package quantity changed from {$oldQuantity} to {$newQuantity}");
     }
 
     /**
      * Log product addition
      */
-    public function logProductAddition(string $productName, string $reason = null): void
+    public function logProductAddition(string $productName, ?string $reason = null): void
     {
         $this->logActivity('product_added', null, null, null, $reason, "Product added: {$productName}");
     }
@@ -371,7 +375,7 @@ class Subscription extends Model
     /**
      * Log product removal
      */
-    public function logProductRemoval(string $productName, string $reason = null): void
+    public function logProductRemoval(string $productName, ?string $reason = null): void
     {
         $this->logActivity('product_removed', null, null, null, $reason, "Product removed: {$productName}");
     }

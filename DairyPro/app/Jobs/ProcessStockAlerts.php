@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Jobs;
 
+use App\Helpers\DateHelper;
+use App\Models\Branch;
+use App\Services\Inventory\StockMovementService;
+use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use App\Services\Inventory\StockMovementService;
-use App\Models\Branch;
-use App\Helpers\DateHelper;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -20,7 +22,7 @@ class ProcessStockAlerts implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(Carbon $alertDate = null)
+    public function __construct(?Carbon $alertDate = null)
     {
         $this->alertDate = $alertDate ?? DateHelper::tomorrow();
     }
@@ -32,7 +34,7 @@ class ProcessStockAlerts implements ShouldQueue
     {
         try {
             Log::info('Starting stock alerts processing', [
-                'alert_date' => $this->alertDate->toDateString()
+                'alert_date' => $this->alertDate->toDateString(),
             ]);
 
             $totalAlerts = 0;
@@ -40,8 +42,8 @@ class ProcessStockAlerts implements ShouldQueue
 
             foreach ($branches as $branch) {
                 $alerts = $stockService->checkNextDayAlert($branch->id);
-                
-                if (!empty($alerts)) {
+
+                if (! empty($alerts)) {
                     $this->processAlertsForBranch($branch, $alerts);
                     $totalAlerts += count($alerts);
                 }
@@ -50,14 +52,14 @@ class ProcessStockAlerts implements ShouldQueue
             Log::info('Stock alerts processed successfully', [
                 'alert_date' => $this->alertDate->toDateString(),
                 'total_alerts' => $totalAlerts,
-                'branches_processed' => $branches->count()
+                'branches_processed' => $branches->count(),
             ]);
 
         } catch (\Exception $e) {
             Log::error('Failed to process stock alerts', [
                 'alert_date' => $this->alertDate->toDateString(),
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             throw $e;
@@ -70,23 +72,23 @@ class ProcessStockAlerts implements ShouldQueue
     private function processAlertsForBranch($branch, array $alerts): void
     {
         // Group alerts by severity
-        $criticalAlerts = array_filter($alerts, fn($alert) => $alert['severity'] === 'critical');
-        $warningAlerts = array_filter($alerts, fn($alert) => $alert['severity'] === 'warning');
+        $criticalAlerts = array_filter($alerts, fn ($alert) => $alert['severity'] === 'critical');
+        $warningAlerts = array_filter($alerts, fn ($alert) => $alert['severity'] === 'warning');
 
         Log::info('Processing alerts for branch', [
             'branch_id' => $branch->id,
             'branch_name' => $branch->name,
             'critical_alerts' => count($criticalAlerts),
             'warning_alerts' => count($warningAlerts),
-            'total_alerts' => count($alerts)
+            'total_alerts' => count($alerts),
         ]);
 
         // Log critical alerts separately
-        if (!empty($criticalAlerts)) {
+        if (! empty($criticalAlerts)) {
             Log::warning('Critical stock alerts detected', [
                 'branch_id' => $branch->id,
                 'branch_name' => $branch->name,
-                'alerts' => $criticalAlerts
+                'alerts' => $criticalAlerts,
             ]);
         }
 
@@ -95,7 +97,7 @@ class ProcessStockAlerts implements ShouldQueue
         // - Send SMS alerts for critical items
         // - Push notifications to mobile apps
         // - Integration with Slack/Teams
-        
+
         // For now, we'll just log the alerts
         foreach ($alerts as $alert) {
             Log::info('Stock alert', [
@@ -105,7 +107,7 @@ class ProcessStockAlerts implements ShouldQueue
                 'current_stock' => $alert['current_stock'],
                 'required_stock' => $alert['required_stock'],
                 'shortage' => $alert['shortage'],
-                'severity' => $alert['severity']
+                'severity' => $alert['severity'],
             ]);
         }
     }
@@ -117,7 +119,7 @@ class ProcessStockAlerts implements ShouldQueue
     {
         return [
             'stock-alerts',
-            'date:' . $this->alertDate->toDateString()
+            'date:'.$this->alertDate->toDateString(),
         ];
     }
 }

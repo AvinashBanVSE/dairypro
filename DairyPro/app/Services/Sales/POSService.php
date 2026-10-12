@@ -1,20 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Sales;
 
-use App\Models\Customer;
 use App\Models\CounterSale;
 use App\Models\CounterSaleItem;
-use App\Services\Inventory\StockMovementService;
+use App\Models\Customer;
 use App\Services\Accounting\LedgerService;
+use App\Services\Inventory\StockMovementService;
 use Illuminate\Support\Facades\DB;
 
 /**
  * POSService - Point of Sale transaction processing
- * 
+ *
  * Orchestrates counter sales with integrated inventory and ledger management.
  * Handles walk-in and registered customer transactions with prepaid wallet support.
- * 
+ *
  * Transaction Flow:
  * 1. Validate sale items and calculate total
  * 2. Create CounterSale record
@@ -24,25 +26,24 @@ use Illuminate\Support\Facades\DB;
  *    - First consume prepaid balance if available
  *    - Remaining amount creates debt or requires immediate payment
  * 6. Generate receipt data
- * 
+ *
  * Prepaid Wallet Logic:
  * - use_prepaid_balance=true: Attempts to consume full amount from wallet
  * - prepaid_amount specified: Consumes exact amount (partial wallet usage)
  * - Remainder creates debt if payment_status != 'paid'
  * - Prevents overdraft (validates sufficient prepaid balance)
- * 
+ *
  * Payment Handling:
  * - payment_status='paid': Immediate payment (cash/UPI/card/cheque)
  * - payment_status='pending': Credit sale, creates ledger debt
  * - payment_method: Stored only if paid via physical method
- * 
+ *
  * Inventory Integration:
  * - Real-time stock deduction (package-based)
  * - Validates sufficient inventory before sale
  * - Creates stock movement records
  * - Prevents negative inventory
- * 
- * @package App\Services\Sales
+ *
  * @see App\Services\Inventory\StockMovementService
  * @see App\Services\Accounting\LedgerService
  * @see App\Models\CounterSale
@@ -95,12 +96,18 @@ class POSService
                 $totalAmount += $item['package_quantity'] * $item['unit_price'];
             }
 
-            // Normalize prepaid amount (supports full or partial consumption)
+            // Normalize prepaid amount (supports full or partial consumption).
+            // Only explicit truthy values enable wallet consumption: a string
+            // 'false'/'0' from a non-JSON client must not trigger it (audit M2).
+            $usePrepaid = ($saleData['use_prepaid_balance'] ?? false) === true
+                || $saleData['use_prepaid_balance'] === 'true'
+                || $saleData['use_prepaid_balance'] === '1';
+
             $prepaidAmount = 0.0;
-            if (!empty($saleData['use_prepaid_balance']) && empty($saleData['prepaid_amount'])) {
+            if ($usePrepaid && empty($saleData['prepaid_amount'])) {
                 // Backward compatibility: consume full amount
                 $prepaidAmount = $totalAmount;
-            } elseif (!empty($saleData['prepaid_amount'])) {
+            } elseif (isset($saleData['prepaid_amount']) && (float) $saleData['prepaid_amount'] > 0) {
                 $prepaidAmount = max(0.0, min((float) $saleData['prepaid_amount'], $totalAmount));
             }
 
@@ -127,7 +134,7 @@ class POSService
             // Create sale items and deduct stock
             foreach ($saleData['items'] as $itemData) {
                 $packageQty = (int) $itemData['package_quantity'];
-                
+
                 $item = CounterSaleItem::create([
                     'business_id' => $saleData['business_id'],
                     'branch_id' => $saleData['branch_id'],
@@ -251,7 +258,7 @@ class POSService
         foreach ($sales as $sale) {
             foreach ($sale->items as $item) {
                 $productId = $item->product_variant_id;
-                if (!isset($productSales[$productId])) {
+                if (! isset($productSales[$productId])) {
                     $productSales[$productId] = [
                         'product_name' => $item->productVariant->name ?? 'Unknown',
                         'packages_sold' => 0,
@@ -295,9 +302,9 @@ class POSService
         }
 
         return $query->orderBy('created_at', 'desc')
-                    ->limit($limit)
-                    ->get()
-                    ->toArray();
+            ->limit($limit)
+            ->get()
+            ->toArray();
     }
 
     /**

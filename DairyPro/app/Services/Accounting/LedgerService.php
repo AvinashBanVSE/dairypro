@@ -1,50 +1,51 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Accounting;
 
-use App\Models\CustomerLedger;
 use App\Models\Customer;
+use App\Models\CustomerLedger;
 use App\Models\Delivery;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * LedgerService - Customer financial ledger management
- * 
+ *
  * Core accounting service maintaining customer account balances and transaction history.
  * Implements double-entry accounting principles with debits/credits.
- * 
+ *
  * Ledger Principles:
  * - Debit (Dr): Increases amount owed BY customer (deliveries, sales)
  * - Credit (Cr): Decreases amount owed/increases prepaid (payments, advances)
  * - Balance: Positive = customer owes business, Negative = business owes customer (prepaid)
- * 
+ *
  * Transaction Types:
  * - delivery: Postpaid delivery (debit) or prepaid consumption (debit towards zero)
  * - payment: Customer payment reducing outstanding (credit)
  * - prepaid_advance: Customer advance payment creating negative balance (credit)
  * - counter_sale: POS sale using prepaid balance or creating debt
  * - adjustment: Manual corrections (credit notes, debit notes)
- * 
+ *
  * Key Features:
  * - Transaction-safe with row locking to prevent race conditions
  * - Cached balance in customer.current_balance for performance
  * - Complete audit trail in customer_ledger table
  * - Supports prepaid, postpaid, and pay-per-parcel billing
- * 
+ *
  * Balance Interpretation:
  * - balance > 0: Customer has outstanding debt to business
  * - balance = 0: Account settled
  * - balance < 0: Customer has prepaid credit/wallet balance
- * 
+ *
  * Usage Pattern:
  * 1. Lock customer record (lockForUpdate)
  * 2. Calculate new balance
  * 3. Create ledger entry with before/after balance
  * 4. Update customer.current_balance
  * 5. Transaction commit
- * 
- * @package App\Services\Accounting
+ *
  * @see App\Models\CustomerLedger
  * @see App\Models\Customer
  */
@@ -56,6 +57,7 @@ class LedgerService
     public function getCurrentBalance(string $customerId): float
     {
         $customer = Customer::find($customerId);
+
         return $customer ? (float) $customer->current_balance : 0.00;
     }
 
@@ -75,7 +77,7 @@ class LedgerService
     {
         $billingType = $delivery->subscription?->billing_type;
 
-        if (!in_array($billingType, ['prepaid', 'postpaid'], true)) {
+        if (! in_array($billingType, ['prepaid', 'postpaid'], true)) {
             return;
         }
 
@@ -110,7 +112,7 @@ class LedgerService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -132,7 +134,7 @@ class LedgerService
                     'transaction_type' => 'delivery',
                     'reference_type' => 'delivery',
                     'reference_id' => $deliveryId,
-                    'description' => "Prepaid delivery consumed",
+                    'description' => 'Prepaid delivery consumed',
                     'debit_amount' => $amount,
                     'credit_amount' => 0,
                     'balance' => $newBalance,
@@ -141,7 +143,7 @@ class LedgerService
             } elseif ($billingType === 'postpaid') {
                 // Add to amount due (debit increases balance owed)
                 $newBalance = $currentBalance + $amount;
-                
+
                 // Update customer balance
                 $customer->update(['current_balance' => $newBalance]);
 
@@ -153,7 +155,7 @@ class LedgerService
                     'transaction_type' => 'delivery',
                     'reference_type' => 'delivery',
                     'reference_id' => $deliveryId,
-                    'description' => "Delivery to be paid",
+                    'description' => 'Delivery to be paid',
                     'debit_amount' => $amount,
                     'credit_amount' => 0,
                     'balance' => $newBalance,
@@ -185,7 +187,7 @@ class LedgerService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -203,7 +205,7 @@ class LedgerService
                 'transaction_type' => 'payment',
                 'reference_type' => 'payment',
                 'reference_id' => $paymentId,
-                'description' => "Payment received",
+                'description' => 'Payment received',
                 'debit_amount' => 0,
                 'credit_amount' => $amount,
                 'balance' => $newBalance,
@@ -232,7 +234,7 @@ class LedgerService
             $customer = Customer::where('id', $customerId)
                 ->lockForUpdate()
                 ->first();
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -277,7 +279,7 @@ class LedgerService
             $customer = Customer::where('id', $customerId)
                 ->lockForUpdate()
                 ->first();
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -326,7 +328,7 @@ class LedgerService
             $customer = Customer::where('id', $customerId)
                 ->lockForUpdate()
                 ->first();
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -372,7 +374,7 @@ class LedgerService
             $customer = Customer::where('id', $customerId)
                 ->lockForUpdate()
                 ->first();
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -389,7 +391,7 @@ class LedgerService
                 'transaction_type' => 'credit_note',
                 'reference_type' => 'adjustment_note',
                 'reference_id' => $noteId,
-                'description' => 'Credit note: ' . $reason,
+                'description' => 'Credit note: '.$reason,
                 'debit_amount' => 0,
                 'credit_amount' => $amount,
                 'balance' => $newBalance,
@@ -419,7 +421,7 @@ class LedgerService
             $customer = Customer::where('id', $customerId)
                 ->lockForUpdate()
                 ->first();
-            if (!$customer) {
+            if (! $customer) {
                 throw new \Exception("Customer not found: {$customerId}");
             }
 
@@ -436,7 +438,7 @@ class LedgerService
                 'transaction_type' => 'debit_note',
                 'reference_type' => 'adjustment_note',
                 'reference_id' => $noteId,
-                'description' => 'Debit note: ' . $reason,
+                'description' => 'Debit note: '.$reason,
                 'debit_amount' => $amount,
                 'credit_amount' => 0,
                 'balance' => $newBalance,
@@ -449,8 +451,8 @@ class LedgerService
      */
     public function getLedgerStatement(
         string $customerId,
-        Carbon $fromDate = null,
-        Carbon $toDate = null
+        ?Carbon $fromDate = null,
+        ?Carbon $toDate = null
     ): array {
         $query = CustomerLedger::query()
             ->where('customer_id', $customerId)
@@ -478,7 +480,7 @@ class LedgerService
                 'total_debits' => $entries->sum('debit_amount'),
                 'total_credits' => $entries->sum('credit_amount'),
                 'net_amount' => $entries->sum('debit_amount') - $entries->sum('credit_amount'),
-            ]
+            ],
         ];
     }
 

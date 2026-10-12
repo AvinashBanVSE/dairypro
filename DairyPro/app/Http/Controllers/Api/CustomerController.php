@@ -1,30 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Enums\CustomerType;
+use App\Helpers\DateHelper;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\CustomerResource;
-use App\Models\Customer;
+use App\Http\Traits\ApiResponse;
 use App\Models\AdjustmentNote;
+use App\Models\Customer;
 use App\Services\Accounting\LedgerService;
 use App\Traits\ValidateBranchContext;
-use App\Helpers\DateHelper;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
-use Carbon\Carbon;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelPdf\Facades\Pdf;
 
 /**
  * CustomerController - Manages customer CRUD operations and financial interactions
- * 
+ *
  * Customers are CENTRAL to dairy operations - they receive deliveries, maintain subscriptions,
  * and have financial ledgers tracking credits/debits.
- * 
+ *
  * Key Features:
  * - Multi-tenant customer management with business/branch isolation
  * - Portal owner context support (3 modes: Portal/Business/Branch)
@@ -32,37 +33,36 @@ use Spatie\LaravelPdf\Facades\Pdf;
  * - Integrated financial ledger (LedgerService)
  * - Soft delete support with restore capability
  * - Subscription relationship management
- * 
+ *
  * Portal Owner Context Modes:
  * MODE 1 (Portal): No business selected - returns summary cards for all businesses/branches
  * MODE 2 (Business): Business selected - returns branch cards for that business
  * MODE 3 (Branch): Both selected - returns customer list for specific branch
- * 
+ *
  * Authorization:
  * - Uses CustomerPolicy for all operations
  * - Branch staff: Limited to their branch customers
  * - Business owners: All customers in their business
  * - Portal owners: Context-aware access
- * 
+ *
  * Financial Integration:
  * - Customer ledger tracks all transactions
  * - Credit/debit adjustments via adjustLedger
  * - Balance calculations for invoicing
  * - Opening balance support
- * 
+ *
  * Customer Code Generation:
  * - Auto-generated: 14-digit timestamp + random suffix
  * - Format: UUUUUUUUUUNNNN (10-digit Unix timestamp + 4-digit random)
  * - Collision-resistant with retry logic
  * - Manual override supported
- * 
+ *
  * Multi-Tenancy:
  * - business_id and branch_id enforced on all operations
  * - Phone uniqueness scoped to branch
  * - Portal owner context managed via HandlePortalOwnerContext middleware
  * - Query filtering respects user role hierarchy
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Models\Customer
  * @see App\Policies\CustomerPolicy
  * @see App\Services\Accounting\LedgerService
@@ -71,11 +71,11 @@ use Spatie\LaravelPdf\Facades\Pdf;
 class CustomerController extends Controller
 {
     use ApiResponse, ValidateBranchContext;
-    
+
     /**
      * Constructor - Inject LedgerService for financial operations
-     * 
-     * @param LedgerService $ledgerService Handles customer ledger transactions
+     *
+     * @param  LedgerService  $ledgerService  Handles customer ledger transactions
      */
     public function __construct(
         private LedgerService $ledgerService
@@ -83,22 +83,22 @@ class CustomerController extends Controller
 
     /**
      * Display a listing of customers with filters
-     * 
+     *
      * Retrieves paginated customer list with dynamic filtering and role-based access control.
      * Supports three operational modes for portal owners: Portal Mode, Business Mode, and Branch Mode.
-     * 
+     *
      * Portal Owner Context Modes:
      * MODE 1 (Portal): No business selected - returns ALL customers from ALL businesses
      * MODE 2 (Business): Business selected - returns customers from all branches of that business
      * MODE 3 (Branch): Business + branch selected - returns customers from specific branch
-     * 
+     *
      * Authorization:
      * - Portal Owner: Context-aware access (3 modes)
      * - Business Owner: All customers in their business (filtered by business_id)
      * - Branch Staff: Customers in their assigned branch only (filtered by branch_id)
      * - Delivery Staff: Read-only access to their branch customers
      * - Accountants: Full access to their branch customers for billing
-     * 
+     *
      * Filters Supported:
      * - search: Text search across name, phone, alternate_phone, customer_code (case-insensitive ILIKE)
      * - customer_type: Filter by SUBSCRIPTION or WALK_IN customer types
@@ -108,17 +108,17 @@ class CustomerController extends Controller
      * - only_trashed: Show ONLY soft-deleted customers (owner-only)
      * - branch_id: Filter by specific branch (for owners with multi-branch access)
      * - per_page: Pagination size (1-100, default: 20)
-     * 
+     *
      * Multi-Tenancy Enforcement:
      * - business_id: Auto-applied based on user context (middleware sets portal_business_context)
      * - branch_id: Auto-applied for branch staff; portal/business owners can filter manually
      * - Phone uniqueness: Scoped to branch (same phone can exist across branches)
      * - Query scoping: Automatic via user role hierarchy
-     * 
+     *
      * Relationships Loaded:
      * - branch: Customer's assigned branch (eager loaded)
      * - subscriptions: Active subscription count (withCount)
-     * 
+     *
      * Response Structure:
      * For MODE 1 & MODE 2 (Portal Owners):
      * {
@@ -126,19 +126,19 @@ class CustomerController extends Controller
      *   "data": [{ business/branch aggregated stats }],
      *   "grand_total": { overall statistics }
      * }
-     * 
+     *
      * For MODE 3 & All Other Users:
      * {
      *   "data": [{ customer records }],
      *   "meta": { pagination info }
      * }
-     * 
+     *
      * Performance Optimizations:
      * - Eager loading: Prevents N+1 queries with branch relationship
      * - Indexed searches: Uses indexed columns (name, phone, customer_code)
      * - Pagination: Limits result set (max 100 per page)
      * - Selective loading: Loads only required relationships
-     * 
+     *
      * Use Cases:
      * - Customer listing page with search/filter
      * - Dashboard customer statistics
@@ -146,9 +146,10 @@ class CustomerController extends Controller
      * - Customer selection for delivery assignment
      * - Subscription management interface
      * - Financial reporting (customers with outstanding balances)
-     * 
-     * @param Request $request HTTP request containing filters and pagination params
+     *
+     * @param  Request  $request  HTTP request containing filters and pagination params
      * @return JsonResponse Paginated customer list with metadata or portal summary
+     *
      * @see CustomerResource for response structure
      * @see CustomerPolicy::viewAny() for authorization
      */
@@ -168,11 +169,11 @@ class CustomerController extends Controller
         ]);
 
         $user = $request->user();
-        
+
         // Get business and branch context for all users
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // Portal owners: Show actual customer list in all modes (Portal, Business, Branch)
         // This aligns with Products page behavior - showing ALL data in Portal Mode
 
@@ -193,9 +194,9 @@ class CustomerController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'ILIKE', "%{$search}%")
-                  ->orWhere('phone', 'LIKE', "%{$search}%")
-                  ->orWhere('alternate_phone', 'LIKE', "%{$search}%")
-                  ->orWhere('customer_code', 'LIKE', "%{$search}%");
+                    ->orWhere('phone', 'LIKE', "%{$search}%")
+                    ->orWhere('alternate_phone', 'LIKE', "%{$search}%")
+                    ->orWhere('customer_code', 'LIKE', "%{$search}%");
             });
         }
 
@@ -222,13 +223,13 @@ class CustomerController extends Controller
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Owner, no business selected - show all
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filter - show all customers
         }
         // MODE 2: Business Mode - business selected, all branches in that business
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -240,8 +241,8 @@ class CustomerController extends Controller
         }
 
         $customers = $query->withCount('subscriptions')
-                          ->orderBy('name')
-                          ->paginate($request->get('per_page', 20));
+            ->orderBy('name')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             CustomerResource::collection($customers)->response()->getData(true),
@@ -251,17 +252,17 @@ class CustomerController extends Controller
 
     /**
      * Store a newly created customer in the database
-     * 
+     *
      * Creates a new customer record with automatic customer code generation and multi-tenant isolation.
      * Enforces business/branch assignment based on authenticated user context.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can create customers in any branch/business
      * - Business Owner: Can create customers in any branch within their business
      * - Manager: Can create customers in their assigned branch
      * - Accountant: Can create customers in their assigned branch (for billing setup)
      * - Delivery Staff: DENIED (read-only role)
-     * 
+     *
      * Customer Code Generation:
      * If customer_code not provided, auto-generates 14-digit unique code:
      * - Format: UUUUUUUUUUNNNN (10-digit Unix timestamp + 4-digit random suffix)
@@ -269,7 +270,7 @@ class CustomerController extends Controller
      * - Collision prevention: Checks uniqueness with retry logic (max 10 attempts)
      * - Fallback: Uses microseconds if collision persists (virtually impossible)
      * - Manual override: Customer can provide custom code if desired
-     * 
+     *
      * Validation Rules:
      * - name: Required, max 255 characters
      * - phone: Required, max 20 characters, unique within branch (scoped uniqueness)
@@ -278,51 +279,53 @@ class CustomerController extends Controller
      * - customer_type: Required, enum (SUBSCRIPTION or WALK_IN)
      * - join_date: Optional, defaults to current date
      * - customer_code: Optional, max 50 characters, globally unique (overrides auto-generation)
-     * 
+     *
      * Phone Uniqueness:
      * - Scoped to branch: Same phone can exist across different branches
      * - Rationale: Different branches may serve different regions with same phone
      * - Check: Rule::unique('customers')->where('branch_id', $user->branch_id)
-     * 
+     *
      * Multi-Tenancy Enforcement:
      * - business_id: Auto-assigned from authenticated user (user->business_id)
      * - branch_id: Auto-assigned from authenticated user (user->branch_id)
      * - Cannot create customer in other branch (enforced at controller level)
      * - Ensures data isolation and security
-     * 
+     *
      * Default Values:
      * - is_active: true (new customers are active by default)
      * - join_date: Current date if not provided
      * - current_balance: 0.00 (initialized by database default)
-     * 
+     *
      * Financial Integration:
      * - Creates implicit ledger account via LedgerService
      * - Initial balance: 0.00 (can be adjusted via opening balance entry)
      * - Ready for delivery/invoice assignment
-     * 
+     *
      * Relationships Loaded:
      * - branch: Customer's assigned branch (for response)
-     * 
+     *
      * Use Cases:
      * - Walk-in customer registration (POS)
      * - Subscription customer onboarding
      * - Bulk customer import (via CustomerImportController)
      * - Mobile app customer creation (field staff)
-     * 
-     * @param Request $request HTTP request with customer data
+     *
+     * @param  Request  $request  HTTP request with customer data
      * @return JsonResponse Created customer resource with 201 status
+     *
      * @see CustomerPolicy::create() for authorization
      * @see CustomerResource for response structure
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
      */
     public function store(Request $request): JsonResponse
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize using policy
         $this->authorize('create', Customer::class);
-        
+
         $user = $request->user();
         $branchId = $this->getBranchId($request);
 
@@ -334,7 +337,7 @@ class CustomerController extends Controller
                 'max:20',
                 Rule::unique('customers')->where(function ($query) use ($branchId) {
                     return $query->where('branch_id', $branchId);
-                })
+                }),
             ],
             'alternate_phone' => 'nullable|string|max:20',
             'address' => 'required|string',
@@ -344,35 +347,35 @@ class CustomerController extends Controller
                 'nullable',
                 'string',
                 'max:50',
-                Rule::unique('customers')->whereNull('deleted_at')
+                Rule::unique('customers')->whereNull('deleted_at'),
             ],
         ]);
 
         // Generate timestamp-based customer code if not provided (14-digit format: UUUUUUUUUUNNNN)
         $customerCode = $request->customer_code;
-        if (!$customerCode) {
+        if (! $customerCode) {
             $attempts = 0;
             $maxAttempts = 10;
-            
+
             do {
                 // Generate 10-digit Unix timestamp + 4-digit random suffix
                 $timestamp = now()->timestamp; // 10 digits
-                $randomSuffix = str_pad(random_int(0, 9999), 4, '0', STR_PAD_LEFT); // 4 digits
-                $customerCode = $timestamp . $randomSuffix; // Total: 14 digits
-                
+                $randomSuffix = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT); // 4 digits
+                $customerCode = $timestamp.$randomSuffix; // Total: 14 digits
+
                 // Check for uniqueness (extremely rare collision)
                 $exists = Customer::withTrashed()
-                                ->where('customer_code', $customerCode)
-                                ->exists();
-                
+                    ->where('customer_code', $customerCode)
+                    ->exists();
+
                 $attempts++;
             } while ($exists && $attempts < $maxAttempts);
-            
+
             // Fallback: if still collision after max attempts (virtually impossible)
             if ($exists) {
                 // Add microseconds as additional uniqueness
-                $microtime = (int)(microtime(true) * 10000);
-                $customerCode = $timestamp . str_pad($microtime % 10000, 4, '0', STR_PAD_LEFT);
+                $microtime = (int) (microtime(true) * 10000);
+                $customerCode = $timestamp.str_pad((string) ($microtime % 10000), 4, '0', STR_PAD_LEFT);
             }
         }
 
@@ -399,40 +402,40 @@ class CustomerController extends Controller
 
     /**
      * Display the specified customer with details and financial summary
-     * 
+     *
      * Retrieves complete customer profile including subscriptions, recent deliveries,
      * and current ledger balance for comprehensive customer view.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can view any customer (global access)
      * - Business Owner: Can view any customer in their business
      * - Branch Staff: Can only view customers from their assigned branch
      *   (Manager, Accountant, Delivery Staff)
-     * 
+     *
      * Multi-Tenancy Check:
      * - Policy enforces branch_id match for non-owner roles
      * - Returns 403 Forbidden if user attempts to view customer from another branch
      * - Business owners pre-filtered by business_id at query level
-     * 
+     *
      * Relationships Loaded:
      * - branch: Customer's assigned branch with business info
      * - subscriptions: All customer subscriptions (active and inactive)
      * - subscriptions.productVariant: Product details for each subscription
      * - deliveries: Latest 10 deliveries (ordered by most recent)
-     * 
+     *
      * Financial Data:
      * - current_balance: Real-time balance from LedgerService
      *   - Positive: Customer owes money (outstanding balance)
      *   - Negative: Business owes customer (advance payment)
      *   - Zero: Fully settled
      * - Calculation: SUM(debits) - SUM(credits) from ledger entries
-     * 
+     *
      * Response Structure:
      * {
      *   "customer": { full customer resource with relationships },
      *   "current_balance": 1500.50 (decimal with 2 places)
      * }
-     * 
+     *
      * Use Cases:
      * - Customer detail page
      * - Before delivery assignment (check active status)
@@ -440,17 +443,19 @@ class CustomerController extends Controller
      * - Customer service inquiry
      * - Subscription management interface
      * - Invoice generation (verify customer data)
-     * 
+     *
      * Performance:
      * - Eager loading prevents N+1 queries
      * - Deliveries limited to 10 most recent (avoids loading entire history)
      * - Balance calculated from indexed ledger entries
-     * 
-     * @param Request $request HTTP request
-     * @param string $id Customer UUID
+     *
+     * @param  Request  $request  HTTP request
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Customer resource with balance
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized (403)
+     *
      * @see CustomerPolicy::view() for authorization logic
      * @see CustomerResource for full response structure
      * @see LedgerService::getCurrentBalance() for balance calculation
@@ -462,7 +467,7 @@ class CustomerController extends Controller
             'subscriptions.productVariant',
             'deliveries' => function ($query) {
                 $query->latest()->limit(10);
-            }
+            },
         ])->findOrFail($id);
 
         // Authorize using policy
@@ -479,18 +484,18 @@ class CustomerController extends Controller
 
     /**
      * Update the specified customer with automatic subscription management
-     * 
+     *
      * Updates customer information with intelligent handling of status changes.
      * When customer is deactivated, automatically pauses all active subscriptions to prevent
      * unwanted delivery generation.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can update any customer (global access)
      * - Business Owner: Can update any customer in their business
      * - Manager: Can update customers in their branch
      * - Accountant: Can update customers in their branch (for billing corrections)
      * - Delivery Staff: DENIED (read-only access)
-     * 
+     *
      * Validation Rules:
      * - name: Optional, max 255 characters
      * - phone: Optional, max 20 characters, unique within branch (excluding current customer)
@@ -499,12 +504,12 @@ class CustomerController extends Controller
      * - customer_type: Optional, enum (retail/wholesale)
      * - is_active: Optional, boolean (triggers subscription pause if false)
      * - join_date: Optional, date
-     * 
+     *
      * Phone Uniqueness:
      * - Scoped to branch: Same phone allowed across branches
      * - Excludes current customer: Rule::unique('customers')->ignore($id)
      * - Branch scoping: ->where('branch_id', $user->branch_id)
-     * 
+     *
      * Smart Subscription Management:
      * When customer.is_active changes from true → false:
      * 1. Identifies all active, non-paused subscriptions
@@ -513,63 +518,65 @@ class CustomerController extends Controller
      * 4. Sets pause_end_date = null (indefinite pause until customer reactivated)
      * 5. Logs activity: "Subscription automatically paused due to customer deactivation"
      * 6. Returns count of paused subscriptions in response message
-     * 
+     *
      * Why Auto-Pause Subscriptions:
      * - Prevents delivery generation for inactive customers
      * - Avoids billing inactive accounts
      * - Reduces confusion for delivery staff
      * - Easy reactivation: unpause subscriptions when customer reactivated
      * - Maintains data integrity (doesn't delete subscriptions)
-     * 
+     *
      * Transaction Safety:
      * - Wrapped in DB transaction: BEGIN → UPDATE customer → PAUSE subscriptions → COMMIT
      * - On error: Automatic ROLLBACK (customer and subscriptions remain unchanged)
      * - Ensures atomicity: Either all changes succeed or none do
-     * 
+     *
      * Multi-Tenancy:
      * - Cannot update customer from another branch (policy enforces branch_id match)
      * - Phone uniqueness scoped to user's branch
      * - Can transfer customer to different branch (branch_id is updateable)
-     * 
+     *
      * Audit Trail:
      * - Customer update logged to customer history (via model observer)
      * - Subscription pause logged to subscription activity log
      * - Includes changed fields, old/new values, user who made change
-     * 
+     *
      * Response:
      * - Success: Updated customer resource with subscription pause count
      * - Example: "Customer updated successfully. 3 active subscription(s) have been automatically paused."
      * - If no subscriptions paused: "Customer updated successfully"
-     * 
+     *
      * Use Cases:
      * - Correct customer contact info
      * - Update delivery address
      * - Deactivate customer (vacation, moved away, debt issues)
      * - Change customer type (retail ↔ wholesale)
      * - Reactivate customer (requires manual subscription resumption)
-     * 
+     *
      * Important Notes:
      * - Deactivation does NOT delete customer (soft delete via destroy() method)
      * - Paused subscriptions must be manually resumed when customer reactivated
      * - Does not affect completed deliveries or past invoices
      * - Outstanding balance remains (must be settled separately)
-     * 
-     * @param Request $request HTTP request with updated fields
-     * @param string $id Customer UUID
+     *
+     * @param  Request  $request  HTTP request with updated fields
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Updated customer resource with status message
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized (403)
      * @throws \Exception if transaction fails (automatically rolled back)
+     *
      * @see CustomerPolicy::update() for authorization
      * @see CustomerResource for response structure
      */
     public function update(Request $request, string $id): JsonResponse
     {
         $customer = Customer::findOrFail($id);
-        
+
         // Authorize using policy
         $this->authorize('update', $customer);
-        
+
         $user = $request->user();
 
         $request->validate([
@@ -580,8 +587,9 @@ class CustomerController extends Controller
                 'max:20',
                 Rule::unique('customers')->ignore($id)->where(function ($query) use ($request) {
                     $branchId = $this->getBranchId($request);
+
                     return $query->where('branch_id', $branchId);
-                })
+                }),
             ],
             'alternate_phone' => 'sometimes|nullable|string|max:20',
             'address' => 'sometimes|string',
@@ -600,7 +608,7 @@ class CustomerController extends Controller
             $activeSubscriptions = collect(); // Initialize empty collection
 
             $customer->update($request->only([
-                'name', 'phone', 'alternate_phone', 'address', 'customer_type', 'is_active', 'join_date', 'branch_id'
+                'name', 'phone', 'alternate_phone', 'address', 'customer_type', 'is_active', 'join_date', 'branch_id',
             ]));
 
             // If customer is being deactivated, automatically pause all active subscriptions
@@ -616,12 +624,12 @@ class CustomerController extends Controller
                         'pause_start_date' => now()->toDateString(),
                         'pause_end_date' => null, // Indefinite pause until customer is reactivated
                     ]);
-                    
+
                     // Log the automatic pause due to customer deactivation
                     $subscription->logActivity('paused', null, null, null, 'Customer deactivated', 'Subscription automatically paused due to customer deactivation');
                 }
             }
-            
+
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
@@ -643,108 +651,110 @@ class CustomerController extends Controller
 
     /**
      * Soft delete the specified customer (with comprehensive validation)
-     * 
+     *
      * Performs SAFE customer deletion with extensive pre-deletion checks to prevent data loss
      * and maintain financial integrity. This is a soft delete operation - customer is marked
      * deleted but data is retained for audit and potential restoration.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can delete any customer (global access)
      * - Business Owner: Can delete any customer in their business
      * - Manager: Can delete customers in their branch only
      * - Accountant: DENIED (financial data integrity - accountants cannot delete)
      * - Delivery Staff: DENIED (operations role)
-     * 
+     *
      * Pre-Deletion Validation (ALL must pass):
-     * 
+     *
      * CHECK 1: Active Subscriptions
      * - Verifies no active subscriptions exist
      * - Rationale: Active subscriptions generate deliveries; deletion would break automation
      * - Resolution: Deactivate/cancel all subscriptions first
      * - Error Code: HAS_ACTIVE_SUBSCRIPTIONS
      * - Example: "Cannot delete customer with 2 active subscription(s). Please deactivate subscriptions first."
-     * 
+     *
      * CHECK 2: Pending/Assigned Deliveries
      * - Verifies no deliveries in 'pending' or 'assigned' status
      * - Rationale: Delivery staff may have assigned deliveries in progress
      * - Resolution: Complete or cancel all pending deliveries
      * - Error Code: HAS_PENDING_DELIVERIES
      * - Example: "Cannot delete customer with 5 pending/assigned delivery(ies). Please complete or cancel them first."
-     * 
+     *
      * CHECK 3: Outstanding Balance (Positive)
      * - Verifies current_balance <= 0 (customer doesn't owe money)
      * - Rationale: Deleting customer with debt loses financial records
      * - Resolution: Collect payment or write off balance via adjustment
      * - Error Code: HAS_OUTSTANDING_BALANCE
      * - Example: "Cannot delete customer with outstanding balance of ₹1,500.50. Please settle the balance first."
-     * 
+     *
      * CHECK 4: Advance Balance (Negative)
      * - Verifies current_balance >= 0 (business doesn't owe customer)
      * - Rationale: Deleting customer with advance loses refund liability
      * - Resolution: Refund advance or adjust ledger
      * - Error Code: HAS_ADVANCE_BALANCE
      * - Example: "Cannot delete customer with advance balance of ₹500.00. Please refund or adjust the balance first."
-     * 
+     *
      * CHECK 5: Unpaid Invoices
      * - Verifies no invoices in 'pending' or 'overdue' status
      * - Rationale: Unpaid invoices represent financial obligations
      * - Resolution: Mark invoices as paid or cancel them
      * - Error Code: HAS_UNPAID_INVOICES
      * - Example: "Cannot delete customer with 3 unpaid invoice(s). Please settle or cancel them first."
-     * 
+     *
      * Deletion Process:
      * 1. Run all 5 validation checks
      * 2. If any check fails: Return 400 Bad Request with specific error details
      * 3. If all pass: Set is_active = false
      * 4. Set deleted_at = current timestamp (soft delete)
      * 5. Return success response
-     * 
+     *
      * Soft Delete Details:
      * - deleted_at: Timestamp when deleted (NULL for active records)
      * - is_active: Set to false (indicates inactive status)
      * - Data retention: All customer data, subscriptions, deliveries, ledger entries preserved
      * - Query exclusion: Excluded from normal queries (Customer::all() won't include)
      * - Restoration: Can be restored via restore() method by business owner
-     * 
+     *
      * Multi-Tenancy:
      * - Policy enforces branch_id match for managers
      * - Business owners can delete across their business branches
      * - Portal owners have unrestricted access
-     * 
+     *
      * Audit Trail:
      * - Deletion logged to customer history (via model observer)
      * - Includes: user who deleted, timestamp, IP address
      * - Permanent record: Remains even if customer restored
-     * 
+     *
      * Data Integrity:
      * - Related records NOT deleted (subscriptions, deliveries, invoices remain)
      * - Relationships maintained via soft delete (can be queried with withTrashed())
      * - Financial ledger preserved for accounting records
      * - Completed deliveries remain for historical reporting
-     * 
+     *
      * Use Cases:
      * - Remove duplicate customer records
      * - Clean up test data
      * - Remove customer after all obligations settled
      * - Comply with data retention policies
-     * 
+     *
      * Important Notes:
      * - This is NOT a hard delete (data is retained)
      * - Restoration possible via restore() endpoint
      * - Customer code freed for reuse (check with withTrashed())
      * - Cannot delete if ANY validation check fails (strict enforcement)
-     * 
-     * @param string $id Customer UUID
+     *
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Success message (200) or error with details (400)
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized (403)
+     *
      * @see CustomerPolicy::delete() for authorization
      * @see restore() for restoring deleted customers
      */
     public function destroy(string $id): JsonResponse
     {
         $customer = Customer::findOrFail($id);
-        
+
         // Authorize using policy
         $this->authorize('delete', $customer);
 
@@ -779,7 +789,7 @@ class CustomerController extends Controller
 
         if ($balance > 0) {
             return $this->errorResponse(
-                "Cannot delete customer with outstanding balance of ₹" . number_format($balance, 2) . ". Please settle the balance first.",
+                'Cannot delete customer with outstanding balance of ₹'.number_format($balance, 2).'. Please settle the balance first.',
                 400,
                 ['code' => 'HAS_OUTSTANDING_BALANCE', 'details' => ['outstanding_balance' => $balance]]
             );
@@ -787,7 +797,7 @@ class CustomerController extends Controller
 
         if ($balance < 0) {
             return $this->errorResponse(
-                "Cannot delete customer with advance balance of ₹" . number_format(abs($balance), 2) . ". Please refund or adjust the balance first.",
+                'Cannot delete customer with advance balance of ₹'.number_format(abs($balance), 2).'. Please refund or adjust the balance first.',
                 400,
                 ['code' => 'HAS_ADVANCE_BALANCE', 'details' => ['advance_balance' => abs($balance)]]
             );
@@ -817,10 +827,10 @@ class CustomerController extends Controller
 
     /**
      * Restore a soft-deleted customer (Owner only)
-     * 
+     *
      * Reverses soft deletion, reactivating a previously deleted customer.
      * Restores full access and functionality to the customer record.
-     * 
+     *
      * Authorization:
      * - Uses delete policy (only those who can delete can restore)
      * - Portal Owner: Can restore any customer
@@ -828,11 +838,11 @@ class CustomerController extends Controller
      * - Manager: Can restore customers from their branch
      * - Accountant: DENIED
      * - Delivery Staff: DENIED
-     * 
+     *
      * Pre-Restoration Checks:
      * - Verifies customer is actually deleted (deleted_at IS NOT NULL)
      * - Returns 400 if customer is not deleted
-     * 
+     *
      * Restoration Process:
      * 1. Find customer using withTrashed() (includes soft-deleted records)
      * 2. Verify customer.trashed() returns true
@@ -840,36 +850,38 @@ class CustomerController extends Controller
      * 4. Set is_active = true (reactivate customer)
      * 5. Log restoration event
      * 6. Return restored customer resource
-     * 
+     *
      * After Restoration:
      * - Customer appears in normal queries
      * - Can create new subscriptions
      * - Can receive deliveries
      * - Ledger remains intact (all historical transactions preserved)
      * - Previous subscriptions remain paused (must be manually resumed)
-     * 
+     *
      * Audit Trail:
      * - Logs to Laravel Log: customer_id, customer_name, restored_by, restored_at
      * - Creates customer history entry via model observer
      * - Permanent record of restoration for compliance
-     * 
+     *
      * Important Notes:
      * - Does NOT automatically resume paused subscriptions
      * - Previous customer_code reactivated (uniqueness maintained)
      * - All relationships (subscriptions, deliveries, invoices) intact
      * - Financial ledger unchanged (balance preserved)
-     * 
+     *
      * Use Cases:
      * - Undo accidental deletion
      * - Reactivate customer after debt settled
      * - Restore after data retention review
      * - Customer returns after moving away
-     * 
-     * @param Request $request HTTP request
-     * @param string $id Customer UUID
+     *
+     * @param  Request  $request  HTTP request
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Restored customer resource
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see CustomerPolicy::delete() for authorization
      * @see destroy() for deletion process
      */
@@ -879,7 +891,7 @@ class CustomerController extends Controller
         $customer = Customer::withTrashed()->findOrFail($id);
 
         // Check if customer is actually deleted
-        if (!$customer->trashed()) {
+        if (! $customer->trashed()) {
             return $this->errorResponse('Customer is not deleted', 400);
         }
 
@@ -908,10 +920,10 @@ class CustomerController extends Controller
 
     /**
      * Get customer ledger statement with transaction history
-     * 
+     *
      * Retrieves complete financial ledger for a customer with all debits/credits
      * over a specified date range. Essential for financial reporting and customer statements.
-     * 
+     *
      * Authorization:
      * - Uses viewLedger policy (financial data access)
      * - Portal Owner: Can view any customer ledger
@@ -919,12 +931,12 @@ class CustomerController extends Controller
      * - Manager: Can view ledgers for their branch customers
      * - Accountant: Can view ledgers for their branch customers
      * - Delivery Staff: DENIED (no access to financial data)
-     * 
+     *
      * Validation:
      * - from_date: Optional, valid date format
      * - to_date: Optional, valid date, must be >= from_date
      * - Default: All transactions if dates not provided
-     * 
+     *
      * Ledger Entry Types:
      * - Delivery: Debit (amount customer owes for delivery)
      * - Payment: Credit (amount customer paid)
@@ -932,7 +944,7 @@ class CustomerController extends Controller
      * - Credit Note: Credit (adjustment in customer's favor - reduces debt)
      * - Debit Note: Debit (adjustment in business's favor - increases debt)
      * - Opening Balance: Initial balance entry
-     * 
+     *
      * Statement Structure:
      * {
      *   "opening_balance": 0.00,
@@ -951,20 +963,20 @@ class CustomerController extends Controller
      *   "total_debits": 1500.00,
      *   "total_credits": 1350.00
      * }
-     * 
+     *
      * Balance Calculation:
      * - Opening Balance: Balance at from_date (or 0 if no from_date)
      * - Running Balance: Opening + SUM(debits) - SUM(credits) per entry
      * - Closing Balance: Final balance at to_date
      * - Positive: Customer owes money
      * - Negative: Business owes customer (advance)
-     * 
+     *
      * Date Range Behavior:
      * - from_date & to_date: Transactions within range
      * - from_date only: Transactions from date onwards
      * - to_date only: Transactions up to date
      * - Both null: All transactions (entire history)
-     * 
+     *
      * Use Cases:
      * - Customer statement generation
      * - Outstanding balance review
@@ -972,21 +984,23 @@ class CustomerController extends Controller
      * - Dispute resolution
      * - Payment follow-up
      * - Monthly reconciliation
-     * 
+     *
      * Performance:
      * - Indexed by customer_id and transaction_date
      * - Date range filtering at database level
      * - Ordered chronologically for running balance
-     * 
+     *
      * Response:
      * - customer: Basic customer info (id, name, code, phone)
      * - statement: Complete ledger with entries and balances
-     * 
-     * @param Request $request HTTP request with date range
-     * @param string $id Customer UUID
+     *
+     * @param  Request  $request  HTTP request with date range
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Customer info and ledger statement
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see CustomerPolicy::viewLedger() for authorization
      * @see LedgerService::getLedgerStatement() for calculation logic
      */
@@ -1017,48 +1031,48 @@ class CustomerController extends Controller
 
     /**
      * Search customers by phone or name (quick search for autocomplete)
-     * 
+     *
      * Fast, lightweight search endpoint optimized for autocomplete/dropdown UIs.
      * Returns minimal customer data for quick selection.
-     * 
+     *
      * Validation:
      * - q: Required, 2-50 characters (search term)
      * - limit: Optional, 1-20 records (default: 10)
-     * 
+     *
      * Authorization:
      * - No explicit policy check (uses viewAny implicitly)
      * - Portal Owner: Search across all customers
      * - Business Owner: Search within their business
      * - Branch Staff: Search within their branch only
-     * 
+     *
      * Search Fields (case-insensitive):
      * - name: ILIKE '%search%' (partial match)
      * - phone: LIKE '%search%' (partial match)
      * - customer_code: LIKE '%search%' (exact or partial)
-     * 
+     *
      * Filters Applied:
      * - is_active = true (only active customers)
      * - branch_id: Scoped to user's branch (non-owners)
      * - business_id: Implicit via user context
-     * 
+     *
      * Multi-Tenancy:
      * - Branch staff: Automatic branch_id filter
      * - Business owners: Automatic business_id filter (via scopes)
      * - Portal owners: No automatic filtering (searches all)
-     * 
+     *
      * Response Fields (minimal for performance):
      * - id: Customer UUID
      * - customer_code: Unique customer identifier
      * - name: Customer display name
      * - phone: Primary contact number
      * - customer_type: SUBSCRIPTION or WALK_IN
-     * 
+     *
      * Optimization:
      * - Selects only required fields (no relationships)
      * - Limited result set (max 20 records)
      * - Ordered alphabetically by name
      * - No pagination (returns flat array)
-     * 
+     *
      * Use Cases:
      * - POS customer search/selection
      * - Delivery assignment dropdown
@@ -1066,14 +1080,15 @@ class CustomerController extends Controller
      * - Payment recording customer search
      * - Invoice customer selection
      * - Mobile app customer lookup
-     * 
+     *
      * Performance:
      * - Uses indexed columns (name, phone, customer_code)
      * - No joins or eager loading
      * - Fast response time (<100ms typical)
-     * 
-     * @param Request $request HTTP request with search query
+     *
+     * @param  Request  $request  HTTP request with search query
      * @return JsonResponse Array of matching customers (limited)
+     *
      * @see CustomerResource for response structure
      */
     public function search(Request $request): JsonResponse
@@ -1091,20 +1106,20 @@ class CustomerController extends Controller
             ->where('is_active', true)
             ->where(function ($q) use ($searchTerm) {
                 $q->where('name', 'ILIKE', "%{$searchTerm}%")
-                  ->orWhere('phone', 'LIKE', "%{$searchTerm}%")
-                  ->orWhere('customer_code', 'LIKE', "%{$searchTerm}%");
+                    ->orWhere('phone', 'LIKE', "%{$searchTerm}%")
+                    ->orWhere('customer_code', 'LIKE', "%{$searchTerm}%");
             });
 
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Owner, no business selected - show all
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filter - show all matching customers
         }
         // MODE 2: Business Mode - business selected, all branches in that business
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -1116,9 +1131,9 @@ class CustomerController extends Controller
         }
 
         $customers = $query->select(['id', 'customer_code', 'name', 'phone', 'customer_type'])
-                          ->orderBy('name')
-                          ->limit($limit)
-                          ->get();
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
 
         return $this->successResponse(
             CustomerResource::collection($customers),
@@ -1128,31 +1143,31 @@ class CustomerController extends Controller
 
     /**
      * Get customers with outstanding balances (for collections)
-     * 
+     *
      * Retrieves list of customers who owe money to the business.
      * Essential for accounts receivable management and payment follow-up.
-     * 
+     *
      * Authorization:
      * - No explicit policy (uses viewAny implicitly)
      * - Portal Owner: All outstanding customers across all businesses
      * - Business Owner: All outstanding customers in their business
      * - Branch Staff: Outstanding customers in their branch only
-     * 
+     *
      * Outstanding Definition:
      * - current_balance > 0 (customer owes money)
      * - Excludes customers with zero balance
      * - Excludes customers with advance payments (negative balance)
-     * 
+     *
      * Data Source:
      * - LedgerService::getCustomersWithOutstandingBalances()
      * - Calculates from ledger entries (deliveries, payments, invoices, adjustments)
      * - Real-time calculation (not cached)
-     * 
+     *
      * Multi-Tenancy Filtering:
      * - Portal/Business Owner: No filtering (sees all per their context)
      * - Branch Staff: Filtered to user->branch_id after retrieval
      * - Post-query filtering: array_filter on customer.branch_id
-     * 
+     *
      * Response Structure:
      * [
      *   {
@@ -1164,11 +1179,11 @@ class CustomerController extends Controller
      *     "days_overdue": 15
      *   }
      * ]
-     * 
+     *
      * Sorting:
      * - Default: By outstanding_balance descending (highest debt first)
      * - Configured in LedgerService
-     * 
+     *
      * Use Cases:
      * - Accounts receivable dashboard
      * - Payment collection prioritization
@@ -1176,31 +1191,33 @@ class CustomerController extends Controller
      * - Financial reporting (aging report)
      * - Collection calls/SMS campaigns
      * - Outstanding balance alerts
-     * 
+     *
      * Performance Considerations:
      * - Calculates balances for all customers (can be slow for large datasets)
      * - Consider caching for production (Redis/Memcached)
      * - No pagination (returns all outstanding customers)
-     * 
+     *
      * Important Notes:
      * - Balance is recalculated on each request (always current)
      * - Includes only active customers (is_active = true)
      * - Post-query filtering may impact performance for branch staff
-     * 
-     * @param Request $request HTTP request
+     *
+     * @param  Request  $request  HTTP request
      * @return JsonResponse Array of customers with outstanding balances
+     *
      * @see LedgerService::getCustomersWithOutstandingBalances()
      */
     public function outstanding(Request $request): JsonResponse
     {
         $user = $request->user();
-        
+
         $customers = $this->ledgerService->getCustomersWithOutstandingBalances();
 
         // Filter by user's branch if not portal/business owner
-        if (!$user->hasAnyRole(['portal_owner', 'business_owner'])) {
+        if (! $user->hasAnyRole(['portal_owner', 'business_owner'])) {
             $customers = array_filter($customers, function ($customer) use ($user) {
                 $customerModel = Customer::find($customer['customer_id']);
+
                 return $customerModel && $customerModel->branch_id === $user->branch_id;
             });
         }
@@ -1213,30 +1230,30 @@ class CustomerController extends Controller
 
     /**
      * Check if a customer exists by phone within a branch (for POS linking)
-     * 
+     *
      * Validates phone number against existing customers to prevent duplicate registration
      * and enable linking of walk-in sales to existing customers.
-     * 
+     *
      * Validation:
      * - phone: Required, 5-20 characters
      * - branch_id: Optional, UUID, must exist in branches table
      *   (defaults to user's branch if not provided)
-     * 
+     *
      * Authorization:
      * - No explicit policy check (public within authenticated context)
      * - Uses user's branch_id by default for security
-     * 
+     *
      * Lookup Logic:
      * 1. Search for customer with matching phone
      * 2. Within specified branch_id (or user's branch)
      * 3. Must be active (is_active = true)
      * 4. Returns first match only
-     * 
+     *
      * Multi-Tenancy:
      * - Phone uniqueness scoped to branch
      * - Same phone can exist across different branches
      * - Defaults to user's branch for security (prevents cross-branch checks)
-     * 
+     *
      * Response - Customer Exists:
      * {
      *   "exists": true,
@@ -1245,38 +1262,39 @@ class CustomerController extends Controller
      *   "customer_code": "12345",
      *   "warning": "Customer 'John Doe' (9876543210) exists. Link this sale?"
      * }
-     * 
+     *
      * Response - Customer Not Found:
      * {
      *   "exists": false
      * }
-     * 
+     *
      * Use Cases:
      * - POS: Before creating walk-in customer, check if exists
      * - Customer Registration: Prevent duplicate phone numbers
      * - Counter Sales: Link sale to existing customer
      * - Mobile App: Customer verification during order
      * - Subscription Creation: Verify customer before subscription
-     * 
+     *
      * Workflow Integration:
      * 1. User enters phone at POS
      * 2. Frontend calls checkPhone
      * 3. If exists: Show warning, option to link sale
      * 4. If not exists: Proceed with new customer creation
      * 5. Link sale to customer_id or create new customer
-     * 
+     *
      * Security:
      * - Branch isolation: Cannot check phones from other branches (unless branch_id provided)
      * - Active customers only: Excludes inactive/deleted customers
      * - No sensitive data exposed: Returns minimal info
-     * 
+     *
      * Performance:
      * - Indexed query: phone + branch_id + is_active
      * - Fast lookup (<10ms typical)
      * - No joins or relationships loaded
-     * 
-     * @param Request $request HTTP request with phone number
+     *
+     * @param  Request  $request  HTTP request with phone number
      * @return JsonResponse Existence check result
+     *
      * @see POSController for usage example
      */
     public function checkPhone(Request $request): JsonResponse
@@ -1312,20 +1330,20 @@ class CustomerController extends Controller
 
     /**
      * Get customer statement PDF (downloadable financial report)
-     * 
+     *
      * Generates a professional PDF document containing customer's complete financial
      * transaction history for a specified date range. Used for record-keeping and
      * sharing with customers.
-     * 
+     *
      * Validation:
      * - start_date: Required, valid date format
      * - end_date: Required, valid date, must be >= start_date
-     * 
+     *
      * Authorization:
      * - Implicit via route model binding and policy
      * - Same access rules as ledger() endpoint
      * - Financial staff only (no delivery staff)
-     * 
+     *
      * PDF Content:
      * - Customer info: Name, code, phone, address
      * - Date range: Start and end dates
@@ -1336,26 +1354,26 @@ class CustomerController extends Controller
      *   - Total amount billed
      *   - Total payments received
      *   - Current outstanding balance
-     * 
+     *
      * Transaction Types Included:
      * - Deliveries: Individual delivery charges
      * - Payments: Cash/online/cheque receipts
      * - Invoices: Monthly consolidated invoices
      * - Adjustments: Credit/debit notes
-     * 
+     *
      * PDF Generation:
      * - Library: Spatie Laravel PDF
      * - Template: resources/views/pdfs/customer-statement.blade.php
      * - Format: A4 paper size
      * - Margins: 15mm on all sides
      * - Filename: customer-statement-{customer_code}.pdf
-     * 
+     *
      * Summary Calculations:
      * - total_invoices: Count of delivery transactions
      * - total_amount: SUM of all debit amounts (what customer owes)
      * - total_paid: SUM of all credit amounts (what customer paid)
      * - outstanding_balance: customer.current_balance (real-time)
-     * 
+     *
      * Use Cases:
      * - Monthly statement generation for customers
      * - Dispute resolution documentation
@@ -1363,28 +1381,30 @@ class CustomerController extends Controller
      * - Customer request for transaction history
      * - Legal documentation for collections
      * - Tax/accounting records
-     * 
+     *
      * Response:
      * - Content-Type: application/pdf
      * - Content-Disposition: attachment; filename="customer-statement-{code}.pdf"
      * - Binary PDF data (streamed to browser)
-     * 
+     *
      * Performance:
      * - Queries LedgerService for transaction data
      * - Date-filtered at database level
      * - PDF generation is synchronous (may take 1-3 seconds for large statements)
      * - Consider async generation for very large date ranges
-     * 
+     *
      * Important Notes:
      * - Requires Spatie Laravel PDF package installed
      * - Template must exist at resources/views/pdfs/customer-statement.blade.php
      * - PDF styling via CSS in template
      * - Chrome/Chromium required for PDF generation (serverside)
-     * 
-     * @param Customer $customer Customer model (route model binding)
-     * @param Request $request HTTP request with date range
+     *
+     * @param  Customer  $customer  Customer model (route model binding)
+     * @param  Request  $request  HTTP request with date range
      * @return \Spatie\LaravelPdf\PdfBuilder PDF download response
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
+     *
      * @see ledger() for similar JSON endpoint
      * @see LedgerService::getLedgerStatement() for data source
      */
@@ -1401,7 +1421,7 @@ class CustomerController extends Controller
         // Get customer transactions for the period
         $ledgerData = $this->ledgerService->getLedgerStatement($customer->id, $startDate, $endDate);
         $transactions = collect($ledgerData['entries']);
-        
+
         // Calculate summary
         $summary = [
             'total_invoices' => $transactions->where('transaction_type', 'delivery')->count(),
@@ -1416,27 +1436,27 @@ class CustomerController extends Controller
             'startDate' => $startDate,
             'endDate' => $endDate,
             'transactions' => $transactions,
-            'summary' => $summary
+            'summary' => $summary,
         ])
             ->format('a4')
             ->margins(15, 15, 15, 15)
-            ->name('customer-statement-' . $customer->customer_code . '.pdf');
-            
+            ->name('customer-statement-'.$customer->customer_code.'.pdf');
+
         return $pdf;
     }
 
     /**
      * Get customer history (audit trail) - complete change log
-     * 
+     *
      * Retrieves paginated audit trail of all changes made to a customer record.
      * Provides accountability and compliance tracking for customer data modifications.
-     * 
+     *
      * Authorization:
      * - Uses view policy (if you can view customer, you can view history)
      * - Portal Owner: Any customer history
      * - Business Owner: Any customer in their business
      * - Branch Staff: Their branch customers only
-     * 
+     *
      * History Entry Structure:
      * Each entry contains:
      * - id: History entry UUID
@@ -1452,18 +1472,18 @@ class CustomerController extends Controller
      * - reason: Optional reason for change (if provided)
      * - created_at: Timestamp (ISO 8601 format)
      * - created_at_human: Human-readable time (e.g., "2 hours ago")
-     * 
+     *
      * Pagination:
      * - per_page: Optional, default 20 records
      * - Ordered: Most recent first (DESC by created_at)
-     * 
+     *
      * Tracked Changes:
      * - Field updates: name, phone, address, customer_type, is_active, etc.
      * - Creation: Initial customer registration
      * - Deletion: Soft delete timestamp
      * - Restoration: Undelete action
      * - Status changes: Active/inactive toggles
-     * 
+     *
      * Use Cases:
      * - Audit compliance (who changed what and when)
      * - Dispute resolution (prove when address was changed)
@@ -1471,7 +1491,7 @@ class CustomerController extends Controller
      * - Customer service (review change history)
      * - Regulatory compliance (data modification trail)
      * - Debugging (understand how customer data evolved)
-     * 
+     *
      * Response Structure:
      * {
      *   "data": [{ history entries }],
@@ -1482,31 +1502,33 @@ class CustomerController extends Controller
      *     "total": 87
      *   }
      * }
-     * 
+     *
      * Relationships:
      * - changedBy: User who made the change (eager loaded)
      * - Formatted for easy display in UI
-     * 
+     *
      * Performance:
      * - Indexed by customer_id and created_at
      * - Paginated to prevent large result sets
      * - Eager loads user relationship to prevent N+1
-     * 
+     *
      * Data Retention:
      * - History never deleted (permanent audit trail)
      * - Remains even if customer deleted
      * - Consider archiving old entries after retention period
-     * 
+     *
      * Privacy Considerations:
      * - Contains PII (personally identifiable information)
      * - IP addresses and user agents logged
      * - Ensure GDPR/privacy compliance for data retention
-     * 
-     * @param Request $request HTTP request with pagination params
-     * @param string $id Customer UUID
+     *
+     * @param  Request  $request  HTTP request with pagination params
+     * @param  string  $id  Customer UUID
      * @return JsonResponse Paginated history entries
+     *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException if customer not found
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see CustomerPolicy::view() for authorization
      */
     public function history(Request $request, string $id): JsonResponse
@@ -1557,11 +1579,11 @@ class CustomerController extends Controller
 
     /**
      * Create a manual ledger adjustment (credit/debit note)
-     * 
+     *
      * Records manual financial adjustments to customer ledger for corrections,
      * refunds, penalties, or promotional credits. HIGH-RISK operation requiring
      * accountant-level permissions.
-     * 
+     *
      * Authorization:
      * - Uses adjustLedger policy (RESTRICTED to financial roles)
      * - Portal Owner: Can adjust any customer
@@ -1569,15 +1591,15 @@ class CustomerController extends Controller
      * - Accountant: Can adjust customers in their branch only
      * - Manager: DENIED (not a financial role)
      * - Delivery Staff: DENIED
-     * 
+     *
      * Validation:
      * - type: Required, enum ('credit' or 'debit')
      * - amount: Required, numeric, minimum 0.01 (no zero adjustments)
      * - reason: Required, string, max 200 characters (audit requirement)
      * - date: Optional, date (defaults to today)
-     * 
+     *
      * Adjustment Types:
-     * 
+     *
      * CREDIT NOTE (reduces customer debt):
      * - Refund for returned products
      * - Discount or promotional credit
@@ -1586,7 +1608,7 @@ class CustomerController extends Controller
      * - Service credit for late delivery
      * - Goodwill gesture
      * - Effect: Decreases customer's payable amount
-     * 
+     *
      * DEBIT NOTE (increases customer debt):
      * - Additional charges (packaging, delivery fees)
      * - Penalty for late payment
@@ -1594,7 +1616,7 @@ class CustomerController extends Controller
      * - Interest on overdue amount
      * - Damage charges
      * - Effect: Increases customer's payable amount
-     * 
+     *
      * Processing:
      * 1. Validate request (type, amount, reason)
      * 2. Generate unique note ID (UUID)
@@ -1604,7 +1626,7 @@ class CustomerController extends Controller
      *    - Debit: recordDebitNote(customer_id, note_id, amount, reason, date)
      * 5. Update customer.current_balance (calculated by service)
      * 6. Return adjustment confirmation
-     * 
+     *
      * Ledger Entry Creation:
      * - Creates new ledger_entries record
      * - transaction_type: 'credit_note' or 'debit_note'
@@ -1616,7 +1638,7 @@ class CustomerController extends Controller
      * - description: Reason provided by user
      * - transaction_date: Specified date or today
      * - created_by: User ID (audit trail)
-     * 
+     *
      * Response Structure:
      * {
      *   "note_id": "uuid",
@@ -1625,14 +1647,14 @@ class CustomerController extends Controller
      *   "reason": "Refund for damaged product",
      *   "date": "2024-01-15"
      * }
-     * 
+     *
      * Audit Trail:
      * - Permanent ledger entry (never deleted)
      * - Reason field mandatory (explains why adjustment made)
      * - User tracking (who created the adjustment)
      * - Date tracking (when adjustment occurred)
      * - Cannot be edited/deleted (create reversing entry instead)
-     * 
+     *
      * Use Cases:
      * - Product return refund
      * - Billing dispute resolution
@@ -1640,25 +1662,27 @@ class CustomerController extends Controller
      * - Late fee assessment
      * - Delivery charge correction
      * - Opening balance entry (initial setup)
-     * 
+     *
      * Important Notes:
      * - Adjustments are PERMANENT (cannot be edited/deleted)
      * - To reverse: Create opposite adjustment with reason referencing original
      * - Reason is mandatory for audit compliance
      * - Amount must be positive (type determines credit/debit)
      * - Immediately updates customer.current_balance
-     * 
+     *
      * Security:
      * - Restricted to accountant-level roles
      * - Branch isolation for accountants (cannot adjust other branches)
      * - All adjustments logged with user ID and timestamp
      * - Reason required (prevents unaccountable adjustments)
-     * 
-     * @param Request $request HTTP request with adjustment details
-     * @param Customer $customer Customer model (route model binding)
+     *
+     * @param  Request  $request  HTTP request with adjustment details
+     * @param  Customer  $customer  Customer model (route model binding)
      * @return JsonResponse Created adjustment confirmation with 201 status
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see CustomerPolicy::adjustLedger() for authorization
      * @see LedgerService::recordCreditNote()
      * @see LedgerService::recordDebitNote()
@@ -1667,7 +1691,7 @@ class CustomerController extends Controller
     {
         // Authorize using policy
         $this->authorize('adjustLedger', $customer);
-        
+
         $request->validate([
             'type' => 'required|in:credit,debit',
             'amount' => 'required|numeric|min:0.01',
@@ -1684,7 +1708,7 @@ class CustomerController extends Controller
                 'branch_id' => $customer->branch_id,
                 'customer_id' => $customer->id,
                 'note_type' => $request->type,
-                'amount' => (float)$request->amount,
+                'amount' => (float) $request->amount,
                 'reason' => $request->reason,
                 'approved_by' => $request->user()->id,
             ]);
@@ -1695,7 +1719,7 @@ class CustomerController extends Controller
                 $this->ledgerService->recordCreditNote(
                     $customer->id,
                     $noteId,
-                    (float)$request->amount,
+                    (float) $request->amount,
                     $request->reason,
                     $date
                 );
@@ -1703,7 +1727,7 @@ class CustomerController extends Controller
                 $this->ledgerService->recordDebitNote(
                     $customer->id,
                     $noteId,
-                    (float)$request->amount,
+                    (float) $request->amount,
                     $request->reason,
                     $date
                 );
@@ -1713,7 +1737,7 @@ class CustomerController extends Controller
         return $this->createdResponse([
             'note_id' => $noteId,
             'type' => $request->type === 'credit' ? 'credit_note' : 'debit_note',
-            'amount' => (float)$request->amount,
+            'amount' => (float) $request->amount,
             'reason' => $request->reason,
             'date' => $date->toDateString(),
         ], 'Adjustment recorded successfully');
@@ -1721,28 +1745,28 @@ class CustomerController extends Controller
 
     /**
      * Get portal-level customer summary (for portal owners in MODE 1 & MODE 2)
-     * 
+     *
      * Shows customer statistics aggregated by business and branch for portal-level visibility.
      * Provides high-level overview of customer distribution and financial status across
      * the entire portal ecosystem.
-     * 
+     *
      * Portal Owner Context Modes:
      * MODE 1 (Portal): No businessId parameter - returns ALL businesses and branches
      * MODE 2 (Business): businessId parameter provided - returns only that business's branches
-     * 
+     *
      * Purpose:
      * - Portal owners need overview before drilling into specific branch
      * - Business comparison: Compare customer metrics across businesses
      * - Branch comparison: Compare metrics across branches within business
      * - Decision making: Identify high-performing or struggling branches
-     * 
+     *
      * Query Strategy:
      * - Starts with branches table (ensures all branches shown, even without customers)
      * - LEFT JOIN customers (includes branches with 0 customers)
      * - LEFT JOIN businesses (get business info)
      * - GROUP BY business and branch
      * - Excludes soft-deleted customers (deleted_at IS NULL)
-     * 
+     *
      * Aggregated Metrics Per Branch:
      * - business_id, business_name, business_code
      * - branch_id, branch_name, branch_code
@@ -1754,12 +1778,12 @@ class CustomerController extends Controller
      * - customers_with_balance: COUNT where current_balance > 0 (owes money)
      * - customers_with_advance: COUNT where current_balance < 0 (advance paid)
      * - total_balance: SUM of current_balance (accounts receivable)
-     * 
+     *
      * Filtering:
      * - If businessId provided: Filter to that business only (MODE 2)
      * - Uses UUID casting for PostgreSQL: whereRaw('bus.id::text = ?', [$businessId])
      * - If no businessId: Returns all businesses (MODE 1)
-     * 
+     *
      * Response Structure:
      * {
      *   "mode": "portal_summary",
@@ -1794,11 +1818,11 @@ class CustomerController extends Controller
      *     "total_balance": 300000.00
      *   }
      * }
-     * 
+     *
      * Sorting:
      * - Primary: business_name (alphabetical)
      * - Secondary: branch_name (alphabetical)
-     * 
+     *
      * Use Cases:
      * - Portal dashboard (overview of all operations)
      * - Business performance comparison
@@ -1806,22 +1830,23 @@ class CustomerController extends Controller
      * - Capacity planning (which branches growing fastest)
      * - Financial overview (total receivables across portal)
      * - Business health check
-     * 
+     *
      * Performance:
      * - Single complex query with aggregations
      * - LEFT JOINs ensure all branches included
      * - PostgreSQL UUID handling for filtering
      * - May be slow with many businesses/branches (consider caching)
-     * 
+     *
      * Important Notes:
      * - Only for portal owners (MODE 1 & MODE 2)
      * - Replaces normal customer list when no branch selected
      * - Provides drill-down navigation path for portal owners
      * - Grand totals calculated from aggregated data (sum of sums)
-     * 
-     * @param Request $request HTTP request
-     * @param string|null $businessId Optional business UUID to filter (MODE 2)
+     *
+     * @param  Request  $request  HTTP request
+     * @param  string|null  $businessId  Optional business UUID to filter (MODE 2)
      * @return JsonResponse Portal summary with branch-level aggregates
+     *
      * @see index() for how this integrates with main customer endpoint
      */
     private function getPortalSummary(Request $request, ?string $businessId = null)
@@ -1829,9 +1854,9 @@ class CustomerController extends Controller
         // Start with branches and left join customers to get all branches, even those without customers
         $query = \DB::table('branches as b')
             ->join('businesses as bus', 'b.business_id', '=', 'bus.id')
-            ->leftJoin('customers as c', function($join) {
+            ->leftJoin('customers as c', function ($join) {
                 $join->on('b.id', '=', 'c.branch_id')
-                     ->whereNull('c.deleted_at'); // Exclude soft-deleted customers
+                    ->whereNull('c.deleted_at'); // Exclude soft-deleted customers
             })
             ->select([
                 'bus.id as business_id',
@@ -1849,13 +1874,13 @@ class CustomerController extends Controller
                 \DB::raw('SUM(CASE WHEN c.current_balance < 0 THEN 1 ELSE 0 END) as customers_with_advance'),
                 \DB::raw('SUM(COALESCE(c.current_balance, 0)) as total_balance'),
             ]);
-        
+
         // If business ID provided, filter to only that business's branches
         if ($businessId) {
             // Use whereRaw with explicit UUID casting for PostgreSQL
             $query->whereRaw('bus.id::text = ?', [$businessId]);
         }
-        
+
         $summary = $query->groupBy('bus.id', 'bus.business_name', 'bus.business_code', 'b.id', 'b.name', 'b.code')
             ->orderBy('bus.business_name')
             ->orderBy('b.name')
@@ -1875,7 +1900,7 @@ class CustomerController extends Controller
                 'with_balance' => $summary->sum('customers_with_balance'),
                 'with_advance' => $summary->sum('customers_with_advance'),
                 'total_balance' => $summary->sum('total_balance'),
-            ]
+            ],
         ], 'Portal-level customer summary');
     }
 }

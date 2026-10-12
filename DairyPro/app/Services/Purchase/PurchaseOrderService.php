@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Purchase;
 
 use App\Models\PurchaseOrder;
@@ -7,7 +9,6 @@ use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Services\Accounting\SupplierLedgerService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class PurchaseOrderService
 {
@@ -23,7 +24,7 @@ class PurchaseOrderService
         return DB::transaction(function () use ($data) {
             // Generate order number
             $orderNumber = $this->generateOrderNumber($data['branch_id']);
-            
+
             // Create purchase order
             $purchaseOrder = PurchaseOrder::create([
                 'branch_id' => $data['branch_id'],
@@ -51,7 +52,7 @@ class PurchaseOrderService
                     'total_cost' => $itemData['quantity_ordered'] * $itemData['unit_cost'],
                     'notes' => $itemData['notes'] ?? null,
                 ]);
-                
+
                 $totalAmount += $item->total_cost;
             }
 
@@ -67,7 +68,7 @@ class PurchaseOrderService
      */
     public function updatePurchaseOrder(PurchaseOrder $purchaseOrder, array $data): PurchaseOrder
     {
-        if (!$purchaseOrder->canBeModified()) {
+        if (! $purchaseOrder->canBeModified()) {
             throw new \Exception('Purchase order cannot be modified in current status');
         }
 
@@ -97,7 +98,7 @@ class PurchaseOrderService
                         'total_cost' => $itemData['quantity_ordered'] * $itemData['unit_cost'],
                         'notes' => $itemData['notes'] ?? null,
                     ]);
-                    
+
                     $totalAmount += $item->total_cost;
                 }
 
@@ -114,12 +115,12 @@ class PurchaseOrderService
      */
     public function sendPurchaseOrder(PurchaseOrder $purchaseOrder): PurchaseOrder
     {
-        if (!$purchaseOrder->isDraft()) {
+        if (! $purchaseOrder->isDraft()) {
             throw new \Exception('Only draft purchase orders can be sent');
         }
 
         $purchaseOrder->update(['status' => 'sent']);
-        
+
         return $purchaseOrder->load(['items', 'supplier', 'createdBy']);
     }
 
@@ -128,7 +129,7 @@ class PurchaseOrderService
      */
     public function confirmPurchaseOrder(PurchaseOrder $purchaseOrder, string $approvedBy): PurchaseOrder
     {
-        if (!$purchaseOrder->isSent()) {
+        if (! $purchaseOrder->isSent()) {
             throw new \Exception('Only sent purchase orders can be confirmed');
         }
 
@@ -137,24 +138,24 @@ class PurchaseOrderService
             'approved_by' => $approvedBy,
             'approved_at' => now(),
         ]);
-        
+
         return $purchaseOrder->load(['items', 'supplier', 'createdBy', 'approvedBy']);
     }
 
     /**
      * Cancel purchase order
      */
-    public function cancelPurchaseOrder(PurchaseOrder $purchaseOrder, string $reason = null): PurchaseOrder
+    public function cancelPurchaseOrder(PurchaseOrder $purchaseOrder, ?string $reason = null): PurchaseOrder
     {
-        if (!$purchaseOrder->canBeCancelled()) {
+        if (! $purchaseOrder->canBeCancelled()) {
             throw new \Exception('Purchase order cannot be cancelled in current status');
         }
 
         $purchaseOrder->update([
             'status' => 'cancelled',
-            'notes' => $purchaseOrder->notes . "\nCancelled: " . ($reason ?? 'No reason provided'),
+            'notes' => $purchaseOrder->notes."\nCancelled: ".($reason ?? 'No reason provided'),
         ]);
-        
+
         return $purchaseOrder->load(['items', 'supplier', 'createdBy']);
     }
 
@@ -188,11 +189,11 @@ class PurchaseOrderService
     public function getPurchaseOrderStats(string $branchId, $fromDate = null, $toDate = null): array
     {
         $query = PurchaseOrder::where('branch_id', $branchId);
-        
+
         if ($fromDate) {
             $query->where('order_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('order_date', '<=', $toDate);
         }
@@ -203,14 +204,14 @@ class PurchaseOrderService
             SUM(total_amount) as total_amount,
             SUM(received_amount) as received_amount
         ')
-        ->groupBy('status')
-        ->get();
+            ->groupBy('status')
+            ->get();
 
         $summary = [
             'total_orders' => 0,
             'total_amount' => 0,
             'received_amount' => 0,
-            'by_status' => []
+            'by_status' => [],
         ];
 
         foreach ($stats as $stat) {
@@ -235,10 +236,10 @@ class PurchaseOrderService
         $prefix = 'PO';
         $year = date('Y');
         $month = date('m');
-        
+
         // Get the last order number for this month
         $lastOrder = PurchaseOrder::where('branch_id', $branchId)
-            ->where('order_number', 'like', $prefix . $year . $month . '%')
+            ->where('order_number', 'like', $prefix.$year.$month.'%')
             ->orderBy('order_number', 'desc')
             ->first();
 
@@ -249,7 +250,7 @@ class PurchaseOrderService
             $newNumber = 1;
         }
 
-        return $prefix . $year . $month . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.$year.$month.str_pad((string) $newNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -260,36 +261,36 @@ class PurchaseOrderService
         $errors = [];
 
         // Validate supplier
-        if (!isset($data['supplier_id'])) {
+        if (! isset($data['supplier_id'])) {
             $errors[] = 'Supplier is required';
         } else {
             $supplier = Supplier::find($data['supplier_id']);
-            if (!$supplier) {
+            if (! $supplier) {
                 $errors[] = 'Invalid supplier';
-            } elseif (!$supplier->is_active) {
+            } elseif (! $supplier->is_active) {
                 $errors[] = 'Supplier is not active';
             }
         }
 
         // Validate items
-        if (!isset($data['items']) || empty($data['items'])) {
+        if (! isset($data['items']) || empty($data['items'])) {
             $errors[] = 'At least one item is required';
         } else {
             foreach ($data['items'] as $index => $item) {
-                if (!isset($item['item_description']) || empty($item['item_description'])) {
-                    $errors[] = "Item description is required for item " . ($index + 1);
+                if (! isset($item['item_description']) || empty($item['item_description'])) {
+                    $errors[] = 'Item description is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['quantity_ordered']) || $item['quantity_ordered'] <= 0) {
-                    $errors[] = "Valid quantity is required for item " . ($index + 1);
+
+                if (! isset($item['quantity_ordered']) || $item['quantity_ordered'] <= 0) {
+                    $errors[] = 'Valid quantity is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
-                    $errors[] = "Valid unit cost is required for item " . ($index + 1);
+
+                if (! isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
+                    $errors[] = 'Valid unit cost is required for item '.($index + 1);
                 }
-                
-                if (!isset($item['unit']) || empty($item['unit'])) {
-                    $errors[] = "Unit is required for item " . ($index + 1);
+
+                if (! isset($item['unit']) || empty($item['unit'])) {
+                    $errors[] = 'Unit is required for item '.($index + 1);
                 }
             }
         }

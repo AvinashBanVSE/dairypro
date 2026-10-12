@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Jobs;
 
+use App\Helpers\DateHelper;
+use App\Services\Delivery\AutoAssignmentService;
+use App\Services\Delivery\DeliveryGeneratorService;
+use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use App\Services\Delivery\DeliveryGeneratorService;
-use App\Services\Delivery\AutoAssignmentService;
-use App\Helpers\DateHelper;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
 class GenerateDailyDeliveries implements ShouldQueue
@@ -19,7 +21,7 @@ class GenerateDailyDeliveries implements ShouldQueue
     /**
      * Create a new job instance.
      */
-    public function __construct(Carbon $targetDate = null)
+    public function __construct(?Carbon $targetDate = null)
     {
         $this->targetDate = $targetDate ?? DateHelper::tomorrow();
     }
@@ -33,7 +35,7 @@ class GenerateDailyDeliveries implements ShouldQueue
     ): void {
         try {
             Log::info('Starting daily delivery generation', [
-                'target_date' => $this->targetDate->toDateString()
+                'target_date' => $this->targetDate->toDateString(),
             ]);
 
             // Generate deliveries for the target date
@@ -53,10 +55,10 @@ class GenerateDailyDeliveries implements ShouldQueue
             // Auto-assign deliveries if any were generated
             if ($totalGenerated > 0) {
                 $assignedCount = $autoAssignment->assignPendingDeliveries($this->targetDate);
-                
+
                 Log::info('Auto-assignment completed', [
                     'target_date' => $this->targetDate->toDateString(),
-                    'assigned_count' => $assignedCount
+                    'assigned_count' => $assignedCount,
                 ]);
             }
 
@@ -64,7 +66,7 @@ class GenerateDailyDeliveries implements ShouldQueue
             Log::error('Failed to generate daily deliveries', [
                 'target_date' => $this->targetDate->toDateString(),
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             throw $e; // Re-throw to mark job as failed
@@ -78,7 +80,7 @@ class GenerateDailyDeliveries implements ShouldQueue
     {
         return [
             'delivery-generation',
-            'date:' . $this->targetDate->toDateString()
+            'date:'.$this->targetDate->toDateString(),
         ];
     }
 }

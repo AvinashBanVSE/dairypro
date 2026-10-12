@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,10 +15,10 @@ class Business extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'businesses';
-    
+
     protected $fillable = [
         'business_name',
-        'business_code', 
+        'business_code',
         'contact_person',
         'email',
         'phone',
@@ -25,10 +27,10 @@ class Business extends Model
         'subscription_plan',
         'subscription_status',
         'trial_ends_at',
-        'subscription_starts_at', 
+        'subscription_starts_at',
         'subscription_ends_at',
         'is_active',
-        'settings'
+        'settings',
     ];
 
     protected $casts = [
@@ -41,6 +43,7 @@ class Business extends Model
     ];
 
     protected $keyType = 'string';
+
     public $incrementing = false;
 
     /**
@@ -54,15 +57,15 @@ class Business extends Model
     protected static function boot()
     {
         parent::boot();
-        
+
         static::creating(function ($model) {
             if (empty($model->id)) {
                 $model->id = (string) Str::uuid();
             }
-            
+
             // Auto-generate business code if not provided
             if (empty($model->business_code)) {
-                $model->business_code = 'BUS' . strtoupper(Str::random(6));
+                $model->business_code = 'BUS'.strtoupper(Str::random(6));
             }
         });
     }
@@ -194,8 +197,8 @@ class Business extends Model
      */
     public function isOnTrial(): bool
     {
-        return $this->subscription_status === 'trial' && 
-               $this->trial_ends_at && 
+        return $this->subscription_status === 'trial' &&
+               $this->trial_ends_at &&
                $this->trial_ends_at->isFuture();
     }
 
@@ -213,11 +216,11 @@ class Business extends Model
      */
     public function trialDaysRemaining(): int
     {
-        if (!$this->isOnTrial()) {
+        if (! $this->isOnTrial()) {
             return 0;
         }
-        
-        return max(0, now()->diffInDays($this->trial_ends_at, false));
+
+        return max(0, (int) now()->diffInDays($this->trial_ends_at, false));
     }
 
     /**
@@ -235,10 +238,10 @@ class Business extends Model
     {
         return $query->where(function ($query) {
             $query->where('subscription_status', 'active')
-                  ->orWhere(function ($query) {
-                      $query->where('subscription_status', 'trial')
-                            ->where('trial_ends_at', '>', now());
-                  });
+                ->orWhere(function ($query) {
+                    $query->where('subscription_status', 'trial')
+                        ->where('trial_ends_at', '>', now());
+                });
         });
     }
 

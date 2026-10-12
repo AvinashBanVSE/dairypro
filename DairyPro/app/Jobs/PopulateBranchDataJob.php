@@ -1,32 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Jobs;
 
+use App\Models\Branch;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Inventory;
+use App\Models\ProductVariant;
+use App\Models\Subcategory;
+use App\Models\Subscription;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use App\Models\Branch;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
-use App\Models\Customer;
-use App\Models\Subscription;
-use App\Models\Inventory;
 use Illuminate\Support\Facades\Log;
 
 /**
  * PopulateBranchDataJob
- * 
+ *
  * Worker job to populate a specific branch with:
  * - Taxonomy (Brand, Category, Subcategory)
  * - Products (2 unique products per branch)
  * - Inventory (50 units per product)
  * - Customers (2 unique customers per branch)
  * - Subscriptions (2 subscriptions per branch)
- * 
+ *
  * This job runs asynchronously to efficiently populate multiple branches in parallel.
  */
 class PopulateBranchDataJob implements ShouldQueue
@@ -48,6 +50,7 @@ class PopulateBranchDataJob implements ShouldQueue
     public $timeout = 300; // 5 minutes
 
     protected string $branchId;
+
     protected array $data;
 
     /**
@@ -65,7 +68,7 @@ class PopulateBranchDataJob implements ShouldQueue
     public function handle(): void
     {
         $branch = Branch::with('business')->findOrFail($this->branchId);
-        
+
         Log::info("Starting data population for branch: {$branch->name} ({$branch->code})");
 
         try {
@@ -92,7 +95,7 @@ class PopulateBranchDataJob implements ShouldQueue
             Log::info("✅ Successfully populated branch: {$branch->name}");
 
         } catch (\Exception $e) {
-            Log::error("Failed to populate branch {$branch->code}: " . $e->getMessage());
+            Log::error("Failed to populate branch {$branch->code}: ".$e->getMessage());
             throw $e;
         }
     }
@@ -158,8 +161,8 @@ class PopulateBranchDataJob implements ShouldQueue
         foreach ($this->data['products'] as $productData) {
             // Generate SKU
             $sku = strtoupper(
-                str_replace(' ', '-', $taxonomy['category']->name) . '-' .
-                str_replace(' ', '-', $taxonomy['subcategory']->name) . '-' .
+                str_replace(' ', '-', $taxonomy['category']->name).'-'.
+                str_replace(' ', '-', $taxonomy['subcategory']->name).'-'.
                 str_replace(' ', '-', $productData['name'])
             );
 
@@ -193,7 +196,7 @@ class PopulateBranchDataJob implements ShouldQueue
                 'product_variant_id' => $product->id,
                 'package_count' => 50, // 50 units
                 'loose_unit_count' => 0,
-                'batch_number' => 'BATCH-' . date('Ymd') . '-' . strtoupper(substr($product->sku, -4)),
+                'batch_number' => 'BATCH-'.date('Ymd').'-'.strtoupper(substr($product->sku, -4)),
                 'expiry_date' => now()->addMonths(6),
             ]);
         }
@@ -217,7 +220,7 @@ class PopulateBranchDataJob implements ShouldQueue
             $customer = Customer::create([
                 'business_id' => $business->id,
                 'branch_id' => $branch->id,
-                'customer_code' => 'CUST-' . strtoupper(substr($branch->code, 0, 3)) . '-' . str_pad($index + 1, 3, '0', STR_PAD_LEFT), // Required field
+                'customer_code' => 'CUST-'.strtoupper(substr($branch->code, 0, 3)).'-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT), // Required field
                 'name' => $customerData['name'],
                 'phone' => $customerData['phone'],
                 'customer_type' => 'retail',
@@ -270,6 +273,6 @@ class PopulateBranchDataJob implements ShouldQueue
      */
     public function failed(\Throwable $exception): void
     {
-        Log::error("Failed to populate branch {$this->branchId}: " . $exception->getMessage());
+        Log::error("Failed to populate branch {$this->branchId}: ".$exception->getMessage());
     }
 }

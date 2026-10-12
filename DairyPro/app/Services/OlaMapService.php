@@ -1,30 +1,35 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
+use App\Models\SystemSetting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
-use App\Models\SystemSetting;
 
 /**
  * Ola Maps Service
- * 
+ *
  * Handles all interactions with Ola Maps API
  * Provides route optimization, geocoding, and distance matrix services
  */
 class OlaMapService
 {
     private string $apiKey;
+
     private string $baseUrl;
+
     private int $timeout;
+
     private int $cacheMinutes;
 
     public function __construct()
     {
         // Load configuration from database with fallback to config files
         $config = $this->loadConfiguration();
-        
+
         $this->apiKey = $config['api_key'];
         $this->baseUrl = $config['base_url'];
         $this->timeout = $config['timeout'];
@@ -38,8 +43,6 @@ class OlaMapService
     /**
      * Load Ola Maps configuration from database
      * Falls back to config files if database values not set
-     * 
-     * @return array
      */
     private function loadConfiguration(): array
     {
@@ -49,7 +52,7 @@ class OlaMapService
             $baseUrl = SystemSetting::getValue('ola_maps_base_url');
             $timeout = SystemSetting::getValue('ola_maps_timeout');
             $cacheMinutes = SystemSetting::getValue('ola_maps_cache_minutes');
-            
+
             // Fallback to config files if not set in database
             return [
                 'api_key' => $apiKey ?? config('services.ola_maps.api_key', ''),
@@ -62,21 +65,19 @@ class OlaMapService
 
     /**
      * Check if Ola Maps is enabled
-     * 
-     * @return bool
      */
     public function isEnabled(): bool
     {
         $enabled = SystemSetting::getValue('ola_maps_enabled', false);
-        return $enabled && !empty($this->apiKey);
+
+        return $enabled && ! empty($this->apiKey);
     }
 
     /**
      * Optimize route for multiple waypoints
-     * 
-     * @param array $waypoints Array of ['latitude' => float, 'longitude' => float]
-     * @param array $options Additional options (vehicle_type, avoid, etc.)
-     * @return array|null
+     *
+     * @param  array  $waypoints  Array of ['latitude' => float, 'longitude' => float]
+     * @param  array  $options  Additional options (vehicle_type, avoid, etc.)
      */
     public function optimizeRoute(array $waypoints, array $options = []): ?array
     {
@@ -92,7 +93,7 @@ class OlaMapService
                 $coordinates = array_map(function ($waypoint) {
                     return [
                         'lat' => $waypoint['latitude'],
-                        'lng' => $waypoint['longitude']
+                        'lng' => $waypoint['longitude'],
                     ];
                 }, $waypoints);
 
@@ -105,20 +106,23 @@ class OlaMapService
 
                 $response = Http::timeout($this->timeout)
                     ->withHeaders([
-                        'Authorization' => 'Bearer ' . $this->apiKey,
+                        'Authorization' => 'Bearer '.$this->apiKey,
                         'Content-Type' => 'application/json',
                     ])
-                    ->post($this->baseUrl . '/directions/optimize', $payload);
+                    ->post($this->baseUrl.'/directions/optimize', $payload);
 
                 if ($response->successful()) {
                     $data = $response->json();
+
                     return $this->parseOptimizedRoute($data);
                 }
 
-                Log::error('Ola Maps API error: ' . $response->body());
+                Log::error('Ola Maps API error: '.$response->body());
+
                 return null;
             } catch (\Exception $e) {
-                Log::error('Ola Maps optimization failed: ' . $e->getMessage());
+                Log::error('Ola Maps optimization failed: '.$e->getMessage());
+
                 return null;
             }
         });
@@ -126,11 +130,10 @@ class OlaMapService
 
     /**
      * Get route between two points
-     * 
-     * @param array $origin ['latitude' => float, 'longitude' => float]
-     * @param array $destination ['latitude' => float, 'longitude' => float]
-     * @param array $options Additional options
-     * @return array|null
+     *
+     * @param  array  $origin  ['latitude' => float, 'longitude' => float]
+     * @param  array  $destination  ['latitude' => float, 'longitude' => float]
+     * @param  array  $options  Additional options
      */
     public function getRoute(array $origin, array $destination, array $options = []): ?array
     {
@@ -147,19 +150,22 @@ class OlaMapService
 
                 $response = Http::timeout($this->timeout)
                     ->withHeaders([
-                        'Authorization' => 'Bearer ' . $this->apiKey,
+                        'Authorization' => 'Bearer '.$this->apiKey,
                     ])
-                    ->get($this->baseUrl . '/directions', $params);
+                    ->get($this->baseUrl.'/directions', $params);
 
                 if ($response->successful()) {
                     $data = $response->json();
+
                     return $this->parseRoute($data);
                 }
 
-                Log::error('Ola Maps route API error: ' . $response->body());
+                Log::error('Ola Maps route API error: '.$response->body());
+
                 return null;
             } catch (\Exception $e) {
-                Log::error('Ola Maps route request failed: ' . $e->getMessage());
+                Log::error('Ola Maps route request failed: '.$e->getMessage());
+
                 return null;
             }
         });
@@ -167,10 +173,6 @@ class OlaMapService
 
     /**
      * Reverse geocode coordinates to address
-     * 
-     * @param float $latitude
-     * @param float $longitude
-     * @return array|null
      */
     public function reverseGeocode(float $latitude, float $longitude): ?array
     {
@@ -180,22 +182,25 @@ class OlaMapService
             try {
                 $response = Http::timeout($this->timeout)
                     ->withHeaders([
-                        'Authorization' => 'Bearer ' . $this->apiKey,
+                        'Authorization' => 'Bearer '.$this->apiKey,
                     ])
-                    ->get($this->baseUrl . '/geocode/reverse', [
+                    ->get($this->baseUrl.'/geocode/reverse', [
                         'lat' => $latitude,
                         'lng' => $longitude,
                     ]);
 
                 if ($response->successful()) {
                     $data = $response->json();
+
                     return $this->parseGeocodeResponse($data);
                 }
 
-                Log::error('Ola Maps geocode API error: ' . $response->body());
+                Log::error('Ola Maps geocode API error: '.$response->body());
+
                 return null;
             } catch (\Exception $e) {
-                Log::error('Ola Maps geocode failed: ' . $e->getMessage());
+                Log::error('Ola Maps geocode failed: '.$e->getMessage());
+
                 return null;
             }
         });
@@ -203,10 +208,9 @@ class OlaMapService
 
     /**
      * Get distance matrix for multiple origins and destinations
-     * 
-     * @param array $origins Array of coordinates
-     * @param array $destinations Array of coordinates
-     * @return array|null
+     *
+     * @param  array  $origins  Array of coordinates
+     * @param  array  $destinations  Array of coordinates
      */
     public function getDistanceMatrix(array $origins, array $destinations): ?array
     {
@@ -221,9 +225,9 @@ class OlaMapService
 
             $response = Http::timeout($this->timeout)
                 ->withHeaders([
-                    'Authorization' => 'Bearer ' . $this->apiKey,
+                    'Authorization' => 'Bearer '.$this->apiKey,
                 ])
-                ->get($this->baseUrl . '/distance-matrix', [
+                ->get($this->baseUrl.'/distance-matrix', [
                     'origins' => $originsParam,
                     'destinations' => $destinationsParam,
                 ]);
@@ -232,10 +236,12 @@ class OlaMapService
                 return $response->json();
             }
 
-            Log::error('Ola Maps distance matrix API error: ' . $response->body());
+            Log::error('Ola Maps distance matrix API error: '.$response->body());
+
             return null;
         } catch (\Exception $e) {
-            Log::error('Ola Maps distance matrix failed: ' . $e->getMessage());
+            Log::error('Ola Maps distance matrix failed: '.$e->getMessage());
+
             return null;
         }
     }
@@ -246,8 +252,8 @@ class OlaMapService
     private function parseOptimizedRoute(array $data): array
     {
         $route = $data['routes'][0] ?? null;
-        
-        if (!$route) {
+
+        if (! $route) {
             return [];
         }
 
@@ -267,8 +273,8 @@ class OlaMapService
     private function parseRoute(array $data): array
     {
         $route = $data['routes'][0] ?? null;
-        
-        if (!$route) {
+
+        if (! $route) {
             return [];
         }
 
@@ -323,7 +329,7 @@ class OlaMapService
 
         foreach ($legs as $leg) {
             $steps = $leg['steps'] ?? [];
-            
+
             foreach ($steps as $step) {
                 $instructions[] = [
                     'step' => $stepNumber++,
@@ -345,12 +351,12 @@ class OlaMapService
     {
         $result = $data['results'][0] ?? null;
 
-        if (!$result) {
+        if (! $result) {
             return [];
         }
 
         $addressComponents = $result['address_components'] ?? [];
-        
+
         return [
             'formatted_address' => $result['formatted_address'] ?? '',
             'locality' => $this->findAddressComponent($addressComponents, 'locality'),
@@ -371,6 +377,7 @@ class OlaMapService
                 return $component['long_name'] ?? null;
             }
         }
+
         return null;
     }
 
@@ -380,13 +387,14 @@ class OlaMapService
     private function generateCacheKey(string $prefix, array $data, array $options = []): string
     {
         $hash = md5(json_encode(['data' => $data, 'options' => $options]));
+
         return "ola_maps_{$prefix}_{$hash}";
     }
 
     /**
      * Clear cache for specific route
      */
-    public function clearCache(string $prefix = null): void
+    public function clearCache(?string $prefix = null): void
     {
         if ($prefix) {
             Cache::tags(['ola_maps'])->flush();

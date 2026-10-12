@@ -1,27 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Jobs;
 
+use App\Helpers\DateHelper;
+use App\Services\Accounting\SupplierMonthlyBillingService;
+use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use App\Models\Supplier;
-use App\Services\Accounting\SupplierMonthlyBillingService;
-use App\Helpers\DateHelper;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class GenerateMonthlySupplierStatements implements ShouldQueue
 {
     use Queueable;
 
     private Carbon $billingMonth;
+
     private string $branchId;
 
     /**
      * Create a new job instance.
      */
-    public function __construct(Carbon $billingMonth = null, string $branchId = null)
+    public function __construct(?Carbon $billingMonth = null, ?string $branchId = null)
     {
         $this->billingMonth = $billingMonth ?? DateHelper::now()->subMonth();
         $this->branchId = $branchId;
@@ -35,7 +37,7 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
         try {
             Log::info('Starting monthly supplier statement generation', [
                 'billing_month' => $this->billingMonth->format('Y-m'),
-                'branch_id' => $this->branchId
+                'branch_id' => $this->branchId,
             ]);
 
             if ($this->branchId) {
@@ -51,7 +53,7 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
                 'billing_month' => $this->billingMonth->format('Y-m'),
                 'branch_id' => $this->branchId,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             throw $e;
@@ -76,7 +78,7 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
             'branch_id' => $branchId,
             'billing_month' => $this->billingMonth->format('Y-m'),
             'generated' => $results['total_generated'],
-            'errors' => $results['total_errors']
+            'errors' => $results['total_errors'],
         ]);
     }
 
@@ -98,7 +100,7 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
                 $totalErrors++;
                 Log::error('Failed to generate statements for branch', [
                     'branch_id' => $branchId,
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -106,7 +108,7 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
         Log::info('Monthly supplier statements generation completed', [
             'billing_month' => $this->billingMonth->format('Y-m'),
             'branches_processed' => $totalGenerated,
-            'branches_failed' => $totalErrors
+            'branches_failed' => $totalErrors,
         ]);
     }
 
@@ -142,8 +144,8 @@ class GenerateMonthlySupplierStatements implements ShouldQueue
     {
         return [
             'supplier-monthly-statements',
-            'month:' . $this->billingMonth->format('Y-m'),
-            'branch:' . ($this->branchId ?? 'all')
+            'month:'.$this->billingMonth->format('Y-m'),
+            'branch:'.($this->branchId ?? 'all'),
         ];
     }
 }

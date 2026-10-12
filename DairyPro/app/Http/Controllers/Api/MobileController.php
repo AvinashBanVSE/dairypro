@@ -1,18 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Enums\DeliveryStatus;
+use App\Helpers\DateHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
 use App\Models\Delivery;
 use App\Services\Accounting\LedgerService;
 use App\Services\Inventory\StockMovementService;
-use App\Helpers\DateHelper;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class MobileController extends Controller
 {
@@ -22,6 +23,7 @@ class MobileController extends Controller
         private StockMovementService $stockService,
         private LedgerService $ledgerService
     ) {}
+
     /**
      * Get assigned deliveries for the authenticated delivery staff
      *
@@ -49,8 +51,8 @@ class MobileController extends Controller
         }
 
         $deliveries = $query->orderBy('delivery_slot')
-                           ->orderBy('created_at')
-                           ->get();
+            ->orderBy('created_at')
+            ->get();
 
         return $this->successResponse(
             $deliveries->map(fn (Delivery $delivery) => $this->mobileDeliveryPayload($delivery))->values()
@@ -64,7 +66,7 @@ class MobileController extends Controller
     {
         $request->validate([
             'status' => ['required', 'in:delivered,failed,cancelled'],
-            'delivered_quantity' => 'sometimes|numeric|min:0.001',
+            'delivered_quantity' => 'sometimes|integer|min:1',
             'gps_latitude' => 'nullable|numeric|between:-90,90',
             'gps_longitude' => 'nullable|numeric|between:-180,180',
             'gps_captured' => 'sometimes|boolean',
@@ -76,7 +78,7 @@ class MobileController extends Controller
         $delivery = Delivery::findOrFail($id);
 
         // Verify the delivery is assigned to this user (cast to string for UUID comparison)
-        if ((string)$delivery->assigned_to !== (string)$user->id) {
+        if ((string) $delivery->assigned_to !== (string) $user->id) {
             return $this->forbiddenResponse('You are not assigned to this delivery');
         }
 
@@ -137,7 +139,7 @@ class MobileController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return $this->serverErrorResponse('Failed to update delivery: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to update delivery: '.$e->getMessage());
         }
     }
 
@@ -214,11 +216,12 @@ class MobileController extends Controller
                     $delivery = Delivery::withoutGlobalScopes()->findOrFail($update['delivery_id']);
 
                     // Verify assignment (cast to string to handle any type mismatches)
-                    if ((string)$delivery->assigned_to !== (string)$user->id) {
+                    if ((string) $delivery->assigned_to !== (string) $user->id) {
                         $results['failed'][] = [
                             'delivery_id' => $update['delivery_id'],
                             'error' => 'Not assigned to you',
                         ];
+
                         continue;
                     }
 
@@ -228,6 +231,7 @@ class MobileController extends Controller
                             'delivery_id' => $update['delivery_id'],
                             'error' => 'Already completed',
                         ];
+
                         continue;
                     }
 
@@ -238,6 +242,7 @@ class MobileController extends Controller
                             'delivery_id' => $update['delivery_id'],
                             'error' => 'Delivered quantity exceeds ordered quantity',
                         ];
+
                         continue;
                     }
 
@@ -296,8 +301,8 @@ class MobileController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
-            return $this->serverErrorResponse('Batch sync failed: ' . $e->getMessage());
+
+            return $this->serverErrorResponse('Batch sync failed: '.$e->getMessage());
         }
     }
 

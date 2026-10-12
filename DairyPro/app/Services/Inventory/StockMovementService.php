@@ -1,26 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Inventory;
 
+use App\Exceptions\InsufficientStockException;
+use App\Models\Delivery;
 use App\Models\Inventory;
 use App\Models\StockMovement;
-use App\Models\Delivery;
-use App\Models\ProductVariant;
-use App\Exceptions\InsufficientStockException;
 use Illuminate\Support\Facades\DB;
 
 /**
  * StockMovementService - Inventory tracking and stock management
- * 
+ *
  * Core service for real-time inventory management with package-based tracking.
  * Maintains inventory levels and complete audit trail of all stock movements.
- * 
+ *
  * Package-Based Tracking:
  * - All inventory tracked in whole packages (bottles, pouches, etc.)
  * - package_count: Integer count of packages
  * - Stock movements recorded as package changes (±packages)
  * - Prevents negative inventory
- * 
+ *
  * Movement Types:
  * - delivery: Stock OUT for customer delivery
  * - sale: Stock OUT for counter sale
@@ -29,27 +30,26 @@ use Illuminate\Support\Facades\DB;
  * - transfer: Inter-branch transfer (future)
  * - wastage: Stock OUT for spoilage/damage
  * - return: Stock IN from customer/supplier return
- * 
+ *
  * Transaction Safety:
  * - Uses database transactions with row locking (lockForUpdate)
  * - Prevents race conditions on inventory updates
  * - Creates immutable stock movement audit records
  * - Validates sufficient stock before deduction
- * 
+ *
  * Alert System:
  * - checkNextDayAlert(): Compares tomorrow's delivery requirements vs current stock
  * - 10% buffer for safety margin
  * - Severity levels: critical (<80% required) or warning (>=80%)
  * - Package-based calculations with content amount reporting
- * 
+ *
  * Key Features:
  * - Automatic inventory creation on first stock addition
  * - Complete movement history with before/after balances
  * - Reference tracking (links to deliveries, sales, receipts)
  * - User tracking (who performed movement)
  * - Prevents overselling (validates available stock)
- * 
- * @package App\Services\Inventory
+ *
  * @see App\Models\Inventory
  * @see App\Models\StockMovement
  */
@@ -73,7 +73,7 @@ class StockMovementService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (!$inventory->hasSufficientPackages($packagesToDeduct)) {
+            if (! $inventory->hasSufficientPackages($packagesToDeduct)) {
                 throw new InsufficientStockException(
                     "Insufficient stock. Required: {$packagesToDeduct} packages, Available: {$inventory->package_count} packages"
                 );
@@ -105,28 +105,28 @@ class StockMovementService
 
     /**
      * Add stock (purchase, adjustment, etc.)
-     * 
-     * @param string $branchId Branch ID
-     * @param string $productVariantId Product variant ID
-     * @param int $packageQuantity Number of packages to add (can be negative for deduction)
-     * @param string $movementType Type of movement
-     * @param string|null $reason Reason for stock movement
-     * @param string|null $referenceType Reference type (e.g., 'goods_receipt')
-     * @param string|null $referenceId Reference ID
-     * @param string|null $userId User who created this movement
+     *
+     * @param  string  $branchId  Branch ID
+     * @param  string  $productVariantId  Product variant ID
+     * @param  int  $packageQuantity  Number of packages to add (can be negative for deduction)
+     * @param  string  $movementType  Type of movement
+     * @param  string|null  $reason  Reason for stock movement
+     * @param  string|null  $referenceType  Reference type (e.g., 'goods_receipt')
+     * @param  string|null  $referenceId  Reference ID
+     * @param  string|null  $userId  User who created this movement
      */
     public function addStock(
         string $branchId,
         string $productVariantId,
         int $packageQuantity,        // NOW INTEGER ONLY
         string $movementType,
-        string $reason = null,
-        string $referenceType = null,
-        string $referenceId = null,
-        string $userId = null
+        ?string $reason = null,
+        ?string $referenceType = null,
+        ?string $referenceId = null,
+        ?string $userId = null
     ): void {
         DB::transaction(function () use (
-            $branchId, $productVariantId, $packageQuantity, $movementType, 
+            $branchId, $productVariantId, $packageQuantity, $movementType,
             $reason, $referenceType, $referenceId, $userId
         ) {
             // Get or create inventory record
@@ -136,7 +136,7 @@ class StockMovementService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$inventory) {
+            if (! $inventory) {
                 // Create inventory record with zero packages
                 $inventory = Inventory::create([
                     'branch_id' => $branchId,
@@ -215,7 +215,7 @@ class StockMovementService
 
             if ($availablePackages < $requiredPackagesWithBuffer) {
                 $packageShortage = $requiredPackagesWithBuffer - $availablePackages;
-                
+
                 // Severity: critical if available < 80% of required (without buffer), else warning
                 $severity = ($availablePackages < 0.8 * $requiredPackages) ? 'critical' : 'warning';
 
@@ -247,7 +247,7 @@ class StockMovementService
      */
     public function getMovementHistory(
         string $branchId,
-        string $productVariantId = null,
+        ?string $productVariantId = null,
         int $days = 30
     ): array {
         $fromDate = now()->subDays($days)->toDateString();
@@ -264,7 +264,7 @@ class StockMovementService
 
         return $query->select([
             'stock_movements.*',
-            'inventory.product_variant_id'
+            'inventory.product_variant_id',
         ])->get()->toArray();
     }
 
@@ -279,7 +279,7 @@ class StockMovementService
             ->get()
             ->map(function ($inventory) {
                 $contentAvailable = $inventory->getTotalContentAvailable();
-                
+
                 return [
                     'id' => $inventory->id,
                     'product_variant_id' => $inventory->product_variant_id,
@@ -306,12 +306,12 @@ class StockMovementService
 
     /**
      * Adjust stock (manual adjustment) - package-based
-     * 
-     * @param string $branchId Branch ID
-     * @param string $productVariantId Product variant ID
-     * @param int $packageAdjustment Number of packages to add/remove
-     * @param string $reason Reason for adjustment
-     * @param string $userId User making the adjustment
+     *
+     * @param  string  $branchId  Branch ID
+     * @param  string  $productVariantId  Product variant ID
+     * @param  int  $packageAdjustment  Number of packages to add/remove
+     * @param  string  $reason  Reason for adjustment
+     * @param  string  $userId  User making the adjustment
      */
     public function adjustStock(
         string $branchId,
@@ -325,7 +325,7 @@ class StockMovementService
         }
 
         $movementType = $packageAdjustment > 0 ? 'adjustment' : 'wastage';
-        
+
         if ($packageAdjustment < 0) {
             // For negative adjustments, check if we have enough stock
             $inventory = Inventory::query()

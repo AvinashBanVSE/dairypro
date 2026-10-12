@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\Customer;
@@ -47,9 +49,9 @@ class CustomerObserver
         }
 
         // Only log if there are actual changes
-        if (!empty($changedFields)) {
+        if (! empty($changedFields)) {
             $action = 'updated';
-            
+
             // Special case: if only is_active changed, mark as status_changed
             if (count($changedFields) === 1 && in_array('is_active', $changedFields)) {
                 $action = 'status_changed';
@@ -87,31 +89,33 @@ class CustomerObserver
     ): void {
         // Get current user
         $user = Auth::user();
-        
+
         // Get request data for IP and user agent
         $request = request();
-        
+
         // Normalize date/datetime fields for consistent formatting
         $dateFields = ['join_date'];
-        
+
         if ($oldValues) {
             foreach ($dateFields as $field) {
                 if (isset($oldValues[$field]) && $oldValues[$field]) {
-                    // Convert to Y-m-d format
-                    $oldValues[$field] = date('Y-m-d', strtotime($oldValues[$field]));
+                    // Convert to Y-m-d format (cast to string: the attribute may
+                    // already be a Carbon instance, which strtotime rejects)
+                    $oldValues[$field] = date('Y-m-d', strtotime((string) $oldValues[$field]));
                 }
             }
         }
-        
+
         if ($newValues) {
             foreach ($dateFields as $field) {
                 if (isset($newValues[$field]) && $newValues[$field]) {
-                    // Convert to Y-m-d format
-                    $newValues[$field] = date('Y-m-d', strtotime($newValues[$field]));
+                    // Convert to Y-m-d format (cast to string: the attribute may
+                    // already be a Carbon instance, which strtotime rejects)
+                    $newValues[$field] = date('Y-m-d', strtotime((string) $newValues[$field]));
                 }
             }
         }
-        
+
         CustomerHistory::create([
             'customer_id' => $customer->id,
             'changed_by' => $user?->id,
