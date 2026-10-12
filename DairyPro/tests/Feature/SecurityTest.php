@@ -1,29 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class SecurityTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
     }
@@ -171,12 +173,12 @@ class SecurityTest extends TestCase
         $branchA = $this->branch;
         $branchB = $this->createBranch([
             'code' => 'BB001',
-            'business_id' => $branchA->business_id  // Same business, different branch
+            'business_id' => $branchA->business_id,  // Same business, different branch
         ]);
 
         // Create user in Branch A
         $userA = $this->createUser($branchA, ['manager']);
-        
+
         // Create customer in Branch B
         $customerB = $this->createCustomer($branchB);
 
@@ -186,12 +188,12 @@ class SecurityTest extends TestCase
         $this->assertEquals($branchB->id, $customerB->branch_id);
 
         // Test the policy directly to verify branch isolation
-        $policy = new \App\Policies\CustomerPolicy();
+        $policy = new \App\Policies\CustomerPolicy;
         $canView = $policy->view($userA, $customerB);
-        
+
         // Manager from Branch A should NOT be able to view customer from Branch B
         $this->assertFalse($canView, 'Manager should not have access to customers from other branches');
-        
+
         // Verify manager CAN view customer from their own branch
         $customerA = $this->createCustomer($branchA);
         $canViewOwn = $policy->view($userA, $customerA);
@@ -244,7 +246,7 @@ class SecurityTest extends TestCase
     {
         // Verify .env is gitignored
         $gitignorePath = base_path('.gitignore');
-        
+
         if (file_exists($gitignorePath)) {
             $gitignoreContent = file_get_contents($gitignorePath);
             $this->assertStringContainsString('.env', $gitignoreContent);

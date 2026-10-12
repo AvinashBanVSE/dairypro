@@ -1,29 +1,35 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
 use App\Models\Branch;
+use App\Models\User;
 use App\Policies\BranchPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class BranchPolicyTest extends TestCase
 {
     use RefreshDatabase;
 
     protected $owner;
+
     protected $manager;
+
     protected $branch1;
+
     protected $branch2;
+
     protected $policy;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
-        $this->policy = new BranchPolicy();
-        
+
+        $this->policy = new BranchPolicy;
+
         // Create branches
         $this->branch1 = Branch::create([
             'name' => 'Main Branch',

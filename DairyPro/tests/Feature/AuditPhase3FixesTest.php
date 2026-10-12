@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
 use App\Models\Branch;
@@ -10,6 +12,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
@@ -22,10 +25,9 @@ use Tests\TestHelpers;
  * - N3: DeliveryController::update commits delivered_package_count atomically
  * - M5: invoice due days config key now actually works
  * - M8: delivery stats actual_amount respects discount
- *
- * @group audit-fixes
- * @group phase3
  */
+#[Group('audit-fixes')]
+#[Group('phase3')]
 class AuditPhase3FixesTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;

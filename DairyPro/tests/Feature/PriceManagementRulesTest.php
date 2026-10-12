@@ -1,26 +1,30 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
 use App\Models\Branch;
-use App\Models\UserRole;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
 use App\Models\ProductPrice;
+use App\Models\ProductVariant;
+use App\Models\Subcategory;
+use App\Models\User;
+use App\Models\UserRole;
 use App\Services\Billing\PriceCalculatorService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class PriceManagementRulesTest extends TestCase
 {
     use RefreshDatabase;
 
     protected $priceService;
+
     protected $user;
+
     protected $product;
 
     protected function setUp(): void
@@ -47,7 +51,7 @@ class PriceManagementRulesTest extends TestCase
         $brand = Brand::create(['name' => 'Amul', 'branch_id' => $branch->id]);
         $category = Category::create(['brand_id' => $brand->id, 'name' => 'Milk', 'branch_id' => $branch->id]);
         $subcategory = Subcategory::create(['category_id' => $category->id, 'name' => 'Cow Milk', 'branch_id' => $branch->id]);
-        
+
         $this->product = ProductVariant::create([
             'branch_id' => $branch->id,
             'subcategory_id' => $subcategory->id,
@@ -65,7 +69,7 @@ class PriceManagementRulesTest extends TestCase
         // Scenario 1: Same-Day Price Updates
         // Morning: Set ₹50.00 for today → Active
         $today = Carbon::today();
-        
+
         $morningPrice = $this->priceService->addNewPrice(
             $this->product->id,
             'retail',

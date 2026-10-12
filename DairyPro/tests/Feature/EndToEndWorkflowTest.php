@@ -1,44 +1,50 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\ProductVariant;
 use App\Models\Subscription;
-use App\Models\Delivery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Artisan;
-use PHPUnit\Framework\Attributes\Test;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class EndToEndWorkflowTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $manager;
+
     protected User $deliveryStaff;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->manager = $this->createUser($this->branch, ['manager']);
         $this->deliveryStaff = $this->createUser($this->branch, ['delivery_staff']);
-        
+
         // Authenticate as manager before creating customer (for history logging)
         $this->actingAsUser($this->manager);
         $this->customer = $this->createCustomer($this->branch);
-        
+
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->manager);
         $this->createInventory($this->branch, $this->product, 1000.0);
@@ -56,10 +62,9 @@ class EndToEndWorkflowTest extends TestCase
             'quantity' => 1.0,
             'billing_type' => 'postpaid',
             'delivery_slot' => 'morning',
-            'delivery_days' => [
-                'mon' => true, 'tue' => true, 'wed' => true,
-                'thu' => true, 'fri' => true, 'sat' => true, 'sun' => false,
-            ],
+            // Enable only tomorrow's actual weekday so the test is not
+            // day-of-week dependent (previously hardcoded mon-sat failed on Sundays).
+            'delivery_days' => [strtolower(Carbon::tomorrow()->format('l')) => true],
             'start_date' => Carbon::today()->toDateString(),
             'auto_renew' => true,
         ]);
@@ -87,7 +92,7 @@ class EndToEndWorkflowTest extends TestCase
 
         // Step 5: Mark as delivered (mobile app action)
         $this->actingAsUser($this->deliveryStaff);
-        
+
         $response = $this->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
             'gps_latitude' => 19.0760,
@@ -103,7 +108,7 @@ class EndToEndWorkflowTest extends TestCase
 
         // Step 7: Generate monthly invoice
         $this->actingAsUser($this->manager);
-        
+
         $response = $this->postJson('/api/v1/invoices/generate-monthly', [
             'customer_id' => $this->customer->id,
             'month' => Carbon::tomorrow()->format('Y-m'),
@@ -133,14 +138,14 @@ class EndToEndWorkflowTest extends TestCase
 
         $response->assertStatus(201);
 
-        // Step 2: Create prepaid subscription
+        // Step 2: Create prepaid subscription (delivery enabled for tomorrow's weekday)
         $response = $this->postJson('/api/v1/subscriptions', [
             'customer_id' => $this->customer->id,
             'product_variant_id' => $this->product->id,
             'quantity' => 1.0,
             'billing_type' => 'prepaid',
             'delivery_slot' => 'morning',
-            'delivery_days' => ['mon' => true, 'wed' => true, 'fri' => true],
+            'delivery_days' => [strtolower(Carbon::tomorrow()->format('l')) => true],
             'start_date' => Carbon::today()->toDateString(),
         ]);
 
@@ -159,7 +164,7 @@ class EndToEndWorkflowTest extends TestCase
         $delivery->update(['assigned_to' => $this->deliveryStaff->id]);
 
         $this->actingAsUser($this->deliveryStaff);
-        
+
         $response = $this->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
             'gps_latitude' => 19.0760,
@@ -190,7 +195,7 @@ class EndToEndWorkflowTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.exists', true);
+            ->assertJsonPath('data.exists', true);
 
         $customerId = $response->json('data.customer_id');
 
@@ -247,7 +252,7 @@ class EndToEndWorkflowTest extends TestCase
 
         // Step 3: Mark as failed
         $this->actingAsUser($this->deliveryStaff);
-        
+
         $response = $this->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'failed',
             'delivery_note' => 'Customer not home',
@@ -329,9 +334,9 @@ class EndToEndWorkflowTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.valid', false)
-                ->assertJsonPath('data.valid_rows', 1)
-                ->assertJsonPath('data.invalid_rows', 1);
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.valid_rows', 1)
+            ->assertJsonPath('data.invalid_rows', 1);
 
         // Step 2: Fix errors and import
         $validCsvContent = "name,phone,address,branch_code,customer_type\n";
@@ -345,7 +350,7 @@ class EndToEndWorkflowTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('data.imported', 2);
+            ->assertJsonPath('data.imported', 2);
 
         // Step 3: Verify customers created
         $this->assertDatabaseHas('customers', ['phone' => '9876543210']);
@@ -452,7 +457,7 @@ class EndToEndWorkflowTest extends TestCase
         $response = $this->getJson('/api/v1/inventory/alerts');
 
         $response->assertStatus(200);
-        
+
         // Should show alert for insufficient stock
         $alerts = $response->json('data');
         $this->assertNotEmpty($alerts);
@@ -527,7 +532,7 @@ class EndToEndWorkflowTest extends TestCase
             'delivery_date' => Carbon::today()->toDateString(),
             'status' => 'assigned',
         ]);
-        
+
         // Verify assignment before sync
         $delivery1->refresh();
         $delivery2->refresh();
@@ -565,17 +570,17 @@ class EndToEndWorkflowTest extends TestCase
         ]);
 
         $response->assertStatus(200);
-        
+
         // Verify sync was successful
         $data = $response->json('data');
-        
+
         // Debug: Check what failed
         if ($data['failed'] > 0) {
             dump($data['results']['failed']);
         }
-        
+
         $this->assertEquals(2, $data['total']);
-        $this->assertEquals(2, $data['successful'], 'Failed updates: ' . json_encode($data['results']['failed'] ?? []));
+        $this->assertEquals(2, $data['successful'], 'Failed updates: '.json_encode($data['results']['failed'] ?? []));
         $this->assertEquals(0, $data['failed']);
 
         // Step 4: Verify updates applied

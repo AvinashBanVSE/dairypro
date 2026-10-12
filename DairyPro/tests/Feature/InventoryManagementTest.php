@@ -1,37 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
-use App\Models\Customer;
-use App\Models\ProductVariant;
 use App\Models\Delivery;
+use App\Models\ProductVariant;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class InventoryManagementTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -178,7 +181,7 @@ class InventoryManagementTest extends TestCase
 
         // Create deliveries for tomorrow requiring 95L
         $customer = $this->createCustomer($this->branch);
-        
+
         for ($i = 0; $i < 95; $i++) {
             $this->createDelivery($customer, $this->product, [
                 'quantity' => 1.0,
@@ -191,7 +194,7 @@ class InventoryManagementTest extends TestCase
         $response = $this->getJson('/api/v1/inventory/alerts');
 
         $response->assertStatus(200);
-        
+
         // Should show alert for this product
         $alerts = $response->json('data');
         $this->assertNotEmpty($alerts);
@@ -208,7 +211,7 @@ class InventoryManagementTest extends TestCase
             'movement_type' => 'purchase',
             'reason' => 'Purchase from supplier',
         ]);
-        
+
         $response->assertStatus(200);
 
         // Check stock movement record

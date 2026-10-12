@@ -1,19 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\ProductVariant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 /**
  * Test suite for inventory alerts based on reorder_level
- * 
+ *
  * Tests the new inventory alert system that uses the reorder_level column
  * to determine critical and warning alerts.
  */
@@ -22,9 +23,13 @@ class InventoryAlertsTest extends TestCase
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $manager;
+
     protected ProductVariant $product1;
+
     protected ProductVariant $product2;
+
     protected ProductVariant $product3;
 
     protected function setUp(): void
@@ -79,7 +84,7 @@ class InventoryAlertsTest extends TestCase
 
         $data = $response->json('data');
         $this->assertGreaterThan(0, $data['critical_count']);
-        
+
         // Find our product in alerts
         $alert = collect($data['alerts'])->firstWhere('product_variant_id', $this->product1->id);
         $this->assertNotNull($alert);
@@ -151,10 +156,10 @@ class InventoryAlertsTest extends TestCase
     {
         // Product1: 0 stock -> CRITICAL
         $this->createInventory($this->branch, $this->product1, 0);
-        
+
         // Product2: 5 stock, reorder 10 -> 5 <= (10*0.5) -> CRITICAL
         $this->createInventory($this->branch, $this->product2, 5);
-        
+
         // Product3: 12 stock, reorder 15 -> 12 > 7.5 and 12 <= 15 -> WARNING
         $this->createInventory($this->branch, $this->product3, 12);
 
@@ -229,7 +234,7 @@ class InventoryAlertsTest extends TestCase
         $data = $response->json('data');
 
         $alert = collect($data['alerts'])->first();
-        
+
         // Verify all required fields are present
         $this->assertArrayHasKey('product_variant_id', $alert);
         $this->assertArrayHasKey('product_name', $alert);
@@ -266,7 +271,7 @@ class InventoryAlertsTest extends TestCase
 
         // Manager should only see alerts from their branch
         $this->assertEquals($this->branch->id, $data['branch_id']);
-        
+
         $alertIds = collect($data['alerts'])->pluck('product_variant_id')->toArray();
         $this->assertContains($this->product1->id, $alertIds);
         $this->assertNotContains($product4->id, $alertIds);

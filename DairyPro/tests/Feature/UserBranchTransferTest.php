@@ -1,23 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
-use App\Models\User;
-use App\Models\Branch;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use PHPUnit\Framework\Attributes\Test;
 
 /**
  * Test suite for user branch transfer authorization
- * 
+ *
  * Regression test for the critical authorization bug in UserController@update
  * where the can() method was called with incorrect syntax for the createInBranch policy.
- * 
+ *
  * Bug: Line 522 used variadic syntax instead of array syntax
- * Fix: Changed from can('createInBranch', User::class, $branchId) 
+ * Fix: Changed from can('createInBranch', User::class, $branchId)
  *      to can('createInBranch', [User::class, $branchId])
  */
 class UserBranchTransferTest extends TestCase
@@ -25,10 +26,15 @@ class UserBranchTransferTest extends TestCase
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch1;
+
     protected Branch $branch2;
+
     protected User $manager;
+
     protected User $businessOwner;
+
     protected User $portalOwner;
+
     protected User $staffUser;
 
     protected function setUp(): void
@@ -40,7 +46,7 @@ class UserBranchTransferTest extends TestCase
         $this->branch1 = $this->createBranch();
         $this->branch2 = $this->createBranch([
             'business_id' => $this->branch1->business_id,
-            'code' => 'BR2'
+            'code' => 'BR2',
         ]);
 
         // Create users with different roles
@@ -140,7 +146,7 @@ class UserBranchTransferTest extends TestCase
     {
         // This test specifically validates that the authorization check
         // uses array syntax [User::class, $branchId] not variadic syntax
-        
+
         // Manager should be denied when trying to move user
         $token = $this->actingAsUser($this->manager);
 
@@ -160,12 +166,13 @@ class UserBranchTransferTest extends TestCase
     }
 
     #[Test]
-    public function business_owner_can_move_user_to_any_branch_across_businesses()
+    public function business_owner_cannot_move_user_to_branch_of_another_business()
     {
-        // Business owner can move users to any branch (even across businesses)
-        // This is per the actual business logic in UserPolicy::createInBranch
+        // Isolation: a business owner must never place users into another
+        // business's branch (cross-tenant write). Only the portal owner may
+        // move users across businesses (covered by the portal test above).
         $token = $this->actingAsUser($this->businessOwner);
-        
+
         // Create branch in different business
         $otherBranch = $this->createBranch();
 
@@ -175,11 +182,11 @@ class UserBranchTransferTest extends TestCase
             'branch_id' => $otherBranch->id,
         ]);
 
-        // Business owners have broad permissions - can move across businesses
-        $response->assertStatus(200);
+        // Cross-business move by a business owner is denied.
+        $response->assertStatus(403);
         $this->assertDatabaseHas('users', [
             'id' => $this->staffUser->id,
-            'branch_id' => $otherBranch->id,
+            'branch_id' => $this->branch1->id,
         ]);
     }
 

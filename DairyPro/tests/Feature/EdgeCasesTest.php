@@ -1,41 +1,46 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\ProductVariant;
 use App\Models\Subscription;
-use App\Models\Delivery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Artisan;
-use PHPUnit\Framework\Attributes\Test;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class EdgeCasesTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
-        
+
         $this->actingAsUser($this->user);
     }
 

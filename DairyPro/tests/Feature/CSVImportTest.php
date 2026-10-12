@@ -1,31 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class CSVImportTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch(['code' => 'MAIN']);
         $this->user = $this->createUser($this->branch, ['manager']);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -46,9 +49,9 @@ class CSVImportTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.valid', false)
-                ->assertJsonPath('data.total_rows', 4)
-                ->assertJsonPath('data.valid_rows', 1);
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.total_rows', 4)
+            ->assertJsonPath('data.valid_rows', 1);
 
         $errors = $response->json('data.errors');
         $this->assertNotEmpty($errors);
@@ -71,10 +74,10 @@ class CSVImportTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.valid', true)
-                ->assertJsonPath('data.total_rows', 2)
-                ->assertJsonPath('data.valid_rows', 2)
-                ->assertJsonPath('data.invalid_rows', 0);
+            ->assertJsonPath('data.valid', true)
+            ->assertJsonPath('data.total_rows', 2)
+            ->assertJsonPath('data.valid_rows', 2)
+            ->assertJsonPath('data.invalid_rows', 0);
 
         $errors = $response->json('data.errors');
         $this->assertEmpty($errors);
@@ -94,8 +97,8 @@ class CSVImportTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('data.imported', 2)
-                ->assertJsonPath('data.skipped', 0);
+            ->assertJsonPath('data.imported', 2)
+            ->assertJsonPath('data.skipped', 0);
 
         // Verify customers created
         $this->assertDatabaseHas('customers', [
@@ -130,8 +133,8 @@ class CSVImportTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('data.imported', 1)
-                ->assertJsonPath('data.skipped', 1);
+            ->assertJsonPath('data.imported', 1)
+            ->assertJsonPath('data.skipped', 1);
 
         // Only new customer should be created
         $count = Customer::where('phone', '9876543210')->count();
@@ -191,7 +194,7 @@ class CSVImportTest extends TestCase
         $response = $this->get('/api/v1/customers/import/template');
 
         $response->assertStatus(200)
-                ->assertHeader('Content-Disposition');
+            ->assertHeader('Content-Disposition');
 
         // Check Content-Type header (may include charset)
         $contentType = $response->headers->get('Content-Type');
@@ -215,7 +218,7 @@ class CSVImportTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonPath('data.valid', false);
+            ->assertJsonPath('data.valid', false);
 
         $errors = $response->json('data.errors');
         $this->assertNotEmpty($errors);

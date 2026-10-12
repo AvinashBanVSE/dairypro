@@ -1,15 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
 use App\Models\User;
-use App\Models\Branch;
-use App\Models\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class AuthenticationTest extends TestCase
 {
@@ -25,7 +25,7 @@ class AuthenticationTest extends TestCase
     public function user_can_login_with_valid_credentials()
     {
         $branch = $this->createBranch();
-        
+
         $user = User::create([
             'branch_id' => $branch->id,
             'business_id' => $branch->business_id,
@@ -47,13 +47,13 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        'user' => ['id', 'name', 'phone', 'roles'],
-                        'token',
-                    ],
-                ]);
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    'user' => ['id', 'name', 'phone', 'roles'],
+                    'token',
+                ],
+            ]);
 
         $this->assertIsArray($response->json('data.user.roles'));
         $this->assertContains('manager', $response->json('data.user.roles'));
@@ -91,7 +91,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertStatus(200);
-        
+
         $roles = $response->json('data.user.roles');
         $this->assertIsArray($roles);
         $this->assertCount(2, $roles);
@@ -161,20 +161,20 @@ class AuthenticationTest extends TestCase
         $token = $user->createToken('test-token')->plainTextToken;
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $token,
+            'Authorization' => 'Bearer '.$token,
         ])->getJson('/api/v1/auth/me');
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'user' => [
-                            'id' => $user->id,
-                            'name' => 'Test User',
-                            'phone' => '9876543210',
-                        ],
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'user' => [
+                        'id' => $user->id,
+                        'name' => 'Test User',
+                        'phone' => '9876543210',
                     ],
-                ]);
+                ],
+            ]);
     }
 
     #[Test]
@@ -200,14 +200,14 @@ class AuthenticationTest extends TestCase
         $token = $user->createToken('test-token')->plainTextToken;
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $token,
+            'Authorization' => 'Bearer '.$token,
         ])->postJson('/api/v1/auth/logout');
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'message' => 'Logged out successfully',
-                ]);
+            ->assertJson([
+                'success' => true,
+                'message' => 'Logged out successfully',
+            ]);
 
         // Verify token count decreased
         $this->assertCount(0, $user->tokens);

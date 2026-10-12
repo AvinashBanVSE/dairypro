@@ -1,38 +1,41 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\ProductVariant;
-use App\Models\Subscription;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class PerformanceTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $manager;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->manager = $this->createUser($this->branch, ['manager']);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->manager);
         $this->createInventory($this->branch, $this->product, 10000.0);
-        
+
         $this->actingAsUser($this->manager);
     }
 
@@ -103,16 +106,16 @@ class PerformanceTest extends TestCase
         $response = $this->getJson('/api/v1/customers?per_page=20');
 
         $response->assertStatus(200);
-        
+
         // Check response has paginated structure
         $data = $response->json('data');
         $this->assertIsArray($data);
         $this->assertArrayHasKey('data', $data);
-        
+
         // Verify pagination worked - should have 20 customers in first page
         $customers = $data['data'];
         $this->assertCount(20, $customers);
-        
+
         // If pagination metadata exists, verify total
         if (isset($data['total'])) {
             $this->assertGreaterThanOrEqual(100, $data['total']);
@@ -150,7 +153,7 @@ class PerformanceTest extends TestCase
         // Create 50 customers with deliveries
         for ($i = 0; $i < 50; $i++) {
             $customer = $this->createCustomer($this->branch);
-            
+
             // 30 deliveries per customer
             for ($day = 1; $day <= 30; $day++) {
                 $this->createDelivery($customer, $this->product, [
@@ -187,6 +190,6 @@ class PerformanceTest extends TestCase
 
         // The endpoint is throttled to 20 requests/minute (routes/api.php: throttle:20,60),
         // so only the first 20 of the 50 attempts can succeed by design.
-        $this->assertGreaterThanOrEqual(18, $successCount, "At least 18 of the 20 allowed invoice generations should succeed (endpoint throttled at 20/min)");
+        $this->assertGreaterThanOrEqual(18, $successCount, 'At least 18 of the 20 allowed invoice generations should succeed (endpoint throttled at 20/min)');
     }
 }

@@ -1,27 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
-use App\Models\Branch;
-use App\Models\UserRole;
 use App\Models\Customer;
 use App\Models\Subscription;
-use App\Models\ProductVariant;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class CustomerManagementTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected $branch;
+
     protected $user;
+
     protected $token;
 
     protected function setUp(): void
@@ -49,7 +46,7 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Branch-Context' => $this->branch->id,
         ])->deleteJson("/api/v1/customers/{$customer->id}");
 
@@ -90,7 +87,7 @@ class CustomerManagementTest extends TestCase
         $deletedCustomer->delete();
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Branch-Context' => $this->branch->id,
         ])->getJson('/api/v1/customers');
 
@@ -117,21 +114,21 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Branch-Context' => $this->branch->id,
         ])->postJson('/api/v1/customers/check-phone', [
             'phone' => '9876543220',
         ]);
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'exists' => true,
-                        'customer_id' => $customer->id,
-                        'customer_name' => 'Ram Kumar',
-                    ],
-                ]);
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'exists' => true,
+                    'customer_id' => $customer->id,
+                    'customer_name' => 'Ram Kumar',
+                ],
+            ]);
 
         $this->assertStringContainsString('Link this sale', $response->json('data.warning'));
     }
@@ -140,7 +137,7 @@ class CustomerManagementTest extends TestCase
     public function check_phone_returns_not_found_if_customer_does_not_exist()
     {
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Business-Context' => $this->branch->business_id,
             'X-Branch-Context' => $this->branch->id,
         ])->postJson('/api/v1/customers/check-phone', [
@@ -148,12 +145,12 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'exists' => false,
-                    ],
-                ]);
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'exists' => false,
+                ],
+            ]);
     }
 
     #[Test]
@@ -162,7 +159,7 @@ class CustomerManagementTest extends TestCase
         $this->actingAsUser($this->user);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Business-Context' => $this->branch->business_id,
             'X-Branch-Context' => $this->branch->id,
         ])->postJson('/api/v1/customers', [
@@ -213,7 +210,7 @@ class CustomerManagementTest extends TestCase
         $response = $this->deleteJson("/api/v1/customers/{$customer->id}");
 
         $response->assertStatus(400)
-                ->assertJsonPath('success', false);
+            ->assertJsonPath('success', false);
 
         $this->assertStringContainsString('Cannot delete customer', $response->json('message'));
     }
@@ -224,7 +221,7 @@ class CustomerManagementTest extends TestCase
         $this->actingAsUser($this->user);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
             'X-Business-Context' => $this->branch->business_id,
             'X-Branch-Context' => $this->branch->id,
         ])->postJson('/api/v1/customers', [
@@ -266,4 +263,3 @@ class CustomerManagementTest extends TestCase
         $this->assertEquals('wholesale', $wholesaleCustomer->customer_type);
     }
 }
-

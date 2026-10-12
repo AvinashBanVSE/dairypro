@@ -1,25 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
 use App\Models\Branch;
-use App\Models\UserRole;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\Subcategory;
 use App\Models\ProductVariant;
+use App\Models\Subcategory;
+use App\Models\User;
+use App\Models\UserRole;
 use App\Services\Billing\PriceCalculatorService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class PriceManagementTest extends TestCase
 {
     use RefreshDatabase;
 
     protected $priceService;
+
     protected $user;
+
     protected $product;
 
     protected function setUp(): void
@@ -46,7 +50,7 @@ class PriceManagementTest extends TestCase
         $brand = Brand::create(['name' => 'Amul']);
         $category = Category::create(['brand_id' => $brand->id, 'name' => 'Milk']);
         $subcategory = Subcategory::create(['category_id' => $category->id, 'name' => 'Cow Milk']);
-        
+
         $this->product = ProductVariant::create([
             'subcategory_id' => $subcategory->id,
             'sku' => 'AMUL-COW-1L',
@@ -61,7 +65,7 @@ class PriceManagementTest extends TestCase
     public function price_auto_close_works_correctly()
     {
         // Clarification #10: Price auto-close mechanism
-        
+
         // Add initial price effective June 1
         $firstPrice = $this->priceService->addNewPrice(
             $this->product->id,
@@ -213,7 +217,7 @@ class PriceManagementTest extends TestCase
         $history = $this->priceService->getPriceHistory($this->product->id, 'retail');
 
         $this->assertCount(3, $history);
-        
+
         // Most recent first
         $this->assertEquals(65.00, $history[0]['price']);
         $this->assertEquals(62.00, $history[1]['price']);

@@ -1,35 +1,37 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
-use App\Models\Subscription;
 use App\Models\Delivery;
+use App\Models\Subscription;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class DataIntegrityTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -37,8 +39,8 @@ class DataIntegrityTest extends TestCase
     public function all_tables_use_uuidv7_primary_keys()
     {
         $tables = [
-            'branches', 'users', 'customers', 'brands', 'categories', 
-            'subcategories', 'product_variants', 'product_prices', 
+            'branches', 'users', 'customers', 'brands', 'categories',
+            'subcategories', 'product_variants', 'product_prices',
             'subscriptions', 'deliveries', 'inventory', 'stock_movements',
             'counter_sales', 'counter_sale_items', 'customer_ledger',
             'payments', 'invoices', 'invoice_items', 'adjustment_notes',
@@ -46,7 +48,7 @@ class DataIntegrityTest extends TestCase
         ];
 
         foreach ($tables as $table) {
-            if (!DB::getSchemaBuilder()->hasTable($table)) {
+            if (! DB::getSchemaBuilder()->hasTable($table)) {
                 continue;
             }
 
@@ -71,7 +73,7 @@ class DataIntegrityTest extends TestCase
         // Try to delete customer (should fail due to foreign key)
         try {
             DB::table('customers')->where('id', $customer->id)->delete();
-            
+
             // If cascade delete is configured, this may succeed
             // Otherwise should throw exception
             $this->assertTrue(true);
@@ -251,7 +253,7 @@ class DataIntegrityTest extends TestCase
             DB::transaction(function () use ($customer, $product) {
                 // Create subscription
                 $subscription = $this->createSubscription($customer, $product);
-                
+
                 // Throw error
                 throw new \Exception('Simulated error');
             });

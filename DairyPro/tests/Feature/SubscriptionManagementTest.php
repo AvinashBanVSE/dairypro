@@ -1,38 +1,42 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\ProductVariant;
-use App\Models\Subscription;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class SubscriptionManagementTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -59,9 +63,9 @@ class SubscriptionManagementTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('data.billing_type', 'postpaid')
-                ->assertJsonPath('data.delivery_slot', 'morning')
-                ->assertJsonPath('data.is_active', true);
+            ->assertJsonPath('data.billing_type', 'postpaid')
+            ->assertJsonPath('data.delivery_slot', 'morning')
+            ->assertJsonPath('data.is_active', true);
 
         $this->assertDatabaseHas('subscriptions', [
             'customer_id' => $this->customer->id,
@@ -84,7 +88,7 @@ class SubscriptionManagementTest extends TestCase
         ]);
 
         $response->assertStatus(201)
-                ->assertJsonPath('data.billing_type', 'prepaid');
+            ->assertJsonPath('data.billing_type', 'prepaid');
     }
 
     #[Test]

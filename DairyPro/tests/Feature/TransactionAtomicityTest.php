@@ -1,45 +1,51 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Customer;
-use App\Models\Delivery;
-use App\Models\Subscription;
-use App\Models\SubscriptionLog;
-use App\Models\ProductVariant;
-use App\Models\Inventory;
 use App\Models\Branch;
 use App\Models\Business;
+use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Inventory;
+use App\Models\ProductVariant;
+use App\Models\Subscription;
+use App\Models\SubscriptionLog;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 /**
  * Transaction Atomicity Test Suite
- * 
+ *
  * Tests database transaction atomicity for critical business operations.
  * Ensures that multi-step operations either complete fully or rollback completely.
- * 
+ *
  * Test Categories:
  * 1. Delivery Status Update Atomicity (Fix #1)
  * 2. Subscription Lifecycle Atomicity (Fix #2)
  * 3. Payment Recording Atomicity
  * 4. Customer State Change Atomicity
  * 5. Counter Sale Processing Atomicity
- * 
- * @package Tests\Feature
- * @group transactions
- * @group critical
  */
+#[Group('transactions')]
+#[Group('critical')]
 class TransactionAtomicityTest extends TestCase
 {
     use RefreshDatabase;
 
     protected User $portalOwner;
+
     protected User $manager;
+
     protected Business $business;
+
     protected Branch $branch;
+
     protected Customer $customer;
 
     protected function setUp(): void
@@ -49,7 +55,7 @@ class TransactionAtomicityTest extends TestCase
         // Create test data
         $this->business = Business::factory()->create();
         $this->branch = Branch::factory()->create(['business_id' => $this->business->id]);
-        
+
         $this->portalOwner = User::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -60,7 +66,7 @@ class TransactionAtomicityTest extends TestCase
             'role' => 'portal_owner',
             'created_at' => now(),
         ]);
-        
+
         $this->manager = User::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -91,32 +97,31 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Delivery status update to 'delivered' is atomic
-     * 
+     *
      * Scenario: All 3 operations (status update, stock deduction, ledger recording)
      * must succeed together or rollback together.
-     * 
-     * @test
-     * @group delivery
      */
+    #[Test]
+    #[Group('delivery')]
     public function test_delivery_completion_is_atomic_on_success()
     {
         // Arrange: Create delivery with sufficient stock
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         Inventory::factory()->create([
             'branch_id' => $this->branch->id,
             'product_variant_id' => $productVariant->id,
             'package_count' => 100,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
             'billing_type' => 'postpaid',
         ]);
-        
+
         $delivery = Delivery::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -135,15 +140,15 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: All operations completed
         $response->assertOk();
-        
+
         $delivery->refresh();
         $this->assertEquals('delivered', $delivery->status);
         $this->assertNotNull($delivery->completed_at);
-        
+
         // Verify stock was deducted
         $inventory = Inventory::where('product_variant_id', $productVariant->id)->first();
         $this->assertEquals(95, $inventory->package_count); // 100 - 5
-        
+
         // Verify ledger entry created
         $this->assertDatabaseHas('customer_ledger', [
             'customer_id' => $this->customer->id,
@@ -155,32 +160,31 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Delivery completion rollback on ledger service failure
-     * 
+     *
      * Scenario: If ledger service fails, delivery status should NOT change
      * and stock should NOT be deducted.
-     * 
-     * @test
-     * @group delivery
      */
+    #[Test]
+    #[Group('delivery')]
     public function test_delivery_completion_rollback_on_ledger_failure()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $inventory = Inventory::factory()->create([
             'branch_id' => $this->branch->id,
             'product_variant_id' => $productVariant->id,
             'package_count' => 100,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
             'billing_type' => 'postpaid',
         ]);
-        
+
         $delivery = Delivery::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -206,15 +210,15 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Transaction rolled back
         $response->assertStatus(500); // Server error
-        
+
         $delivery->refresh();
         $this->assertEquals('pending', $delivery->status); // Status NOT changed
         $this->assertNull($delivery->completed_at);
-        
+
         // Verify stock was NOT deducted
         $inventory->refresh();
         $this->assertEquals(100, $inventory->package_count); // Still 100
-        
+
         // Verify NO ledger entry created
         $this->assertDatabaseMissing('customer_ledger', [
             'customer_id' => $this->customer->id,
@@ -225,32 +229,31 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Delivery completion fails if insufficient stock
-     * 
+     *
      * Scenario: Stock validation should prevent delivery completion
      * if inventory is insufficient.
-     * 
-     * @test
-     * @group delivery
      */
+    #[Test]
+    #[Group('delivery')]
     public function test_delivery_completion_fails_with_insufficient_stock()
     {
         // Arrange: Create delivery with INSUFFICIENT stock
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         Inventory::factory()->create([
             'branch_id' => $this->branch->id,
             'product_variant_id' => $productVariant->id,
             'package_count' => 2, // Only 2 packages available
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
             'billing_type' => 'postpaid',
         ]);
-        
+
         $delivery = Delivery::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -283,19 +286,18 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Subscription pause is atomic
-     * 
+     *
      * Scenario: Pause operation and audit log must succeed together.
-     * 
-     * @test
-     * @group subscription
      */
+    #[Test]
+    #[Group('subscription')]
     public function test_subscription_pause_is_atomic()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
@@ -312,11 +314,11 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Pause completed with audit log
         $response->assertOk();
-        
+
         $subscription->refresh();
         $this->assertTrue($subscription->is_paused);
         $this->assertNotNull($subscription->pause_start_date);
-        
+
         // Verify audit log created
         $this->assertDatabaseHas('subscription_logs', [
             'subscription_id' => $subscription->id,
@@ -326,19 +328,18 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Subscription pause rollback on log failure
-     * 
+     *
      * Scenario: If log creation fails, pause should NOT apply.
-     * 
-     * @test
-     * @group subscription
      */
+    #[Test]
+    #[Group('subscription')]
     public function test_subscription_pause_rollback_on_log_failure()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
@@ -371,17 +372,16 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Subscription resume is atomic
-     * 
-     * @test
-     * @group subscription
      */
+    #[Test]
+    #[Group('subscription')]
     public function test_subscription_resume_is_atomic()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
@@ -395,11 +395,11 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Resume completed with audit log
         $response->assertOk();
-        
+
         $subscription->refresh();
         $this->assertFalse($subscription->is_paused);
         $this->assertNull($subscription->pause_start_date);
-        
+
         // Verify audit log created
         $this->assertDatabaseHas('subscription_logs', [
             'subscription_id' => $subscription->id,
@@ -415,18 +415,17 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Payment recording is atomic (already implemented)
-     * 
+     *
      * Scenario: Payment creation, ledger update, and invoice allocation
      * must all succeed together.
-     * 
-     * @test
-     * @group payment
      */
+    #[Test]
+    #[Group('payment')]
     public function test_payment_recording_is_atomic()
     {
-        // This test verifies that PaymentController::store() 
+        // This test verifies that PaymentController::store()
         // correctly uses DB::transaction (already implemented)
-        
+
         // Arrange
         $initialBalance = $this->customer->current_balance;
 
@@ -441,18 +440,18 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Payment recorded with ledger update
         $response->assertCreated();
-        
+
         $this->assertDatabaseHas('payments', [
             'customer_id' => $this->customer->id,
             'amount' => 500.00,
         ]);
-        
+
         $this->assertDatabaseHas('customer_ledger', [
             'customer_id' => $this->customer->id,
             'transaction_type' => 'payment',
             'credit_amount' => 500.00,
         ]);
-        
+
         $this->customer->refresh();
         $this->assertEquals($initialBalance - 500, $this->customer->current_balance);
     }
@@ -465,27 +464,26 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Customer deactivation with subscription pause is atomic
-     * 
+     *
      * Scenario: Deactivating customer should automatically pause all subscriptions
      * in a single transaction.
-     * 
-     * @test
-     * @group customer
      */
+    #[Test]
+    #[Group('customer')]
     public function test_customer_deactivation_is_atomic()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $subscription1 = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
             'is_active' => true,
             'is_paused' => false,
         ]);
-        
+
         $subscription2 = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
@@ -506,30 +504,29 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Customer deactivated and subscriptions paused
         $response->assertOk();
-        
+
         $this->customer->refresh();
         $this->assertFalse($this->customer->is_active);
-        
+
         $subscription1->refresh();
         $this->assertTrue($subscription1->is_paused);
-        
+
         $subscription2->refresh();
         $this->assertTrue($subscription2->is_paused);
     }
 
     /**
      * Test: Customer deletion is atomic (NEEDS FIX)
-     * 
+     *
      * Scenario: Setting is_active=false and soft delete should be atomic.
-     * 
-     * @test
-     * @group customer
-     * @group needs-fix
      */
+    #[Test]
+    #[Group('customer')]
+    #[Group('needs-fix')]
     public function test_customer_deletion_should_be_atomic()
     {
         // This test will FAIL until CustomerController::destroy() is wrapped in transaction
-        
+
         // Arrange
         $customer = Customer::factory()->create([
             'business_id' => $this->business->id,
@@ -543,7 +540,7 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Both operations completed
         $response->assertOk();
-        
+
         $customer->refresh();
         $this->assertFalse($customer->is_active);
         $this->assertNotNull($customer->deleted_at);
@@ -551,13 +548,12 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Customer restoration is atomic (NEEDS FIX)
-     * 
+     *
      * Scenario: restore() and update(['is_active' => true]) should be atomic.
-     * 
-     * @test
-     * @group customer
-     * @group needs-fix
      */
+    #[Test]
+    #[Group('customer')]
+    #[Group('needs-fix')]
     public function test_customer_restoration_should_be_atomic()
     {
         // The restore route is restricted to business_owner role, so use a
@@ -602,23 +598,22 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Counter sale processing is atomic (already implemented in service)
-     * 
+     *
      * Scenario: Sale creation, stock deduction, and ledger update
      * must all succeed together.
-     * 
-     * @test
-     * @group pos
      */
+    #[Test]
+    #[Group('pos')]
     public function test_counter_sale_is_atomic()
     {
-        // This test verifies that POSService::processCounterSale() 
+        // This test verifies that POSService::processCounterSale()
         // correctly uses DB::transaction (already implemented)
-        
+
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         Inventory::factory()->create([
             'branch_id' => $this->branch->id,
             'product_variant_id' => $productVariant->id,
@@ -641,12 +636,12 @@ class TransactionAtomicityTest extends TestCase
 
         // Assert: Sale processed with inventory deduction
         $response->assertCreated();
-        
+
         $this->assertDatabaseHas('counter_sales', [
             'customer_id' => $this->customer->id,
             'total_amount' => 250.00,
         ]);
-        
+
         $inventory = Inventory::where('product_variant_id', $productVariant->id)->first();
         $this->assertEquals(45, $inventory->package_count); // 50 - 5
     }
@@ -659,33 +654,32 @@ class TransactionAtomicityTest extends TestCase
 
     /**
      * Test: Concurrent delivery completion (race condition)
-     * 
+     *
      * Scenario: Two staff members try to mark the same delivery as delivered.
      * Only one should succeed, preventing double stock deduction.
-     * 
-     * @test
-     * @group concurrent
-     * @group race-condition
      */
+    #[Test]
+    #[Group('concurrent')]
+    #[Group('race-condition')]
     public function test_concurrent_delivery_completion_prevents_double_deduction()
     {
         // Arrange
         $productVariant = ProductVariant::factory()->create([
             'business_id' => $this->business->id,
         ]);
-        
+
         $inventory = Inventory::factory()->create([
             'branch_id' => $this->branch->id,
             'product_variant_id' => $productVariant->id,
             'package_count' => 100,
         ]);
-        
+
         $subscription = Subscription::factory()->create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $productVariant->id,
             'billing_type' => 'postpaid',
         ]);
-        
+
         $delivery = Delivery::factory()->create([
             'business_id' => $this->business->id,
             'branch_id' => $this->branch->id,
@@ -725,11 +719,11 @@ class TransactionAtomicityTest extends TestCase
             $response1->status() === 200 || $response2->status() === 200,
             'At least one request should succeed'
         );
-        
+
         // Critical: Stock deducted only ONCE
         $inventory->refresh();
         $this->assertEquals(95, $inventory->package_count, 'Stock should be deducted exactly once');
-        
+
         // Ledger entry created only ONCE
         $ledgerCount = DB::table('customer_ledger')
             ->where('customer_id', $this->customer->id)

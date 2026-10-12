@@ -1,26 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
 use App\Models\Delivery;
-use Illuminate\Support\Facades\Auth;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class MobileApiTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected $branch;
+
     protected $deliveryStaff;
+
     protected $customer;
+
     protected $product;
+
     protected $token;
 
     protected function setUp(): void
@@ -70,7 +75,7 @@ class MobileApiTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
         ])->getJson('/api/v1/mobile/deliveries/assigned');
 
         $response->assertStatus(200);
@@ -105,7 +110,7 @@ class MobileApiTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
         ])->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
             'delivered_quantity' => 1, // Only delivered 1 of 2 packages
@@ -139,7 +144,7 @@ class MobileApiTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
         ])->putJson("/api/v1/mobile/deliveries/{$delivery->id}/update-status", [
             'status' => 'delivered',
             'gps_latitude' => null, // Timeout scenario
@@ -148,7 +153,7 @@ class MobileApiTest extends TestCase
         ]);
 
         $response->assertStatus(200);
-        
+
         $delivery->refresh();
         $this->assertNull($delivery->gps_latitude);
         $this->assertNull($delivery->gps_longitude);
@@ -178,7 +183,7 @@ class MobileApiTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
         ])->postJson('/api/v1/mobile/deliveries/sync-batch', [
             'updates' => [
                 [
@@ -202,7 +207,7 @@ class MobileApiTest extends TestCase
 
         $delivery1->refresh();
         $delivery2->refresh();
-        
+
         $this->assertEquals('delivered', $delivery1->status);
         $this->assertEquals('failed', $delivery2->status);
     }
@@ -235,11 +240,11 @@ class MobileApiTest extends TestCase
         ]);
 
         $response = $this->withHeaders([
-            'Authorization' => 'Bearer ' . $this->token,
+            'Authorization' => 'Bearer '.$this->token,
         ])->getJson('/api/v1/mobile/deliveries/assigned');
 
         $response->assertStatus(200);
-        
+
         $deliveries = $response->json('data');
         $this->assertCount(1, $deliveries);
         $this->assertEquals($myDelivery->id, $deliveries[0]['id']);

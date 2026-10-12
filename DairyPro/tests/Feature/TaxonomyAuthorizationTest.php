@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Brand;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 /**
  * Regression: taxonomy creation (brand/category/subcategory) must be authorized
@@ -24,6 +26,7 @@ class TaxonomyAuthorizationTest extends TestCase
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $businessOwner;
 
     protected function setUp(): void

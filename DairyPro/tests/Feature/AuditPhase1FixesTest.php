@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
 use App\Models\Branch;
@@ -9,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
@@ -18,10 +21,9 @@ use Tests\TestHelpers;
  * - C1: optional GST billing (applied only when business has GST details)
  * - C2: invoice data source (covered via PDF template wiring)
  * - C3: cross-tenant isolation of the X-Business-Context / X-Branch-Context headers
- *
- * @group audit-fixes
- * @group phase1
  */
+#[Group('audit-fixes')]
+#[Group('phase1')]
 class AuditPhase1FixesTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;

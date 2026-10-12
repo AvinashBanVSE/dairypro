@@ -1,36 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
-use App\Models\Branch;
-use App\Models\UserRole;
-use App\Models\Customer;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
-use App\Models\ProductPrice;
-use App\Models\Subscription;
 use App\Models\Delivery;
-use App\Models\Inventory;
+use App\Models\Subscription;
 use App\Services\Delivery\AutoAssignmentService;
 use App\Services\Delivery\DeliveryGeneratorService;
 use App\Services\Inventory\StockMovementService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class DeliveryManagementTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected $branch;
+
     protected $user;
+
     protected $customer;
+
     protected $product;
+
     protected $deliveryStaff1;
+
     protected $deliveryStaff2;
 
     protected function setUp(): void
@@ -60,7 +57,7 @@ class DeliveryManagementTest extends TestCase
     public function partial_delivery_deducts_only_delivered_quantity()
     {
         // Clarification #8: Partial delivery support
-        
+
         $delivery = Delivery::create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $this->product->id,
@@ -97,7 +94,7 @@ class DeliveryManagementTest extends TestCase
     public function failed_delivery_does_not_deduct_stock()
     {
         // Clarification #2 & Rule R27: Failed deliveries are never billed
-        
+
         $delivery = Delivery::create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $this->product->id,
@@ -149,7 +146,7 @@ class DeliveryManagementTest extends TestCase
     public function auto_assignment_assigns_to_staff_with_fewest_deliveries_today()
     {
         // Clarification #4: Auto-assignment based on daily load
-        
+
         $today = now()->toDateString();
 
         // Give staff1 two deliveries already
@@ -213,7 +210,7 @@ class DeliveryManagementTest extends TestCase
     public function gps_can_be_null_with_flag_set()
     {
         // Clarification #9: GPS nullable with warning flag
-        
+
         $delivery = Delivery::create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $this->product->id,
@@ -244,7 +241,7 @@ class DeliveryManagementTest extends TestCase
     public function delivery_cannot_be_reassigned_after_completion()
     {
         // Rule R6: Reassignment is time-bound
-        
+
         $delivery = Delivery::create([
             'customer_id' => $this->customer->id,
             'product_variant_id' => $this->product->id,

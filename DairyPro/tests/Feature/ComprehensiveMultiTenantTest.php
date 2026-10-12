@@ -1,27 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
-use App\Models\Business;
-use App\Models\Branch;
-use App\Models\Customer;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
-use App\Models\Inventory;
-use App\Models\Subscription;
-use App\Models\Delivery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\DB;
 use App\Jobs\PopulateBranchDataJob;
+use App\Models\Branch;
+use App\Models\Business;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
 
 /**
  * Comprehensive Multi-Tenant End-to-End Testing
- * 
+ *
  * This test suite validates the complete multi-tenant architecture by:
  * - Creating 3 businesses with 2 branches each
  * - Creating business owners for each business
@@ -35,18 +29,21 @@ class ComprehensiveMultiTenantTest extends TestCase
     use RefreshDatabase;
 
     protected User $portalOwner;
+
     protected array $businesses = [];
+
     protected array $businessOwners = [];
+
     protected array $branches = [];
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         // Use existing Portal Owner from migration or create a test one
         $this->portalOwner = User::where('phone', '7507980750')->first();
-        
-        if (!$this->portalOwner) {
+
+        if (! $this->portalOwner) {
             $this->portalOwner = User::factory()->create([
                 'name' => 'Portal Owner',
                 'password' => bcrypt('Avinash@1003'),
@@ -67,21 +64,21 @@ class ComprehensiveMultiTenantTest extends TestCase
     {
         // Fake the queue to test job dispatching
         Queue::fake();
-        
+
         // Run the setup command
         $this->artisan('test:multi-tenant-setup')
             ->assertExitCode(0);
 
         // Verify businesses created
         $this->assertDatabaseCount('businesses', 3);
-        
+
         // Verify branches created (2 per business)
         $this->assertDatabaseCount('branches', 6);
-        
+
         // Verify business owners created
         $businessOwnerCount = DB::table('user_roles')->where('role', 'business_owner')->count();
         $this->assertEquals(3, $businessOwnerCount);
-        
+
         // Verify jobs queued
         Queue::assertPushed(PopulateBranchDataJob::class, 6);
     }
@@ -379,15 +376,15 @@ class ComprehensiveMultiTenantTest extends TestCase
         $response = $this->getJson('/api/v1/branches', [
             'X-Business-Context' => $business1->id,
         ]);
-        
+
         $response->assertOk();
         $branches = $response->json('data');
-        
+
         // Should only have 2 branches (Golden Dairy Co)
         $this->assertCount(2, $branches);
         $this->assertTrue(collect($branches)->contains('code', 'MAIN001'));
         $this->assertTrue(collect($branches)->contains('code', 'SOUTH001'));
-        
+
         // Should NOT have other businesses' branches
         $this->assertFalse(collect($branches)->contains('code', 'NORTH001'));
         $this->assertFalse(collect($branches)->contains('code', 'CENTRAL001'));
@@ -399,11 +396,11 @@ class ComprehensiveMultiTenantTest extends TestCase
     public function test_branch_isolation(): void
     {
         $this->test_business_1_golden_dairy_co();
-        
+
         // Process jobs to populate data synchronously
         $mainBranch = Branch::where('code', 'MAIN001')->first();
         $southBranch = Branch::where('code', 'SOUTH001')->first();
-        
+
         // Dispatch jobs with proper data and run them synchronously
         PopulateBranchDataJob::dispatchSync($mainBranch->id, [
             'brand' => 'Golden Test Main',
@@ -418,7 +415,7 @@ class ComprehensiveMultiTenantTest extends TestCase
                 ['name' => 'Sneha Reddy', 'phone' => '9876501002'],
             ],
         ]);
-        
+
         PopulateBranchDataJob::dispatchSync($southBranch->id, [
             'brand' => 'Golden Test South',
             'category' => 'Test Curd Products',
@@ -432,25 +429,25 @@ class ComprehensiveMultiTenantTest extends TestCase
                 ['name' => 'Meera Singh', 'phone' => '9876501004'],
             ],
         ]);
-        
+
         $owner = User::where('phone', '9988776655')->first();
-        
+
         $this->actingAs($owner);
-        
+
         // Access Main Branch customers
         $response = $this->getJson('/api/v1/customers', [
             'X-Branch-Context' => $mainBranch->id,
         ]);
-        
+
         $customers = $response->json('data.data'); // Access nested data array
-        
+
         // Should only see Main Branch customers
         // Customers: Amit Kumar, Sneha Reddy
         $customerPhones = collect($customers)->pluck('phone')->toArray();
-        
+
         $this->assertContains('9876501001', $customerPhones); // Amit
         $this->assertContains('9876501002', $customerPhones); // Sneha
-        
+
         // Should NOT see South Branch customers
         $this->assertNotContains('9876501003', $customerPhones); // Raj
         $this->assertNotContains('9876501004', $customerPhones); // Anita
@@ -469,13 +466,13 @@ class ComprehensiveMultiTenantTest extends TestCase
 
         // Portal Mode - should see all businesses
         $response = $this->getJson('/api/v1/portal/businesses');
-        
+
         $response->assertOk();
         $businesses = $response->json('data.data'); // Access nested data array for paginated response
-        
+
         // Should have 3 businesses
         $this->assertCount(3, $businesses);
-        
+
         // Verify all business codes present
         $codes = collect($businesses)->pluck('business_code')->toArray();
         $this->assertContains('GDC-001', $codes);
@@ -489,20 +486,20 @@ class ComprehensiveMultiTenantTest extends TestCase
     public function test_business_mode_aggregation(): void
     {
         $this->test_business_1_golden_dairy_co();
-        
+
         $business = Business::where('business_code', 'GDC-001')->first();
         $owner = User::where('phone', '9988776655')->first();
-        
+
         $this->actingAs($owner);
-        
+
         // Business Mode - should see aggregated data from both branches
         $response = $this->getJson('/api/v1/dashboard/statistics', [
             'X-Business-Context' => $business->id,
         ]);
-        
+
         $response->assertOk();
         $stats = $response->json('data');
-        
+
         // Should show 2 branches
         $this->assertEquals(2, Branch::where('business_id', $business->id)->count());
     }
@@ -513,20 +510,20 @@ class ComprehensiveMultiTenantTest extends TestCase
     public function test_mode_switching(): void
     {
         $this->test_business_1_golden_dairy_co();
-        
+
         $business = Business::where('business_code', 'GDC-001')->first();
         $mainBranch = Branch::where('code', 'MAIN001')->first();
         $owner = User::where('phone', '9988776655')->first();
-        
+
         $this->actingAs($owner);
-        
+
         // Test Business Mode (no branch context)
         $response1 = $this->getJson('/api/v1/dashboard/statistics', [
             'X-Business-Context' => $business->id,
         ]);
         $response1->assertOk();
         $this->assertEquals('business', $response1->json('data.scope'));
-        
+
         // Test Branch Mode (with branch context)
         $response2 = $this->getJson('/api/v1/dashboard/statistics', [
             'X-Business-Context' => $business->id,

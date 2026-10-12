@@ -1,26 +1,32 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Invoice;
-use App\Models\Delivery;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class BranchIsolationTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch1;
+
     protected Branch $branch2;
+
     protected User $user1;
+
     protected User $user2;
+
     protected Customer $customer1;
+
     protected Customer $customer2;
 
     protected function setUp(): void
@@ -32,7 +38,7 @@ class BranchIsolationTest extends TestCase
         $this->branch1 = $this->createBranch(['name' => 'Branch 1']);
         $this->branch2 = $this->createBranch([
             'name' => 'Branch 2',
-            'business_id' => $this->branch1->business_id
+            'business_id' => $this->branch1->business_id,
         ]);
 
         // Create users for each branch
@@ -53,9 +59,9 @@ class BranchIsolationTest extends TestCase
         $response = $this->getJson("/api/v1/customers/{$this->customer2->id}");
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'message' => 'This action is unauthorized.'
-                ]);
+            ->assertJson([
+                'message' => 'This action is unauthorized.',
+            ]);
     }
 
     #[Test]
@@ -65,11 +71,11 @@ class BranchIsolationTest extends TestCase
 
         // Access customer from same branch should work
         $response = $this->getJson("/api/v1/customers/{$this->customer1->id}");
-        
+
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true
-                ]);
+            ->assertJson([
+                'success' => true,
+            ]);
     }
 
     #[Test]
@@ -88,9 +94,9 @@ class BranchIsolationTest extends TestCase
         $response = $this->getJson("/api/v1/customers/{$this->customer2->id}");
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true
-                ]);
+            ->assertJson([
+                'success' => true,
+            ]);
     }
 
     #[Test]
@@ -101,7 +107,7 @@ class BranchIsolationTest extends TestCase
         // Try to generate invoice for customer from different branch
         $response = $this->postJson('/api/v1/invoices/generate-monthly', [
             'customer_id' => $this->customer2->id,
-            'month' => '2025-10'
+            'month' => '2025-10',
         ]);
 
         $response->assertStatus(403);

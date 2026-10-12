@@ -1,29 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\Inventory;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\WithFaker;
 use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
 
 class BranchManagementTest extends TestCase
 {
     use RefreshDatabase, WithFaker;
 
     protected $owner;
+
     protected $manager;
+
     protected $branch1;
+
     protected $branch2;
 
     protected function setUp(): void
     {
         parent::setUp();
-        
+
         // Create branches
         $this->branch1 = Branch::create([
             'name' => 'Main Branch',
@@ -76,23 +80,23 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson('/api/v1/branches');
 
         $response->assertStatus(200)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        '*' => [
-                            'id',
-                            'name',
-                            'code',
-                            'address',
-                            'phone',
-                            'timezone',
-                            'is_active',
-                            'users_count',
-                            'customers_count',
-                            'inventory_count'
-                        ]
-                    ]
-                ]);
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    '*' => [
+                        'id',
+                        'name',
+                        'code',
+                        'address',
+                        'phone',
+                        'timezone',
+                        'is_active',
+                        'users_count',
+                        'customers_count',
+                        'inventory_count',
+                    ],
+                ],
+            ]);
 
         $this->assertCount(2, $response->json('data'));
     }
@@ -126,23 +130,23 @@ class BranchManagementTest extends TestCase
         $response = $this->postJson('/api/v1/branches', $branchData);
 
         $response->assertStatus(201)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        'id',
-                        'name',
-                        'code',
-                        'address',
-                        'phone',
-                        'timezone',
-                        'is_active'
-                    ],
-                    'message'
-                ]);
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    'id',
+                    'name',
+                    'code',
+                    'address',
+                    'phone',
+                    'timezone',
+                    'is_active',
+                ],
+                'message',
+            ]);
 
         $this->assertDatabaseHas('branches', [
             'name' => 'New Branch',
-            'code' => 'NEW'
+            'code' => 'NEW',
         ]);
     }
 
@@ -163,10 +167,10 @@ class BranchManagementTest extends TestCase
         $response = $this->postJson('/api/v1/branches', $branchData);
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Only owners can create branches'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Only owners can create branches',
+            ]);
     }
 
     #[Test]
@@ -177,7 +181,7 @@ class BranchManagementTest extends TestCase
         $response = $this->postJson('/api/v1/branches', []);
 
         $response->assertStatus(422)
-                ->assertJsonValidationErrors(['name', 'code']);
+            ->assertJsonValidationErrors(['name', 'code']);
     }
 
     #[Test]
@@ -197,7 +201,7 @@ class BranchManagementTest extends TestCase
         $response = $this->postJson('/api/v1/branches', $branchData);
 
         $response->assertStatus(422)
-                ->assertJsonValidationErrors(['code']);
+            ->assertJsonValidationErrors(['code']);
     }
 
     #[Test]
@@ -208,13 +212,13 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson("/api/v1/branches/{$this->branch2->id}");
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'id' => $this->branch2->id,
-                        'name' => 'Downtown Branch'
-                    ]
-                ]);
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'id' => $this->branch2->id,
+                    'name' => 'Downtown Branch',
+                ],
+            ]);
     }
 
     #[Test]
@@ -225,10 +229,10 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson("/api/v1/branches/{$this->branch2->id}");
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'You do not have access to this branch'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'You do not have access to this branch',
+            ]);
     }
 
     #[Test]
@@ -246,19 +250,19 @@ class BranchManagementTest extends TestCase
         $response = $this->putJson("/api/v1/branches/{$this->branch1->id}", $updateData);
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'data' => [
-                        'name' => 'Updated Branch Name',
-                        'address' => 'Updated Address',
-                        'phone' => '9876543215',
-                        'is_active' => false,
-                    ]
-                ]);
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    'name' => 'Updated Branch Name',
+                    'address' => 'Updated Address',
+                    'phone' => '9876543215',
+                    'is_active' => false,
+                ],
+            ]);
 
         $this->assertDatabaseHas('branches', [
             'id' => $this->branch1->id,
-            'name' => 'Updated Branch Name'
+            'name' => 'Updated Branch Name',
         ]);
     }
 
@@ -274,10 +278,10 @@ class BranchManagementTest extends TestCase
         $response = $this->putJson("/api/v1/branches/{$this->branch1->id}", $updateData);
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Only owners can update branches'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Only owners can update branches',
+            ]);
     }
 
     #[Test]
@@ -298,13 +302,13 @@ class BranchManagementTest extends TestCase
         $response = $this->deleteJson("/api/v1/branches/{$emptyBranch->id}");
 
         $response->assertStatus(200)
-                ->assertJson([
-                    'success' => true,
-                    'message' => 'Branch deleted successfully'
-                ]);
+            ->assertJson([
+                'success' => true,
+                'message' => 'Branch deleted successfully',
+            ]);
 
         $this->assertDatabaseMissing('branches', [
-            'id' => $emptyBranch->id
+            'id' => $emptyBranch->id,
         ]);
     }
 
@@ -316,10 +320,10 @@ class BranchManagementTest extends TestCase
         $response = $this->deleteJson("/api/v1/branches/{$this->branch1->id}");
 
         $response->assertStatus(422)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Cannot delete branch with existing users. Please reassign users first.'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Cannot delete branch with existing users. Please reassign users first.',
+            ]);
     }
 
     #[Test]
@@ -341,10 +345,10 @@ class BranchManagementTest extends TestCase
         $response = $this->deleteJson("/api/v1/branches/{$this->branch2->id}");
 
         $response->assertStatus(422)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Cannot delete branch with existing customers. Please reassign customers first.'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Cannot delete branch with existing customers. Please reassign customers first.',
+            ]);
     }
 
     #[Test]
@@ -355,10 +359,10 @@ class BranchManagementTest extends TestCase
         $response = $this->deleteJson("/api/v1/branches/{$this->branch1->id}");
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Only owners can delete branches'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Only owners can delete branches',
+            ]);
     }
 
     #[Test]
@@ -369,18 +373,18 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson("/api/v1/branches/{$this->branch1->id}/statistics");
 
         $response->assertStatus(200)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        'users_count',
-                        'customers_count',
-                        'active_users_count',
-                        'active_customers_count',
-                        'inventory_items_count',
-                        'total_sales_today',
-                        'total_deliveries_today'
-                    ]
-                ]);
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    'users_count',
+                    'customers_count',
+                    'active_users_count',
+                    'active_customers_count',
+                    'inventory_items_count',
+                    'total_sales_today',
+                    'total_deliveries_today',
+                ],
+            ]);
     }
 
     #[Test]
@@ -391,10 +395,10 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson("/api/v1/branches/{$this->branch2->id}/statistics");
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'You do not have access to this branch'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'You do not have access to this branch',
+            ]);
     }
 
     #[Test]
@@ -403,25 +407,25 @@ class BranchManagementTest extends TestCase
         Sanctum::actingAs($this->owner);
 
         $response = $this->postJson('/api/v1/branches/switch', [
-            'branch_id' => $this->branch2->id
+            'branch_id' => $this->branch2->id,
         ]);
 
         $response->assertStatus(200)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        'user' => [
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    'user' => [
+                        'id',
+                        'name',
+                        'branch' => [
                             'id',
                             'name',
-                            'branch' => [
-                                'id',
-                                'name',
-                                'code'
-                            ]
+                            'code',
                         ],
-                        'message'
-                    ]
-                ]);
+                    ],
+                    'message',
+                ],
+            ]);
 
         // Verify user's branch was updated
         $this->owner->refresh();
@@ -434,14 +438,14 @@ class BranchManagementTest extends TestCase
         Sanctum::actingAs($this->manager);
 
         $response = $this->postJson('/api/v1/branches/switch', [
-            'branch_id' => $this->branch2->id
+            'branch_id' => $this->branch2->id,
         ]);
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Only owners can switch branches'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Only owners can switch branches',
+            ]);
     }
 
     #[Test]
@@ -452,18 +456,18 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson('/api/v1/branches/available');
 
         $response->assertStatus(200)
-                ->assertJsonStructure([
-                    'success',
-                    'data' => [
-                        '*' => [
-                            'id',
-                            'name',
-                            'code',
-                            'address',
-                            'phone'
-                        ]
-                    ]
-                ]);
+            ->assertJsonStructure([
+                'success',
+                'data' => [
+                    '*' => [
+                        'id',
+                        'name',
+                        'code',
+                        'address',
+                        'phone',
+                    ],
+                ],
+            ]);
 
         $this->assertCount(2, $response->json('data'));
     }
@@ -476,10 +480,10 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson('/api/v1/branches/available');
 
         $response->assertStatus(403)
-                ->assertJson([
-                    'success' => false,
-                    'message' => 'Only owners can view all branches'
-                ]);
+            ->assertJson([
+                'success' => false,
+                'message' => 'Only owners can view all branches',
+            ]);
     }
 
     #[Test]
@@ -488,11 +492,11 @@ class BranchManagementTest extends TestCase
         Sanctum::actingAs($this->owner);
 
         $response = $this->postJson('/api/v1/branches/switch', [
-            'branch_id' => 'invalid-uuid'
+            'branch_id' => 'invalid-uuid',
         ]);
 
         $response->assertStatus(422)
-                ->assertJsonValidationErrors(['branch_id']);
+            ->assertJsonValidationErrors(['branch_id']);
     }
 
     #[Test]
@@ -501,11 +505,11 @@ class BranchManagementTest extends TestCase
         Sanctum::actingAs($this->owner);
 
         $response = $this->postJson('/api/v1/branches/switch', [
-            'branch_id' => '00000000-0000-0000-0000-000000000000'
+            'branch_id' => '00000000-0000-0000-0000-000000000000',
         ]);
 
         $response->assertStatus(422)
-                ->assertJsonValidationErrors(['branch_id']);
+            ->assertJsonValidationErrors(['branch_id']);
     }
 
     #[Test]
@@ -537,7 +541,7 @@ class BranchManagementTest extends TestCase
         $response = $this->getJson("/api/v1/branches/{$this->branch1->id}/statistics");
 
         $response->assertStatus(200);
-        
+
         $data = $response->json('data');
         $this->assertEquals(2, $data['users_count']); // owner + manager
         $this->assertEquals(2, $data['customers_count']); // 2 customers

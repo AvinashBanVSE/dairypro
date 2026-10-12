@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
 use App\Models\Branch;
@@ -10,6 +12,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
@@ -19,10 +22,9 @@ use Tests\TestHelpers;
  * - N1: mobile delivery completion now records the customer ledger entry
  * - H1/M4: payments are cross-checked (customer <-> invoice <-> branch)
  * - H4: invoice payment locking + overpayment guard
- *
- * @group audit-fixes
- * @group phase2
  */
+#[Group('audit-fixes')]
+#[Group('phase2')]
 class AuditPhase2FixesTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;

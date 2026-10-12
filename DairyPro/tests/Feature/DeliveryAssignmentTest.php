@@ -1,34 +1,41 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
 use App\Models\Delivery;
+use App\Models\ProductVariant;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class DeliveryAssignmentTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $manager;
+
     protected User $deliveryStaff1;
+
     protected User $deliveryStaff2;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->manager = $this->createUser($this->branch, ['manager']);
         $this->deliveryStaff1 = $this->createUser($this->branch, ['delivery_staff'], ['name' => 'Staff 1']);
@@ -36,7 +43,7 @@ class DeliveryAssignmentTest extends TestCase
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->manager);
-        
+
         $this->actingAsUser($this->manager);
     }
 

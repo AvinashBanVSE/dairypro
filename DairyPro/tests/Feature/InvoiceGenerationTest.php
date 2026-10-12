@@ -1,39 +1,44 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\ProductVariant;
 use App\Models\Delivery;
+use App\Models\ProductVariant;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class InvoiceGenerationTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->customer = $this->createCustomer($this->branch);
         $this->product = $this->createProduct();
         $this->createPrice($this->product, $this->user);
-        
+
         $this->actingAsUser($this->user);
     }
 
@@ -258,11 +263,11 @@ class InvoiceGenerationTest extends TestCase
     {
         // This test verifies the scheduled job timing
         // Job should run on July 1 at 00:01 for June invoices
-        
+
         // Verify schedule configuration exists
         $this->artisan('schedule:list')
             ->expectsOutputToContain('invoices:generate-monthly');
-        
+
         // Note: Time format in schedule:list output may vary, so we don't assert specific time format
         // The actual schedule is configured in routes/console.php as monthlyOn(1, '00:01')
     }

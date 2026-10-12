@@ -1,32 +1,36 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Unit;
 
-use Tests\TestCase;
-use Tests\TestHelpers;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\ProductVariant;
-use App\Models\ProductPrice;
+use App\Models\User;
 use App\Services\Billing\PriceCalculatorService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
-use Carbon\Carbon;
+use Tests\TestCase;
+use Tests\TestHelpers;
 
 class PriceCalculatorServiceTest extends TestCase
 {
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $user;
+
     protected ProductVariant $product;
+
     protected PriceCalculatorService $priceService;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->artisan('migrate');
-        
+
         $this->branch = $this->createBranch();
         $this->user = $this->createUser($this->branch, ['manager']);
         $this->product = $this->createProduct();
@@ -59,7 +63,7 @@ class PriceCalculatorServiceTest extends TestCase
     {
         $today = Carbon::today();
         $futureDate = $today->clone()->addDays(14);
-        
+
         // Add first price (active today)
         $price1 = $this->priceService->addNewPrice(
             $this->product->id,
@@ -98,7 +102,7 @@ class PriceCalculatorServiceTest extends TestCase
     {
         $today = Carbon::today();
         $yesterday = $today->clone()->subDays(1);
-        
+
         // Price ₹60 active from today
         $this->priceService->addNewPrice(
             $this->product->id,
@@ -154,7 +158,7 @@ class PriceCalculatorServiceTest extends TestCase
         $date1 = Carbon::tomorrow();
         $date2 = $date1->clone()->addDays(14);
         $date3 = $date2->clone()->addDays(16);
-        
+
         // Add multiple prices
         $this->priceService->addNewPrice(
             $this->product->id,
@@ -198,7 +202,7 @@ class PriceCalculatorServiceTest extends TestCase
     public function retail_and_wholesale_prices_are_separate()
     {
         $today = Carbon::today();
-        
+
         // Add retail price
         $this->priceService->addNewPrice(
             $this->product->id,
@@ -233,7 +237,7 @@ class PriceCalculatorServiceTest extends TestCase
     {
         // This test verifies that if something fails, no partial data is saved
         // The service uses DB::beginTransaction() and DB::commit()
-        
+
         $futureDate = Carbon::tomorrow();
         try {
             // Add valid price
@@ -258,7 +262,7 @@ class PriceCalculatorServiceTest extends TestCase
     {
         $futureDate = Carbon::tomorrow();
         $pastDate = Carbon::yesterday();  // A date before the first price
-        
+
         // Add price effective tomorrow
         $this->priceService->addNewPrice(
             $this->product->id,

@@ -1,21 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests;
 
-use App\Models\User;
 use App\Models\Branch;
-use App\Models\Business;
-use App\Models\Customer;
 use App\Models\Brand;
+use App\Models\Business;
 use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
-use App\Models\ProductPrice;
-use App\Models\Subscription;
+use App\Models\Customer;
 use App\Models\Delivery;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
+use App\Models\ProductPrice;
+use App\Models\ProductVariant;
+use App\Models\Subcategory;
+use App\Models\Subscription;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 trait TestHelpers
 {
@@ -26,14 +28,14 @@ trait TestHelpers
     {
         // Ensure we have a business_id
         $businessId = $attributes['business_id'] ?? null;
-        if (!$businessId) {
+        if (! $businessId) {
             $businessId = DB::table('businesses')->insertGetId([
                 'id' => DB::raw('uuid_generate_v7()'),
-                'business_name' => 'Test Biz ' . rand(1000, 9999),
-                'business_code' => 'TBZ' . rand(100, 999),
+                'business_name' => 'Test Biz '.rand(1000, 9999),
+                'business_code' => 'TBZ'.rand(100, 999),
                 'contact_person' => 'Test Owner',
-                'email' => 'owner' . rand(1000, 9999) . '@test.com',
-                'phone' => '9999901' . rand(100, 999),
+                'email' => 'owner'.rand(1000, 9999).'@test.com',
+                'phone' => '9999901'.rand(100, 999),
                 'address' => '1 Test Street',
                 'business_type' => 'dairy',
                 'subscription_plan' => 'premium',
@@ -46,7 +48,7 @@ trait TestHelpers
 
         return Branch::create(array_merge([
             'name' => 'Test Branch',
-            'code' => 'TB' . rand(100, 999),
+            'code' => 'TB'.rand(100, 999),
             'address' => 'Test Address',
             'phone' => '9876543210',
             'timezone' => 'Asia/Kolkata',
@@ -64,8 +66,8 @@ trait TestHelpers
             'branch_id' => $branch->id,
             'business_id' => $branch->business_id,
             'name' => 'Test User',
-            'phone' => '9876' . rand(100000, 999999),
-            'email' => 'test' . rand(1000, 9999) . '@test.com',
+            'phone' => '9876'.rand(100000, 999999),
+            'email' => 'test'.rand(1000, 9999).'@test.com',
             'password' => bcrypt('password'),
             'is_active' => true,
         ], $attributes));
@@ -92,13 +94,13 @@ trait TestHelpers
     {
         // Ensure an authenticated user exists for history logging
         // Skip if using token-based auth (actingAsUser() already set Auth::setUser())
-        if (!Auth::id()) {
+        if (! Auth::id()) {
             $tempUser = User::create([
                 'branch_id' => $branch->id,
                 'business_id' => $branch->business_id,
                 'name' => 'Test History User',
-                'phone' => '99997' . rand(10000, 99999),
-                'email' => 'history' . rand(1000, 9999) . '@test.com',
+                'phone' => '99997'.rand(10000, 99999),
+                'email' => 'history'.rand(1000, 9999).'@test.com',
                 'password' => bcrypt('password'),
                 'is_active' => true,
             ]);
@@ -114,9 +116,9 @@ trait TestHelpers
         return Customer::create(array_merge([
             'branch_id' => $branch->id,
             'business_id' => $branch->business_id,
-            'customer_code' => 'CUST' . rand(1000, 9999),
+            'customer_code' => 'CUST'.rand(1000, 9999),
             'name' => 'Test Customer',
-            'phone' => '98765432' . rand(10, 99),
+            'phone' => '98765432'.rand(10, 99),
             'address' => 'Test Address, Mumbai',
             'customer_type' => 'retail',
             'is_active' => true,
@@ -133,13 +135,13 @@ trait TestHelpers
         $businessId = $branch->business_id;
 
         $brand = Brand::create([
-            'name' => 'Test Brand ' . rand(1000, 9999),
+            'name' => 'Test Brand '.rand(1000, 9999),
             'branch_id' => $branch->id,
             'business_id' => $businessId,
         ]);
 
         $category = Category::create([
-            'name' => 'Test Category ' . rand(1000, 9999),
+            'name' => 'Test Category '.rand(1000, 9999),
             'branch_id' => $branch->id,
             'business_id' => $businessId,
         ]);
@@ -153,18 +155,18 @@ trait TestHelpers
             'business_id' => $businessId,
             'created_at' => now(),
         ]);
-        
+
         $subcategory = Subcategory::create([
             'category_id' => $category->id,
             'name' => 'Test Subcategory',
             'branch_id' => $branch->id,
             'business_id' => $businessId,
         ]);
-        
+
         return ProductVariant::create(array_merge([
             'branch_id' => $branch->id,
             'subcategory_id' => $subcategory->id,
-            'sku' => 'SKU' . rand(10000, 99999),
+            'sku' => 'SKU'.rand(10000, 99999),
             'name' => 'Test Product',
             'packaging_type' => 'Poly Pack',
             'content_quantity' => 1.0,
@@ -182,6 +184,7 @@ trait TestHelpers
     {
         $branchId = $product->branch_id;
         $businessId = Branch::query()->find($branchId)?->business_id;
+
         return ProductPrice::create(array_merge([
             'branch_id' => $branchId,
             'product_variant_id' => $product->id,
@@ -205,7 +208,7 @@ trait TestHelpers
         $branchId = $customer->branch_id;
         $businessId = Branch::query()->find($branchId)?->business_id;
         // Determine a delivery slot to avoid unique constraint conflicts if not provided
-        if (!isset($attributes['delivery_slot'])) {
+        if (! isset($attributes['delivery_slot'])) {
             $exists = \App\Models\Subscription::where('customer_id', $customer->id)
                 ->where('product_variant_id', $product->id)
                 ->where('billing_type', $attributes['billing_type'] ?? 'postpaid')
@@ -248,6 +251,7 @@ trait TestHelpers
     {
         $branchId = $customer->branch_id;
         $businessId = Branch::query()->find($branchId)?->business_id;
+
         return Delivery::create(array_merge([
             'branch_id' => $branchId,
             'customer_id' => $customer->id,
@@ -269,19 +273,19 @@ trait TestHelpers
     {
         // Reload user from database without global scopes to ensure we have the correct ID
         $reloadedUser = User::withoutGlobalScopes()->find($user->id);
-        if (!$reloadedUser) {
+        if (! $reloadedUser) {
             throw new \Exception('User not found in database');
         }
-        
+
         // Ensure roles are loaded
         $reloadedUser->load('roles');
-        
+
         // Clear ALL tokens from database to avoid Sanctum authentication conflicts
         DB::table('personal_access_tokens')->delete();
-        
+
         $token = $reloadedUser->createToken('test-token')->plainTextToken;
-        $this->withHeader('Authorization', 'Bearer ' . $token);
-        
+        $this->withHeader('Authorization', 'Bearer '.$token);
+
         // Also set the auth guard so Auth::id() works for models/observers
         Auth::setUser($reloadedUser);
 
