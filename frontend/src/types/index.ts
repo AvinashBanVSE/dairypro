@@ -49,6 +49,8 @@ export interface BusinessFormData {
   address?: string
   business_type: 'dairy' | 'milk_delivery' | 'food_beverage' | 'other'
   subscription_plan: 'basic' | 'standard' | 'premium' | 'enterprise'
+  subscription_status?: 'trial' | 'active' | 'suspended' | 'cancelled'
+  is_active?: boolean
   trial_days?: number
 }
 

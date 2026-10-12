@@ -39,6 +39,7 @@ import SupplierMonthlyStatementDetailsPage from '@/pages/purchase/SupplierMonthl
 import PortalDashboard from '@/pages/portal/PortalDashboard'
 import BusinessCreatePage from '@/pages/portal/BusinessCreatePage'
 import BusinessDetailsPage from '@/pages/portal/BusinessDetailsPage'
+import BusinessEditPage from '@/pages/portal/BusinessEditPage'
 import BusinessOwnerCreatePage from '@/pages/portal/BusinessOwnerCreatePage'
 import SystemSettingsPage from '@/pages/portal/SystemSettingsPage'
 
@@ -272,6 +273,7 @@ function App() {
         <Route path="/portal/settings" element={<SystemSettingsPage />} />
         <Route path="/portal/businesses/create" element={<BusinessCreatePage />} />
         <Route path="/portal/businesses/:id" element={<BusinessDetailsPage />} />
+        <Route path="/portal/businesses/:id/edit" element={<BusinessEditPage />} />
         <Route path="/portal/businesses/:id/owners/create" element={<BusinessOwnerCreatePage />} />
         
         <Route path="/login" element={<Navigate to="/dashboard" replace />} />

@@ -46,10 +46,9 @@ class ApiService {
     // Response interceptor for error handling
     this.api.interceptors.response.use(
       (response: AxiosResponse<ApiResponse>) => {
-        // Show success message only on true success for non-GET requests
-        if (response.config.method !== 'get' && response.data?.success && response.data.message) {
-          toast.success(response.data.message)
-        }
+        // Success feedback is owned by the calling page (its onSuccess handler).
+        // The transport layer must not display toasts — that was the source of
+        // duplicate toasts (one here, one in the page).
         return response
       },
       (error) => {
@@ -73,8 +72,9 @@ class ApiService {
         const isExpectedError = url.includes('/deliveries/stats/summary') || 
                                url.includes('/subscriptions/') && url.includes('/resume')
 
-        // Don't show toast errors for expected API failures
-        if (!isExpectedError) {
+        // Don't show toast errors for expected API failures, or for blob
+        // (PDF) downloads — pages show contextual messages for those.
+        if (!isExpectedError && error.config?.responseType !== 'blob') {
           if (error.response?.status === 422) {
             // Validation errors
             const errors = error.response.data.errors
@@ -86,8 +86,8 @@ class ApiService {
           } else if (error.response?.data?.message) {
             // Other API errors
             toast.error(error.response.data.message)
-          } else if (error.message && !error.message.includes('Network Error')) {
-            // Network or other errors (but not network errors for expected failures)
+          } else if (error.message) {
+            // Network or other errors
             toast.error(error.message)
           }
         }

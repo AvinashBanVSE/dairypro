@@ -115,10 +115,12 @@ const BusinessDetailsPage: React.FC = () => {
           <p className="text-gray-600">Business Code: {business.business_code}</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm">
-            <Edit className="w-4 h-4 mr-2" />
-            Edit Business
-          </Button>
+          <Link to={`/portal/businesses/${business.id}/edit`}>
+            <Button variant="outline" size="sm">
+              <Edit className="w-4 h-4 mr-2" />
+              Edit Business
+            </Button>
+          </Link>
           <Link to={`/portal/businesses/${business.id}/owners/create`}>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
               <Users className="w-4 h-4 mr-2" />
@@ -286,10 +288,12 @@ const BusinessDetailsPage: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <Button variant="outline" className="w-full justify-start">
-                  <Edit className="w-4 h-4 mr-2" />
-                  Edit Business
-                </Button>
+                <Link to={`/portal/businesses/${business.id}/edit`}>
+                  <Button variant="outline" className="w-full justify-start">
+                    <Edit className="w-4 h-4 mr-2" />
+                    Edit Business
+                  </Button>
+                </Link>
                 <Link to={`/portal/businesses/${business.id}/owners/create`}>
                   <Button variant="outline" className="w-full justify-start">
                     <Users className="w-4 h-4 mr-2" />
