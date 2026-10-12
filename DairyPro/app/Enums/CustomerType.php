@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class CustomerType
 {
     public const RETAIL = 'retail';
+
     public const WHOLESALE = 'wholesale';
 
     /**
@@ -23,6 +26,6 @@ final class CustomerType
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

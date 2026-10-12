@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Branch extends Model
 {
@@ -42,7 +44,7 @@ class Branch extends Model
     {
         // Note: Branches are in the exempt list in PortalOwnerContextScope
         // Adding scope for consistency, though it won't filter branches table
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     /**

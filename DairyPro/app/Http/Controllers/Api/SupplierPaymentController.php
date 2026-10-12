@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\SupplierPaymentResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\SupplierPayment;
 use App\Services\Accounting\SupplierLedgerService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class SupplierPaymentController extends Controller
 {
@@ -56,8 +58,8 @@ class SupplierPaymentController extends Controller
         }
 
         $payments = $query->orderBy('payment_date', 'desc')
-                         ->orderBy('created_at', 'desc')
-                         ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             SupplierPaymentResource::collection($payments)->response()->getData(true)
@@ -71,7 +73,7 @@ class SupplierPaymentController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         $request->validate([
             'supplier_id' => 'required|uuid|exists:suppliers,id',
             'payment_date' => 'required|date',
@@ -103,7 +105,7 @@ class SupplierPaymentController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to record supplier payment: ' . $e->getMessage(),
+                'Failed to record supplier payment: '.$e->getMessage(),
                 400
             );
         }
@@ -156,7 +158,7 @@ class SupplierPaymentController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to delete supplier payment: ' . $e->getMessage(),
+                'Failed to delete supplier payment: '.$e->getMessage(),
                 400
             );
         }

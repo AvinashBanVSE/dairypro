@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Customer extends Model
 {
@@ -46,7 +48,7 @@ class Customer extends Model
      */
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     /**
@@ -136,6 +138,7 @@ class Customer extends Model
     {
         $debits = $this->ledgerEntries()->sum('debit_amount');
         $credits = $this->ledgerEntries()->sum('credit_amount');
+
         return $debits - $credits;
     }
 

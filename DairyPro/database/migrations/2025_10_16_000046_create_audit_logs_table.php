@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
      * Run the migrations.
-     * 
+     *
      * GROUP: Audit & Logging
      * TABLE: audit_logs (10 columns)
      * PURPOSE: System-wide audit trail
@@ -20,26 +22,26 @@ return new class extends Migration
         Schema::create('audit_logs', function (Blueprint $table) {
             // Primary key
             $table->uuid('id')->primary()->default(DB::raw('uuid_generate_v7()'));
-            
+
             // User reference
             $table->uuid('user_id')->nullable();
-            
+
             // Action details
             $table->string('action', 100);
             $table->string('entity_type', 50);
             $table->uuid('entity_id')->nullable();
-            
+
             // Change tracking
             $table->json('old_values')->nullable();
             $table->json('new_values')->nullable();
-            
+
             // Request tracking
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
-            
+
             // Timestamp
             $table->timestamp('created_at')->default(DB::raw('now()'));
-            
+
             // Indexes
             $table->index('user_id');
             $table->index(['entity_type', 'entity_id']);

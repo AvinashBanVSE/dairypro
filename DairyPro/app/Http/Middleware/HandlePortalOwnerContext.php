@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -10,7 +12,7 @@ class HandlePortalOwnerContext
 {
     /**
      * Handle an incoming request.
-     * 
+     *
      * Extract business and branch context from headers for portal owners
      * and store them in request attributes for use by controllers and scopes.
      *
@@ -20,16 +22,16 @@ class HandlePortalOwnerContext
     {
         $businessId = $request->header('X-Business-Context');
         $branchId = $request->header('X-Branch-Context');
-        
+
         // Store in request attributes for global access
         if ($businessId) {
             $request->attributes->set('portal_business_context', $businessId);
         }
-        
+
         if ($branchId) {
             $request->attributes->set('portal_branch_context', $branchId);
         }
-        
+
         return $next($request);
     }
 }

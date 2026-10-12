@@ -1,13 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class DeliveryStatus
 {
     public const PENDING = 'pending';
+
     public const ASSIGNED = 'assigned';
+
     public const DELIVERED = 'delivered';
+
     public const FAILED = 'failed';
+
     public const CANCELLED = 'cancelled';
 
     /**
@@ -29,7 +35,7 @@ final class DeliveryStatus
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 
     /**

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -18,10 +20,10 @@ class CheckUserBranch
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthenticated.'
+                'message' => 'Unauthenticated.',
             ], 401);
         }
 
@@ -37,12 +39,12 @@ class CheckUserBranch
             return response()->json([
                 'success' => false,
                 'message' => 'You do not have access to data from other branches.',
-                'error_code' => 'BRANCH_ACCESS_DENIED'
+                'error_code' => 'BRANCH_ACCESS_DENIED',
             ], 403);
         }
 
         // Automatically add user's branch_id to request for filtering
-        if (!$request->has('branch_id')) {
+        if (! $request->has('branch_id')) {
             $request->merge(['branch_id' => $user->branch_id]);
         }
 

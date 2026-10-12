@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Helpers;
 
 class NumberToWordsHelper
@@ -7,15 +9,15 @@ class NumberToWordsHelper
     private static $ones = [
         '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
         'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
-        'Seventeen', 'Eighteen', 'Nineteen'
+        'Seventeen', 'Eighteen', 'Nineteen',
     ];
 
     private static $tens = [
-        '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'
+        '', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety',
     ];
 
     private static $thousands = [
-        '', 'Thousand', 'Lakh', 'Crore'
+        '', 'Thousand', 'Lakh', 'Crore',
     ];
 
     public static function convert($number)
@@ -49,7 +51,7 @@ class NumberToWordsHelper
             if ($groups[$i] != 0) {
                 $result .= self::convertHundreds($groups[$i]);
                 if ($i > 0) {
-                    $result .= ' ' . $groupNames[$i] . ' ';
+                    $result .= ' '.$groupNames[$i].' ';
                 }
             }
         }
@@ -62,17 +64,17 @@ class NumberToWordsHelper
         $result = '';
 
         if ($number >= 100) {
-            $result .= self::$ones[intval($number / 100)] . ' Hundred ';
+            $result .= self::$ones[intval($number / 100)].' Hundred ';
             $number %= 100;
         }
 
         if ($number >= 20) {
-            $result .= self::$tens[intval($number / 10)] . ' ';
+            $result .= self::$tens[intval($number / 10)].' ';
             $number %= 10;
         }
 
         if ($number > 0) {
-            $result .= self::$ones[$number] . ' ';
+            $result .= self::$ones[$number].' ';
         }
 
         return trim($result);

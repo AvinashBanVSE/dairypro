@@ -1,23 +1,25 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\User;
-use App\Models\Business;
-use App\Models\Branch;
 use App\Jobs\PopulateBranchDataJob;
+use App\Models\Branch;
+use App\Models\Business;
+use App\Models\User;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Setup Multi-Tenant Test Data Command
- * 
+ *
  * This command orchestrates the complete setup of multi-tenant test data:
  * 1. Creates 3 businesses with unique codes
  * 2. Creates 2 branches per business (6 total)
  * 3. Creates 1 business owner per business (3 total)
  * 4. Dispatches worker jobs to populate each branch with data
- * 
+ *
  * Usage: php artisan test:multi-tenant-setup
  */
 class SetupMultiTenantTestData extends Command
@@ -39,6 +41,7 @@ class SetupMultiTenantTestData extends Command
     protected $description = 'Setup comprehensive multi-tenant test data with 3 businesses, 6 branches, and workers';
 
     protected array $businessesData = [];
+
     protected int $jobsDispatched = 0;
 
     /**
@@ -85,7 +88,7 @@ class SetupMultiTenantTestData extends Command
 
         $portalOwner = User::where('phone', '7507980750')->first();
 
-        if (!$portalOwner) {
+        if (! $portalOwner) {
             $portalOwner = User::create([
                 'name' => 'Portal Owner',
                 'phone' => '7507980750',
@@ -95,7 +98,7 @@ class SetupMultiTenantTestData extends Command
             ]);
 
             // Ensure portal_owner role exists
-            if (!Role::where('name', 'portal_owner')->exists()) {
+            if (! Role::where('name', 'portal_owner')->exists()) {
                 Role::create(['name' => 'portal_owner', 'guard_name' => 'web']);
             }
 
@@ -405,7 +408,7 @@ class SetupMultiTenantTestData extends Command
 
         $this->newLine();
         $this->info('🔄 Next Steps:');
-        if (!$this->option('sync')) {
+        if (! $this->option('sync')) {
             $this->line('  1. Process queue: php artisan queue:work');
             $this->line('  2. Monitor jobs: php artisan queue:monitor');
         }

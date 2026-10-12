@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Supplier extends Model
 {
@@ -44,9 +46,9 @@ class Supplier extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (Supplier $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -148,10 +150,10 @@ class Supplier extends Model
      */
     public function isWithinCreditLimit(): bool
     {
-        if (!$this->hasCreditTerms() || !$this->credit_limit) {
+        if (! $this->hasCreditTerms() || ! $this->credit_limit) {
             return true;
         }
-        
+
         return abs($this->current_balance) <= $this->credit_limit;
     }
 
@@ -170,6 +172,7 @@ class Supplier extends Model
     {
         $debits = $this->ledgerEntries()->sum('debit_amount');
         $credits = $this->ledgerEntries()->sum('credit_amount');
+
         return $debits - $credits;
     }
 
@@ -179,15 +182,15 @@ class Supplier extends Model
     public function getTotalPurchases($fromDate = null, $toDate = null): float
     {
         $query = $this->purchaseOrders();
-        
+
         if ($fromDate) {
             $query->where('order_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('order_date', '<=', $toDate);
         }
-        
+
         return (float) $query->sum('total_amount');
     }
 
@@ -197,15 +200,15 @@ class Supplier extends Model
     public function getTotalPayments($fromDate = null, $toDate = null): float
     {
         $query = $this->payments();
-        
+
         if ($fromDate) {
             $query->where('payment_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('payment_date', '<=', $toDate);
         }
-        
+
         return (float) $query->sum('amount');
     }
 }

@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockMovement extends Model
 {
@@ -37,9 +39,9 @@ class StockMovement extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (StockMovement $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -98,7 +100,7 @@ class StockMovement extends Model
 
     /**
      * Get content change for this movement
-     * 
+     *
      * @return float Content change based on package change
      */
     public function getContentChange(): float

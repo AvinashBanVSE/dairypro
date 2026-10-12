@@ -1,26 +1,28 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
-use Laravel\Sanctum\Sanctum;
-use Laravel\Sanctum\PersonalAccessToken;
-use Carbon\Carbon;
-use App\Models\User;
 use App\Models\Business;
 use App\Models\Customer;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Observers\CustomerObserver;
 use App\Observers\ProductVariantObserver;
-use App\Services\Billing\PriceCalculatorService;
-use App\Services\Delivery\DeliveryGeneratorService;
-use App\Services\Delivery\AutoAssignmentService;
-use App\Services\Inventory\StockMovementService;
 use App\Services\Accounting\LedgerService;
+use App\Services\Billing\PriceCalculatorService;
+use App\Services\Delivery\AutoAssignmentService;
+use App\Services\Delivery\DeliveryGeneratorService;
+use App\Services\Inventory\StockMovementService;
 use App\Services\Sales\POSService;
+use Carbon\Carbon;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -47,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
         // This ensures all Carbon date operations use Asia/Kolkata timezone
         date_default_timezone_set('Asia/Kolkata');
         Carbon::setLocale('en');
-        
+
         // Register model observers for audit trail
         Customer::observe(CustomerObserver::class);
         ProductVariant::observe(ProductVariantObserver::class);
@@ -66,7 +68,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Configure login rate limiting
         RateLimiter::for('login', function (Request $request) {
-            return Limit::perMinute(5)->by($request->input('phone') . '|' . $request->ip());
+            return Limit::perMinute(5)->by($request->input('phone').'|'.$request->ip());
         });
 
         // Customize Sanctum to include soft-deleted users during authentication

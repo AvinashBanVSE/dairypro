@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -10,7 +12,7 @@ class SanitizeInput
 {
     /**
      * Handle an incoming request.
-     * 
+     *
      * Sanitizes all input data to prevent XSS attacks by:
      * 1. Trimming whitespace from strings
      * 2. Stripping dangerous HTML/JavaScript tags
@@ -50,7 +52,7 @@ class SanitizeInput
 
     /**
      * Sanitize string data
-     * 
+     *
      * This method:
      * 1. Trims whitespace
      * 2. Strips dangerous tags (script, iframe, object, embed, etc.)

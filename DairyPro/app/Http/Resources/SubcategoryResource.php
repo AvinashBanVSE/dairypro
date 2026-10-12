@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -20,14 +22,14 @@ class SubcategoryResource extends JsonResource
             'name' => $this->name,
             'branch_id' => $this->branch_id,
             'business_id' => $this->business_id,
-            'branch' => $this->whenLoaded('branch', function() {
+            'branch' => $this->whenLoaded('branch', function () {
                 return [
                     'id' => $this->branch->id,
                     'name' => $this->branch->name,
                     'code' => $this->branch->code,
                 ];
             }),
-            'business' => $this->whenLoaded('business', function() {
+            'business' => $this->whenLoaded('business', function () {
                 return [
                     'id' => $this->business->id,
                     'business_name' => $this->business->business_name,

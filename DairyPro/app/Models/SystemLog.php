@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SystemLog extends Model
@@ -34,8 +36,11 @@ class SystemLog extends Model
      * Severity levels
      */
     const SEVERITY_INFO = 'info';
+
     const SEVERITY_WARNING = 'warning';
+
     const SEVERITY_ERROR = 'error';
+
     const SEVERITY_CRITICAL = 'critical';
 
     /**
@@ -92,7 +97,7 @@ class SystemLog extends Model
     public static function log(string $severity, string $action, string $message, array $context = []): void
     {
         $user = auth()->user();
-        
+
         self::create([
             'user_id' => $user?->id,
             'branch_id' => $user?->branch_id,
@@ -124,10 +129,10 @@ class SystemLog extends Model
      */
     public static function logAuth(string $action, string $userId, bool $success): void
     {
-        $message = $success ? 
-            "User authentication successful: $action" : 
+        $message = $success ?
+            "User authentication successful: $action" :
             "User authentication failed: $action";
-        
+
         self::create([
             'user_id' => $success ? $userId : null,
             'action' => "auth.$action",

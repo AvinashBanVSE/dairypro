@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Services\Delivery\DeliveryGeneratorService;
-use App\Models\Branch;
 use App\Helpers\DateHelper;
+use App\Models\Branch;
+use App\Services\Delivery\DeliveryGeneratorService;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 class GenerateEveningDeliveries extends Command
@@ -38,7 +40,7 @@ class GenerateEveningDeliveries extends Command
      */
     public function handle(): int
     {
-        $date = $this->argument('date') 
+        $date = $this->argument('date')
             ? DateHelper::parse($this->argument('date'))
             : DateHelper::today();
 
@@ -48,15 +50,15 @@ class GenerateEveningDeliveries extends Command
             // Generate evening slot deliveries for each active branch
             $totalCount = 0;
             $branches = Branch::where('is_active', true)->get();
-            
+
             foreach ($branches as $branch) {
                 $deliveries = $this->generator->generateForDate($date, 'evening', $branch->id);
                 $count = $deliveries->count();
                 $totalCount += $count;
-                
+
                 $this->info("✓ Created {$count} evening deliveries for branch: {$branch->name}");
             }
-            
+
             $this->info("✓ Total: {$totalCount} evening deliveries across all branches");
 
             // Log the generation
@@ -65,19 +67,19 @@ class GenerateEveningDeliveries extends Command
                 'slot' => 'evening',
                 'total_count' => $totalCount,
                 'branches_processed' => $branches->count(),
-                'generated_at' => now()->toDateTimeString()
+                'generated_at' => now()->toDateTimeString(),
             ]);
 
             return Command::SUCCESS;
 
         } catch (\Exception $e) {
             $this->error("✗ Failed to generate evening deliveries: {$e->getMessage()}");
-            
+
             Log::error('Evening delivery generation failed', [
                 'date' => $date->toDateString(),
                 'slot' => 'evening',
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return Command::FAILURE;

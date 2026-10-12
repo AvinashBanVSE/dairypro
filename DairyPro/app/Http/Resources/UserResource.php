@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -19,9 +21,9 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
-            'roles' => $this->whenLoaded('roles', fn() => $this->roles->pluck('role')->toArray()),
+            'roles' => $this->whenLoaded('roles', fn () => $this->roles->pluck('role')->toArray()),
             'branch' => new BranchResource($this->whenLoaded('branch')),
-            'business' => $this->whenLoaded('business', fn() => [
+            'business' => $this->whenLoaded('business', fn () => [
                 'id' => $this->business->id,
                 'business_name' => $this->business->business_name,
                 'slug' => $this->business->slug,

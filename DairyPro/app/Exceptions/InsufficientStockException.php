@@ -10,6 +10,4 @@ namespace App\Exceptions;
  * Controllers catch this and map it to a 400 response (business-rule failure)
  * instead of a generic 500.
  */
-class InsufficientStockException extends \Exception
-{
-}
+class InsufficientStockException extends \Exception {}

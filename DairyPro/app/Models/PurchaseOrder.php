@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class PurchaseOrder extends Model
 {
@@ -42,9 +44,9 @@ class PurchaseOrder extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (PurchaseOrder $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -162,7 +164,7 @@ class PurchaseOrder extends Model
      */
     public function canBeCancelled(): bool
     {
-        return !in_array($this->status, ['received', 'cancelled']);
+        return ! in_array($this->status, ['received', 'cancelled']);
     }
 
     /**
@@ -181,7 +183,7 @@ class PurchaseOrder extends Model
         if ($this->total_amount == 0) {
             return 0;
         }
-        
+
         return ($this->received_amount / $this->total_amount) * 100;
     }
 

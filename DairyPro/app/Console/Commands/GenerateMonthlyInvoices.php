@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
+use App\Helpers\DateHelper;
 use App\Models\Customer;
 use App\Services\Accounting\InvoiceGeneratorService;
-use App\Helpers\DateHelper;
+use Illuminate\Console\Command;
 
 class GenerateMonthlyInvoices extends Command
 {
     protected $signature = 'invoices:generate-monthly';
+
     protected $description = 'Generate monthly invoices for postpaid customers';
 
     public function __construct(

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -18,13 +20,13 @@ class SubscriptionResource extends JsonResource
         $totalContentQuantity = null;
         $contentUnit = null;
         $contentUnitShort = null;
-        
+
         if ($this->relationLoaded('productVariant') && $this->productVariant) {
             $totalContentQuantity = $this->package_quantity * $this->productVariant->content_quantity;
             $contentUnit = $this->productVariant->content_unit;
-            
+
             // Get short unit format
-            $contentUnitShort = match($contentUnit) {
+            $contentUnitShort = match ($contentUnit) {
                 'liter' => 'L',
                 'milliliter' => 'ML',
                 'kilogram' => 'KG',
@@ -32,7 +34,7 @@ class SubscriptionResource extends JsonResource
                 default => strtoupper($contentUnit),
             };
         }
-        
+
         return [
             'id' => $this->id,
             'customer_id' => $this->customer_id,
@@ -57,16 +59,16 @@ class SubscriptionResource extends JsonResource
             'paused_at' => $this->paused_at?->toIso8601String(),
             'paused_by' => $this->paused_by,
             'pause_reason' => $this->pause_reason,
-            
+
             // Calculated content fields for UX
             'total_content_quantity' => $totalContentQuantity,
             'content_unit' => $contentUnit,
             'content_unit_short' => $contentUnitShort,
-            
+
             // Dynamic fields (added by controller)
             'current_price' => $this->when(isset($this->current_price), $this->current_price),
             'status' => $this->when(isset($this->status), $this->status),
-            
+
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

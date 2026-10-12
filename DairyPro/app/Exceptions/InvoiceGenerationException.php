@@ -10,6 +10,4 @@ namespace App\Exceptions;
  *
  * Controllers catch this and map it to a 400 response instead of a generic 500.
  */
-class InvoiceGenerationException extends \Exception
-{
-}
+class InvoiceGenerationException extends \Exception {}

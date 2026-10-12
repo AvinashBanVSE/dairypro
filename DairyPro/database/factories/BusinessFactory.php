@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\Business;
@@ -13,8 +15,8 @@ class BusinessFactory extends Factory
     public function definition(): array
     {
         return [
-            'business_name' => $this->faker->company() . ' ' . strtoupper(Str::random(4)),
-            'business_code' => 'BUS' . strtoupper(Str::random(6)),
+            'business_name' => $this->faker->company().' '.strtoupper(Str::random(4)),
+            'business_code' => 'BUS'.strtoupper(Str::random(6)),
             'contact_person' => $this->faker->name(),
             'email' => $this->faker->unique()->safeEmail(),
             'phone' => $this->faker->numerify('9#########'),

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
 use App\Models\Branch;
@@ -14,7 +16,7 @@ class BranchFactory extends Factory
     {
         return [
             'business_id' => Business::factory(),
-            'name' => $this->faker->company() . ' Branch',
+            'name' => $this->faker->company().' Branch',
             'code' => strtoupper($this->faker->bothify('BR####')),
             'address' => $this->faker->address(),
             'phone' => $this->faker->numerify('9#########'),

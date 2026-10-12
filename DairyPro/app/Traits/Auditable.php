@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Traits;
 
 use App\Models\AuditLog;
@@ -7,9 +9,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Auditable Trait
- * 
+ *
  * Automatically logs all CRUD operations (Create, Update, Delete) for models that use this trait.
- * 
+ *
  * Usage:
  * - Add `use Auditable;` to any model that needs audit logging
  * - Optionally override `getAuditableAttributes()` to customize which attributes are logged
@@ -75,7 +77,7 @@ trait Auditable
                 }
             }
 
-            if (!empty($oldValues) || !empty($newValues)) {
+            if (! empty($oldValues) || ! empty($newValues)) {
                 AuditLog::logUpdate(
                     $this->getAuditEntityType(),
                     $this->getKey(),
@@ -137,7 +139,7 @@ trait Auditable
             $this->getAuditExcludedAttributes()
         );
 
-        return !in_array($attribute, $excludedAttributes);
+        return ! in_array($attribute, $excludedAttributes);
     }
 
     /**
@@ -158,4 +160,3 @@ trait Auditable
         return true;
     }
 }
-

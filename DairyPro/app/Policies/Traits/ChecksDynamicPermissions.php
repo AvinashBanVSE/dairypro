@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies\Traits;
 
 use App\Models\User;
@@ -9,18 +11,16 @@ trait ChecksDynamicPermissions
     /**
      * Check if user has permission through roles OR explicit permission grant
      * This combines static role-based permissions with dynamic database permissions
-     * 
+     *
      * Priority:
      * 1. Explicit DENIAL always wins (overrides everything)
      * 2. Explicit GRANT (user-specific permission)
      * 3. Role-based permission (static policy logic)
-     * 
-     * @param User $user
-     * @param string $resource Model name (e.g., 'product', 'invoice', 'subscription')
-     * @param string $action Action name (e.g., 'create', 'update', 'delete', 'view')
-     * @param array $allowedRoles Roles that have this permission by default
-     * @param callable|null $additionalCheck Optional additional business logic check
-     * @return bool
+     *
+     * @param  string  $resource  Model name (e.g., 'product', 'invoice', 'subscription')
+     * @param  string  $action  Action name (e.g., 'create', 'update', 'delete', 'view')
+     * @param  array  $allowedRoles  Roles that have this permission by default
+     * @param  callable|null  $additionalCheck  Optional additional business logic check
      */
     protected function checkPermission(
         User $user,
@@ -40,18 +40,19 @@ trait ChecksDynamicPermissions
             if ($additionalCheck !== null) {
                 return $additionalCheck($user);
             }
+
             return true;
         }
 
         // Step 3: Fall back to role-based permissions
-        if (!empty($allowedRoles)) {
+        if (! empty($allowedRoles)) {
             $hasRole = $user->hasAnyRole($allowedRoles);
-            
+
             // If user has the role, check additional business logic if provided
             if ($hasRole && $additionalCheck !== null) {
                 return $additionalCheck($user);
             }
-            
+
             return $hasRole;
         }
 
@@ -62,14 +63,12 @@ trait ChecksDynamicPermissions
     /**
      * Check if user can perform action on specific model instance
      * Includes branch-scoping logic
-     * 
-     * @param User $user
-     * @param mixed $model The model instance
-     * @param string $resource Model name
-     * @param string $action Action name
-     * @param array $allowedRoles Roles that have this permission
-     * @param bool $checkBranch Whether to enforce branch-level scoping
-     * @return bool
+     *
+     * @param  mixed  $model  The model instance
+     * @param  string  $resource  Model name
+     * @param  string  $action  Action name
+     * @param  array  $allowedRoles  Roles that have this permission
+     * @param  bool  $checkBranch  Whether to enforce branch-level scoping
      */
     protected function checkModelPermission(
         User $user,
@@ -87,7 +86,7 @@ trait ChecksDynamicPermissions
         // Step 2: Check for explicit permission grant
         if ($user->hasPermission($resource, $action)) {
             // Still enforce branch-level scoping for granted permissions (unless business owner)
-            if ($checkBranch && !$user->hasRole('business_owner') && !$user->hasRole('portal_owner')) {
+            if ($checkBranch && ! $user->hasRole('business_owner') && ! $user->hasRole('portal_owner')) {
                 if (isset($model->branch_id)) {
                     return $user->branch_id === $model->branch_id;
                 }
@@ -97,11 +96,12 @@ trait ChecksDynamicPermissions
                 && $model->business_id !== $user->business_id) {
                 return false;
             }
+
             return true;
         }
 
         // Step 3: Role-based check with branch scoping
-        if (!empty($allowedRoles) && $user->hasAnyRole($allowedRoles)) {
+        if (! empty($allowedRoles) && $user->hasAnyRole($allowedRoles)) {
             // Business Owner and Portal Owner can access all branches
             if ($user->hasRole('business_owner') || $user->hasRole('portal_owner')) {
                 // Audit C3: business owner is still limited to their own business.
@@ -109,6 +109,7 @@ trait ChecksDynamicPermissions
                     && $model->business_id !== $user->business_id) {
                     return false;
                 }
+
                 return true;
             }
 
@@ -126,15 +127,12 @@ trait ChecksDynamicPermissions
     /**
      * Get all available permissions for a resource
      * This can be used to populate permission management UI
-     * 
-     * @param string $resource
-     * @return array
      */
     protected function getAvailablePermissions(string $resource): array
     {
         $permissionMap = config("permissions.resources.{$resource}.actions", []);
 
-        return array_map(function($action) use ($resource, $permissionMap) {
+        return array_map(function ($action) use ($resource, $permissionMap) {
             return [
                 'resource' => $resource,
                 'action' => $action,
@@ -146,9 +144,6 @@ trait ChecksDynamicPermissions
 
     /**
      * Get human-readable label for an action
-     * 
-     * @param string $action
-     * @return string
      */
     private function getActionLabel(string $action): string
     {

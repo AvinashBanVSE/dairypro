@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use App\Helpers\DateHelper;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class CreateBackup extends Command
 {
     protected $signature = 'backup:create';
+
     protected $description = 'Create encrypted database backup';
 
     public function handle(): int
@@ -21,11 +23,11 @@ class CreateBackup extends Command
             $filename = "backup_{$timestamp}.sql";
             $gzFilename = "{$filename}.gz";
             $encryptedFilename = "{$gzFilename}.enc";
-            
+
             $backupPath = storage_path('app/backups');
-            
+
             // Create backups directory if it doesn't exist
-            if (!file_exists($backupPath)) {
+            if (! file_exists($backupPath)) {
                 mkdir($backupPath, 0755, true);
             }
 
@@ -57,6 +59,7 @@ class CreateBackup extends Command
 
             if ($returnCode !== 0) {
                 $this->error('Database dump failed');
+
                 return Command::FAILURE;
             }
 
@@ -64,9 +67,10 @@ class CreateBackup extends Command
 
             // Compress with gzip
             exec("gzip -c {$fullPath} > {$gzPath}", $output, $returnCode);
-            
+
             if ($returnCode !== 0) {
                 $this->error('Compression failed');
+
                 return Command::FAILURE;
             }
 
@@ -103,15 +107,15 @@ class CreateBackup extends Command
             return Command::SUCCESS;
 
         } catch (\Exception $e) {
-            $this->error('Backup failed: ' . $e->getMessage());
-            
+            $this->error('Backup failed: '.$e->getMessage());
+
             // Log the failure
             DB::table('system_logs')->insert([
                 'id' => DB::raw('uuid_generate_v7()'),
                 'action' => 'backup_failed',
                 'entity_type' => 'System',
                 'severity' => 'error',
-                'message' => 'Backup failed: ' . $e->getMessage(),
+                'message' => 'Backup failed: '.$e->getMessage(),
                 'created_at' => now(),
             ]);
 

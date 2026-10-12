@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Observers;
 
 use App\Models\ProductVariant;
@@ -47,9 +49,9 @@ class ProductVariantObserver
         }
 
         // Only log if there are actual changes
-        if (!empty($changedFields)) {
+        if (! empty($changedFields)) {
             $action = 'updated';
-            
+
             // Special case: if only is_active changed, mark as status_changed
             if (count($changedFields) === 1 && in_array('is_active', $changedFields)) {
                 $action = 'status_changed';
@@ -87,31 +89,31 @@ class ProductVariantObserver
     ): void {
         // Get current user
         $user = Auth::user();
-        
+
         // Get request data for IP and user agent
         $request = request();
-        
+
         // Normalize decimal fields for consistent formatting
         $decimalFields = ['content_quantity'];
-        
+
         if ($oldValues) {
             foreach ($decimalFields as $field) {
                 if (isset($oldValues[$field]) && $oldValues[$field] !== null) {
                     // Normalize to 3 decimal places
-                    $oldValues[$field] = number_format((float)$oldValues[$field], 3, '.', '');
+                    $oldValues[$field] = number_format((float) $oldValues[$field], 3, '.', '');
                 }
             }
         }
-        
+
         if ($newValues) {
             foreach ($decimalFields as $field) {
                 if (isset($newValues[$field]) && $newValues[$field] !== null) {
                     // Normalize to 3 decimal places
-                    $newValues[$field] = number_format((float)$newValues[$field], 3, '.', '');
+                    $newValues[$field] = number_format((float) $newValues[$field], 3, '.', '');
                 }
             }
         }
-        
+
         ProductVariantHistory::create([
             'product_variant_id' => $productVariant->id,
             'changed_by' => $user?->id,

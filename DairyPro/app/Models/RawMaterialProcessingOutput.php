@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RawMaterialProcessingOutput extends Model
@@ -63,7 +65,7 @@ class RawMaterialProcessingOutput extends Model
      */
     public function getConversionRateDisplay(): string
     {
-        return $this->conversion_rate . ' ' . $this->rawMaterialProcessing->raw_unit . ' per ' . $this->unit;
+        return $this->conversion_rate.' '.$this->rawMaterialProcessing->raw_unit.' per '.$this->unit;
     }
 
     /**

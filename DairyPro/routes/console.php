@@ -1,10 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Helpers\DateHelper;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
-use Carbon\Carbon;
-use App\Helpers\DateHelper;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -156,66 +157,66 @@ Schedule::command('subscriptions:auto-renew')
 
 Artisan::command('dairy:generate-deliveries {date?}', function ($date = null) {
     $targetDate = $date ? DateHelper::parse($date) : DateHelper::tomorrow();
-    
+
     $this->info("Generating deliveries for: {$targetDate->toDateString()} (IST)");
-    
+
     // Use the delivery generator service directly
     $generator = app(\App\Services\Delivery\DeliveryGeneratorService::class);
     $assigner = app(\App\Services\Delivery\AutoAssignmentService::class);
-    
+
     $deliveries = $generator->generateForDate($targetDate);
-    
+
     $morning = $deliveries->where('delivery_slot', 'morning')->count();
     $evening = $deliveries->where('delivery_slot', 'evening')->count();
-    
+
     $this->info("Created {$deliveries->count()} deliveries");
     $this->info("Morning: {$morning}");
     $this->info("Evening: {$evening}");
-    
+
     // Auto-assign the generated deliveries
-    $this->info("Auto-assigning deliveries...");
+    $this->info('Auto-assigning deliveries...');
     $assigned = $assigner->assignPendingDeliveries($targetDate);
     $this->info("Auto-assigned {$assigned} deliveries");
-    
+
     $this->info('Delivery generation completed!');
 })->purpose('Manually generate deliveries for a specific date');
 
 Artisan::command('dairy:generate-invoices {month?}', function ($month = null) {
     $billingMonth = $month ? DateHelper::parse($month) : DateHelper::now()->subMonth();
-    
+
     $this->info("Generating invoices for: {$billingMonth->format('Y-m')} (IST)");
-    
+
     // Call the command directly
     $this->call('invoices:generate-monthly');
-    
+
     $this->info('Invoice generation completed!');
 })->purpose('Manually generate invoices for a specific month');
 
 Artisan::command('dairy:check-stock-alerts {date?}', function ($date = null) {
     $alertDate = $date ? DateHelper::parse($date) : DateHelper::tomorrow();
-    
+
     $this->info("Processing stock alerts for: {$alertDate->toDateString()} (IST)");
-    
+
     // Call the command directly
     $this->call('stock:check-next-day-alert');
-    
+
     $this->info('Stock alerts processing completed!');
 })->purpose('Manually process stock alerts for a specific date');
 
 Artisan::command('dairy:activate-prices', function () {
-    $this->info("Activating scheduled prices...");
-    
+    $this->info('Activating scheduled prices...');
+
     // Call the command directly
     $this->call('prices:activate-scheduled');
-    
+
     $this->info('Price activation completed!');
 })->purpose('Manually activate scheduled prices that are effective today');
 
 Artisan::command('dairy:auto-renew-subscriptions', function () {
-    $this->info("Processing auto-renewal for subscriptions...");
-    
+    $this->info('Processing auto-renewal for subscriptions...');
+
     // Call the command directly
     $this->call('subscriptions:auto-renew');
-    
+
     $this->info('Auto-renewal processing completed!');
 })->purpose('Manually process auto-renewal for expired subscriptions with auto_renew enabled');

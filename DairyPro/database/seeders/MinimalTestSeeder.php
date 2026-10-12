@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
-use App\Models\Business;
 use App\Models\Branch;
+use App\Models\Business;
 use App\Models\User;
 use App\Models\UserRole;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class MinimalTestSeeder extends Seeder
 {
@@ -17,9 +19,9 @@ class MinimalTestSeeder extends Seeder
     public function run(): void
     {
         $this->command->info('🌱 Minimal Test Data Seeding...');
-        
+
         $passwordHash = Hash::make('password');
-        
+
         // Create Business
         $businessA = Business::create([
             'business_name' => 'Test Dairy Co',
@@ -27,9 +29,9 @@ class MinimalTestSeeder extends Seeder
             'phone' => '9999900011',
             'is_active' => true,
         ]);
-        
+
         $this->command->info('✅ Created business');
-        
+
         // Create Branch
         $branchA1 = Branch::create([
             'business_id' => $businessA->id,
@@ -38,23 +40,23 @@ class MinimalTestSeeder extends Seeder
             'phone' => '9999900101',
             'is_active' => true,
         ]);
-        
+
         $this->command->info('✅ Created branch');
-        
+
         // Update portal owner
-        $portalOwner = User::whereHas('roles', function($q) {
+        $portalOwner = User::whereHas('roles', function ($q) {
             $q->where('role', 'portal_owner');
         })->first();
-        
+
         if ($portalOwner) {
             $portalOwner->update([
                 'phone' => '9999900001',
                 'password' => $passwordHash,
-                'name' => 'Portal Owner (Test)'
+                'name' => 'Portal Owner (Test)',
             ]);
             $this->command->info("✅ Updated portal owner: {$portalOwner->email}");
         }
-        
+
         // Create Business Owner
         $businessOwner = User::create([
             'name' => 'Business Owner',
@@ -65,9 +67,9 @@ class MinimalTestSeeder extends Seeder
             'branch_id' => $branchA1->id,
             'is_active' => true,
         ]);
-        
+
         UserRole::create(['user_id' => $businessOwner->id, 'role' => 'business_owner']);
-        
+
         // Create Manager
         $manager = User::create([
             'name' => 'Branch Manager',
@@ -78,11 +80,11 @@ class MinimalTestSeeder extends Seeder
             'branch_id' => $branchA1->id,
             'is_active' => true,
         ]);
-        
+
         UserRole::create(['user_id' => $manager->id, 'role' => 'manager']);
-        
+
         $this->command->info('✅ Created users');
-        
+
         $this->command->info('');
         $this->command->info('🎉 ===== MINIMAL TEST DATA COMPLETE ===== 🎉');
         $this->command->info('');

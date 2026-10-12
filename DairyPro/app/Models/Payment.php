@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Payment extends Model
 {
@@ -33,8 +35,8 @@ class Payment extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
-        
+        static::addGlobalScope(new PortalOwnerContextScope);
+
         // business_id must be explicitly set by controllers
         // This ensures proper multi-tenancy enforcement at the application layer
     }

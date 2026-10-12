@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SupplierLedger extends Model
 {
@@ -40,9 +42,9 @@ class SupplierLedger extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (SupplierLedger $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -120,7 +122,7 @@ class SupplierLedger extends Model
      */
     public function getTransactionTypeDescription(): string
     {
-        return match($this->transaction_type) {
+        return match ($this->transaction_type) {
             'purchase' => 'Purchase',
             'payment' => 'Payment',
             'advance' => 'Advance Payment',
@@ -136,7 +138,7 @@ class SupplierLedger extends Model
      */
     public function getReferenceTypeDescription(): string
     {
-        return match($this->reference_type) {
+        return match ($this->reference_type) {
             'purchase_order' => 'Purchase Order',
             'goods_receipt' => 'Goods Receipt',
             'payment' => 'Payment',

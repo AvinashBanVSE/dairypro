@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductPrice extends Model
 {
@@ -14,9 +16,9 @@ class ProductPrice extends Model
     protected $fillable = [
         'business_id',
         'branch_id',
-        'product_variant_id', 'price_type', 'price', 
-        'effective_from', 'effective_to', 'status', 'auto_closed', 
-        'closed_by', 'created_by'
+        'product_variant_id', 'price_type', 'price',
+        'effective_from', 'effective_to', 'status', 'auto_closed',
+        'closed_by', 'created_by',
     ];
 
     protected $casts = [
@@ -36,7 +38,7 @@ class ProductPrice extends Model
      */
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     public $timestamps = false;

@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
      * Run the migrations.
-     * 
+     *
      * GROUP: Supplier Management
      * TABLE: supplier_payments (13 columns)
      * PURPOSE: Individual supplier payment transactions
@@ -20,14 +22,14 @@ return new class extends Migration
         Schema::create('supplier_payments', function (Blueprint $table) {
             // Primary key
             $table->uuid('id')->primary()->default(DB::raw('uuid_generate_v7()'));
-            
+
             // Multi-tenancy
             $table->uuid('branch_id');
             $table->uuid('business_id');
-            
+
             // References
             $table->uuid('supplier_id');
-            
+
             // Payment details
             $table->string('payment_number', 255);
             $table->date('payment_date');
@@ -35,17 +37,17 @@ return new class extends Migration
             $table->string('payment_method', 255);
             $table->string('reference_number', 255)->nullable();
             $table->text('notes')->nullable();
-            
+
             // Tracking
             $table->uuid('recorded_by');
-            
+
             // Timestamps
             $table->timestamp('created_at')->nullable();
             $table->timestamp('updated_at')->nullable();
-            
+
             // Unique constraint
             $table->unique('payment_number');
-            
+
             // Indexes
             $table->index(['supplier_id', 'payment_date']);
             $table->index('payment_date');

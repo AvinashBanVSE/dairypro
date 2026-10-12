@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class DeliverySlot
 {
     public const MORNING = 'morning';
+
     public const EVENING = 'evening';
+
     public const BOTH = 'both';
 
     /**
@@ -25,6 +29,6 @@ final class DeliverySlot
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

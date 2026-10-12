@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Services\Delivery\DeliveryGeneratorService;
 use App\Helpers\DateHelper;
+use App\Services\Delivery\DeliveryGeneratorService;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 class GenerateMorningDeliveries extends Command
@@ -37,7 +39,7 @@ class GenerateMorningDeliveries extends Command
      */
     public function handle(): int
     {
-        $date = $this->argument('date') 
+        $date = $this->argument('date')
             ? DateHelper::parse($this->argument('date'))
             : DateHelper::today();
 
@@ -48,7 +50,7 @@ class GenerateMorningDeliveries extends Command
             $deliveries = $this->generator->generateForDate($date, 'morning');
 
             $count = $deliveries->count();
-            
+
             $this->info("✓ Created {$count} morning deliveries");
 
             // Log the generation
@@ -56,19 +58,19 @@ class GenerateMorningDeliveries extends Command
                 'date' => $date->toDateString(),
                 'slot' => 'morning',
                 'count' => $count,
-                'generated_at' => now()->toDateTimeString()
+                'generated_at' => now()->toDateTimeString(),
             ]);
 
             return Command::SUCCESS;
 
         } catch (\Exception $e) {
             $this->error("✗ Failed to generate morning deliveries: {$e->getMessage()}");
-            
+
             Log::error('Morning delivery generation failed', [
                 'date' => $date->toDateString(),
                 'slot' => 'morning',
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return Command::FAILURE;

@@ -1,21 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\Invoice;
+use App\Models\User;
 
 /**
  * InvoicePolicy - Authorization for monthly customer invoices
- * 
+ *
  * Invoices aggregate monthly deliveries and generate customer billing.
  * Core financial document requiring strict access control.
- * 
+ *
  * Authorization: Accountants and managers control invoice lifecycle.
  * Status-Based: Paid/cancelled invoices cannot be modified.
  * Multi-Tenancy: Branch-scoped, filtered by business_id.
- * 
- * @package App\Policies
+ *
  * @see App\Models\Invoice
  * @see App\Services\Billing\InvoiceGeneratorService
  */

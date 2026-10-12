@@ -1,21 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\CounterSale;
+use App\Models\User;
 
 /**
  * CounterSalePolicy - Authorization for direct counter/walk-in sales
- * 
+ *
  * Counter sales represent immediate cash/card transactions at branch counter.
  * Critical for daily revenue and inventory management.
- * 
+ *
  * Authorization: Counter staff can create/view own sales, managers oversee all branch sales.
  * Multi-Tenancy: Branch-scoped via branch_id, staff-scoped via sold_by.
  * Payment Processing: Only unpaid sales can be modified, managers can void completed sales.
- * 
- * @package App\Policies
+ *
  * @see App\Models\CounterSale
  * @see App\Services\POS\POSService
  */

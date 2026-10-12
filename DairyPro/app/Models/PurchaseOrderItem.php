@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -55,7 +57,7 @@ class PurchaseOrderItem extends Model
      */
     public function isBrandedProduct(): bool
     {
-        return !is_null($this->product_variant_id);
+        return ! is_null($this->product_variant_id);
     }
 
     /**
@@ -63,7 +65,7 @@ class PurchaseOrderItem extends Model
      */
     public function isRawMaterial(): bool
     {
-        return !is_null($this->raw_material_type);
+        return ! is_null($this->raw_material_type);
     }
 
     /**
@@ -106,7 +108,7 @@ class PurchaseOrderItem extends Model
         if ($this->quantity_ordered == 0) {
             return 0;
         }
-        
+
         return ($this->quantity_received / $this->quantity_ordered) * 100;
     }
 
@@ -134,9 +136,9 @@ class PurchaseOrderItem extends Model
         if ($this->isBrandedProduct()) {
             return 'Branded Product';
         } elseif ($this->isRawMaterial()) {
-            return 'Raw Material: ' . ucfirst(str_replace('_', ' ', $this->raw_material_type));
+            return 'Raw Material: '.ucfirst(str_replace('_', ' ', $this->raw_material_type));
         }
-        
+
         return 'Other';
     }
 
@@ -148,7 +150,7 @@ class PurchaseOrderItem extends Model
         if ($this->isBrandedProduct() && $this->productVariant) {
             return $this->productVariant->name;
         }
-        
+
         return $this->item_description;
     }
 }

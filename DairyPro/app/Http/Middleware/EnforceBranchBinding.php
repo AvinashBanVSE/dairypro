@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
-use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnforceBranchBinding
@@ -34,10 +36,10 @@ class EnforceBranchBinding
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthenticated.'
+                'message' => 'Unauthenticated.',
             ], 401);
         }
 
@@ -48,22 +50,22 @@ class EnforceBranchBinding
         }
 
         // For branch staff, validate branch access
-        if (!$user->branch_id) {
+        if (! $user->branch_id) {
             return response()->json([
                 'success' => false,
                 'message' => 'User not assigned to any branch.',
-                'error_code' => 'NO_BRANCH_ASSIGNED'
+                'error_code' => 'NO_BRANCH_ASSIGNED',
             ], 403);
         }
 
         // Validate all route model bindings
         foreach ($request->route()->parameters() as $key => $model) {
             if ($this->shouldValidateModel($key, $model)) {
-                if (!$this->validateModelBranch($model, $user->branch_id)) {
+                if (! $this->validateModelBranch($model, $user->branch_id)) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Access denied: Resource belongs to different branch.',
-                        'error_code' => 'BRANCH_ACCESS_DENIED'
+                        'error_code' => 'BRANCH_ACCESS_DENIED',
                     ], 403);
                 }
             }
@@ -77,12 +79,13 @@ class EnforceBranchBinding
      */
     protected function shouldValidateModel(string $key, mixed $model): bool
     {
-        if (!is_object($model) || !($model instanceof Model)) {
+        if (! is_object($model) || ! ($model instanceof Model)) {
             return false;
         }
 
         $modelClass = get_class($model);
-        return in_array($modelClass, $this->branchModels) || 
+
+        return in_array($modelClass, $this->branchModels) ||
                in_array($key, array_keys($this->branchModels));
     }
 
@@ -103,6 +106,7 @@ class EnforceBranchBinding
 
         if (method_exists($model, 'branch')) {
             $branch = $model->branch;
+
             return $branch && $branch->id === $userBranchId;
         }
 
@@ -112,7 +116,7 @@ class EnforceBranchBinding
             'model' => get_class($model),
             'model_id' => $model->id ?? 'unknown',
             'user_branch' => $userBranchId,
-            'user_id' => request()->user()->id ?? 'unknown'
+            'user_id' => request()->user()->id ?? 'unknown',
         ]);
 
         return false; // Changed from true to false - deny access when uncertain

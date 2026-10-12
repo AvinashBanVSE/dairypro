@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Carbon\Carbon;
 
 class QuickTestSeeder extends Seeder
 {
@@ -18,11 +20,11 @@ class QuickTestSeeder extends Seeder
 
             // 1) Update existing portal owner
             $portalOwner = DB::table('users')
-                ->whereExists(function($q){
+                ->whereExists(function ($q) {
                     $q->select(DB::raw(1))
-                      ->from('user_roles')
-                      ->whereRaw('user_roles.user_id = users.id')
-                      ->where('user_roles.role', 'portal_owner');
+                        ->from('user_roles')
+                        ->whereRaw('user_roles.user_id = users.id')
+                        ->where('user_roles.role', 'portal_owner');
                 })->first();
             if ($portalOwner) {
                 DB::table('users')->where('id', $portalOwner->id)->update([
@@ -201,15 +203,15 @@ class QuickTestSeeder extends Seeder
 
             // 5) Customers
             $customers = [];
-            for ($i=1; $i<=8; $i++) {
+            for ($i = 1; $i <= 8; $i++) {
                 $customers[] = DB::table('customers')->insertGetId([
                     'id' => DB::raw('uuid_generate_v7()'),
                     'branch_id' => $branchA1,
-                    'customer_code' => 'CUST-' . str_pad($i, 5, '0', STR_PAD_LEFT),
-                    'name' => 'Customer ' . $i,
-                    'phone' => '99998' . str_pad($i, 5, '0', STR_PAD_LEFT),
+                    'customer_code' => 'CUST-'.str_pad($i, 5, '0', STR_PAD_LEFT),
+                    'name' => 'Customer '.$i,
+                    'phone' => '99998'.str_pad($i, 5, '0', STR_PAD_LEFT),
                     'alternate_phone' => null,
-                    'address' => 'Address ' . $i,
+                    'address' => 'Address '.$i,
                     'customer_type' => $i % 3 === 0 ? 'wholesale' : 'retail',
                     'current_balance' => 0,
                     'is_active' => true,
@@ -220,7 +222,7 @@ class QuickTestSeeder extends Seeder
             }
 
             // 6) Inventory
-            foreach ([$p1,$p2] as $pid) {
+            foreach ([$p1, $p2] as $pid) {
                 DB::table('inventory')->insert([
                     'id' => DB::raw('uuid_generate_v7()'),
                     'branch_id' => $branchA1,
@@ -233,18 +235,18 @@ class QuickTestSeeder extends Seeder
 
             // 7) Subscriptions & Deliveries
             $subs = [];
-            for ($i=0; $i<3; $i++) {
+            for ($i = 0; $i < 3; $i++) {
                 $subs[] = DB::table('subscriptions')->insertGetId([
                     'id' => DB::raw('uuid_generate_v7()'),
                     'branch_id' => $branchA1,
                     'customer_id' => $customers[$i],
-                    'product_variant_id' => [$p1,$p2][$i%2],
-                    'package_quantity' => [1,2,3][array_rand([0,1,2])],
+                    'product_variant_id' => [$p1, $p2][$i % 2],
+                    'package_quantity' => [1, 2, 3][array_rand([0, 1, 2])],
                     'billing_type' => 'monthly',
                     'delivery_schedule_type' => 'custom',
                     'price_type' => 'retail',
                     'delivery_slot' => 'morning',
-                    'delivery_days' => json_encode(['mon','wed','fri']),
+                    'delivery_days' => json_encode(['mon', 'wed', 'fri']),
                     'excluded_dates' => json_encode([]),
                     'start_date' => Carbon::now()->subDays(15)->format('Y-m-d'),
                     'end_date' => null,
@@ -262,21 +264,22 @@ class QuickTestSeeder extends Seeder
                 ], 'id');
             }
 
-            $getRetailPrice = function($productId) use ($branchA1) {
+            $getRetailPrice = function ($productId) use ($branchA1) {
                 $row = DB::table('product_prices')
                     ->where('product_variant_id', $productId)
                     ->where('branch_id', $branchA1)
                     ->where('price_type', 'retail')
                     ->orderByDesc('effective_from')
                     ->first();
+
                 return $row?->price ?? 50.00;
             };
 
-            $statuses = ['pending','assigned','in_transit','delivered','failed','cancelled'];
-            for ($i=0; $i<12; $i++) {
-                $prodId = [$p1,$p2][$i%2];
+            $statuses = ['pending', 'assigned', 'in_transit', 'delivered', 'failed', 'cancelled'];
+            for ($i = 0; $i < 12; $i++) {
+                $prodId = [$p1, $p2][$i % 2];
                 $custId = $customers[$i % count($customers)];
-                $qty = [1,2,3][array_rand([0,1,2])];
+                $qty = [1, 2, 3][array_rand([0, 1, 2])];
                 $unitPrice = $getRetailPrice($prodId);
                 $status = $statuses[$i % count($statuses)];
                 DB::table('deliveries')->insert([
@@ -290,8 +293,8 @@ class QuickTestSeeder extends Seeder
                     'delivered_package_count' => in_array($status, ['delivered']) ? $qty : null,
                     'unit_price' => $unitPrice,
                     'total_amount' => round($unitPrice * $qty, 2),
-                    'delivery_date' => Carbon::now()->subDays(rand(0,7))->format('Y-m-d'),
-                    'delivery_slot' => rand(0,1) ? 'morning' : 'evening',
+                    'delivery_date' => Carbon::now()->subDays(rand(0, 7))->format('Y-m-d'),
+                    'delivery_slot' => rand(0, 1) ? 'morning' : 'evening',
                     'assigned_to' => null,
                     'assigned_at' => null,
                     'status' => $status,
@@ -310,7 +313,7 @@ class QuickTestSeeder extends Seeder
             $this->command->info('=== QuickTestSeeder: DONE ===');
         } catch (\Throwable $e) {
             DB::rollBack();
-            $this->command->error('Seeder failed: ' . $e->getMessage());
+            $this->command->error('Seeder failed: '.$e->getMessage());
             throw $e;
         }
     }

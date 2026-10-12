@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class RawMaterialProcessing extends Model
 {
@@ -40,9 +42,9 @@ class RawMaterialProcessing extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (RawMaterialProcessing $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -127,7 +129,7 @@ class RawMaterialProcessing extends Model
         if ($this->raw_quantity == 0) {
             return 0;
         }
-        
+
         return (($this->raw_quantity - $this->wastage_quantity) / $this->raw_quantity) * 100;
     }
 
@@ -174,7 +176,7 @@ class RawMaterialProcessing extends Model
         if ($this->raw_quantity == 0) {
             return 0;
         }
-        
+
         return ($this->wastage_quantity / $this->raw_quantity) * 100;
     }
 

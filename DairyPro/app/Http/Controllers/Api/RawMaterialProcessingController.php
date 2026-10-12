@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -7,8 +9,8 @@ use App\Http\Traits\ApiResponse;
 use App\Models\RawMaterialProcessing;
 use App\Services\Purchase\RawMaterialProcessingService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class RawMaterialProcessingController extends Controller
 {
@@ -50,8 +52,8 @@ class RawMaterialProcessingController extends Controller
         }
 
         $processings = $query->orderBy('processing_date', 'desc')
-                            ->orderBy('created_at', 'desc')
-                            ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse($processings);
     }
@@ -63,7 +65,7 @@ class RawMaterialProcessingController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         $request->validate([
             'goods_receipt_id' => 'required|uuid|exists:goods_receipts,id',
             'raw_material_type' => 'required|string|max:100',
@@ -87,7 +89,7 @@ class RawMaterialProcessingController extends Controller
 
         // Validate processing data
         $validationErrors = $this->rawMaterialProcessingService->validateProcessingData($request->all());
-        if (!empty($validationErrors)) {
+        if (! empty($validationErrors)) {
             return $this->errorResponse('Validation failed', 400, ['errors' => $validationErrors]);
         }
 
@@ -114,7 +116,7 @@ class RawMaterialProcessingController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to create raw material processing: ' . $e->getMessage(),
+                'Failed to create raw material processing: '.$e->getMessage(),
                 400
             );
         }

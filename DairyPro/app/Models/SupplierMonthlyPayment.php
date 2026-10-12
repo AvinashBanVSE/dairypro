@@ -1,11 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SupplierMonthlyPayment extends Model
 {
@@ -34,9 +36,9 @@ class SupplierMonthlyPayment extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (SupplierMonthlyPayment $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -90,7 +92,7 @@ class SupplierMonthlyPayment extends Model
      */
     public function getPaymentMethodDescription(): string
     {
-        return match($this->payment_method) {
+        return match ($this->payment_method) {
             'cash' => 'Cash',
             'upi' => 'UPI',
             'card' => 'Card',
@@ -105,7 +107,7 @@ class SupplierMonthlyPayment extends Model
      */
     public function getPaymentMethodBadgeColor(): string
     {
-        return match($this->payment_method) {
+        return match ($this->payment_method) {
             'cash' => 'bg-green-100 text-green-800',
             'upi' => 'bg-blue-100 text-blue-800',
             'card' => 'bg-purple-100 text-purple-800',

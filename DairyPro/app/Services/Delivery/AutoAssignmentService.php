@@ -1,51 +1,51 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Delivery;
 
 use App\Models\Delivery;
 use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * AutoAssignmentService - Intelligent delivery staff assignment
- * 
+ *
  * Automates delivery assignment to staff with preference tracking and load balancing.
  * Ensures consistent customer-staff relationships and equitable workload distribution.
- * 
+ *
  * Assignment Algorithm:
  * 1. Check customer history - assign to same staff if possible
  * 2. If new customer, find staff with lowest delivery count for the day
  * 3. Group deliveries by delivery_group_id
  * 4. Assign all items in group to same staff member
  * 5. Update delivery status from 'pending' to 'assigned'
- * 
+ *
  * Customer Preference:
  * - Prioritizes assigning same staff member to returning customers
  * - Builds customer-staff relationship
  * - Validates staff is still active and in same branch
- * 
+ *
  * Load Balancing:
  * - Counts deliveries per staff per day
  * - Assigns to staff with fewest deliveries
  * - Ensures fair workload distribution
- * 
+ *
  * Group Consistency:
  * - All deliveries with same delivery_group_id assigned to same person
  * - Prevents multiple staff visiting same customer on same day
  * - Critical for operational efficiency
- * 
+ *
  * Multi-Tenancy:
  * - Staff must be in same business and branch as delivery
  * - Filters by branch/business context
  * - Prevents cross-branch assignments
- * 
+ *
  * Reassignment:
  * - Allowed for pending/assigned status only
  * - Reassigns entire delivery group together
  * - Validates new staff is delivery_staff role in same branch
- * 
- * @package App\Services\Delivery
+ *
  * @see App\Models\Delivery
  * @see App\Models\User
  */
@@ -93,11 +93,11 @@ class AutoAssignmentService
 
     /**
      * Auto-assign all pending deliveries for a date and branch
-     * 
-     * @param Carbon $date The date to assign deliveries for
-     * @param string|null $slot Optional slot filter ('morning' or 'evening'). If null, assigns for both slots.
-     * @param string|null $branchId Optional branch filter. If null, processes all branches.
-     * @param string|null $businessId Optional business filter. If null, processes all businesses.
+     *
+     * @param  Carbon  $date  The date to assign deliveries for
+     * @param  string|null  $slot  Optional slot filter ('morning' or 'evening'). If null, assigns for both slots.
+     * @param  string|null  $branchId  Optional branch filter. If null, processes all branches.
+     * @param  string|null  $businessId  Optional business filter. If null, processes all businesses.
      * @return int Number of deliveries assigned
      */
     public function assignPendingDeliveries(Carbon $date, ?string $slot = null, ?string $branchId = null, ?string $businessId = null): int
@@ -140,9 +140,10 @@ class AutoAssignmentService
                         $assigned++;
                     }
                 }
+
                 continue;
             }
-            
+
             // Check if any delivery in this group is already assigned to someone
             $existingAssignment = Delivery::query()
                 ->where('delivery_group_id', $groupId)
@@ -182,19 +183,19 @@ class AutoAssignmentService
     public function reassignDelivery(string $deliveryId, string $newStaffId): bool
     {
         $delivery = Delivery::find($deliveryId);
-        
-        if (!$delivery) {
+
+        if (! $delivery) {
             throw new \Exception('Delivery not found');
         }
 
         // Can only reassign if status is pending or assigned
-        if (!in_array($delivery->status, ['pending', 'assigned'])) {
-            throw new \Exception('Cannot reassign delivery with status: ' . $delivery->status);
+        if (! in_array($delivery->status, ['pending', 'assigned'])) {
+            throw new \Exception('Cannot reassign delivery with status: '.$delivery->status);
         }
 
         // Verify staff member exists and has delivery_staff role
         $staff = User::find($newStaffId);
-        if (!$staff || !$staff->is_active || !$staff->hasRole('delivery_staff')) {
+        if (! $staff || ! $staff->is_active || ! $staff->hasRole('delivery_staff')) {
             throw new \Exception('Invalid staff member for assignment');
         }
 
@@ -250,16 +251,16 @@ class AutoAssignmentService
                 },
                 'deliveries as pending_deliveries' => function ($query) use ($dateString) {
                     $query->where('delivery_date', $dateString)
-                          ->where('status', 'pending');
+                        ->where('status', 'pending');
                 },
                 'deliveries as assigned_deliveries' => function ($query) use ($dateString) {
                     $query->where('delivery_date', $dateString)
-                          ->where('status', 'assigned');
+                        ->where('status', 'assigned');
                 },
                 'deliveries as completed_deliveries' => function ($query) use ($dateString) {
                     $query->where('delivery_date', $dateString)
-                          ->whereIn('status', ['delivered', 'failed', 'cancelled']);
-                }
+                        ->whereIn('status', ['delivered', 'failed', 'cancelled']);
+                },
             ])
             ->get()
             ->map(function ($staff) {
@@ -270,9 +271,9 @@ class AutoAssignmentService
                     'pending_deliveries' => $staff->pending_deliveries,
                     'assigned_deliveries' => $staff->assigned_deliveries,
                     'completed_deliveries' => $staff->completed_deliveries,
-                    'completion_rate' => $staff->total_deliveries > 0 
+                    'completion_rate' => $staff->total_deliveries > 0
                         ? round(($staff->completed_deliveries / $staff->total_deliveries) * 100, 2)
-                        : 0
+                        : 0,
                 ];
             })
             ->toArray();

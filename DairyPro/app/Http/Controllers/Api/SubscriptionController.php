@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\SubscriptionResource;
-use App\Models\Subscription;
+use App\Http\Traits\ApiResponse;
 use App\Models\Customer;
-use App\Models\ProductVariant;
 use App\Models\ProductPrice;
+use App\Models\ProductVariant;
+use App\Models\Subscription;
 use App\Traits\ValidateBranchContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,24 +19,23 @@ use Illuminate\Validation\Rule;
 
 /**
  * SubscriptionController - Manages recurring customer subscriptions
- * 
+ *
  * Subscriptions are CORE to dairy operations - automatically generating daily deliveries
  * based on customer preferences and schedules.
- * 
+ *
  * Schedule Types:
  * - daily: Every day
  * - alternate: Every other day
  * - interval: Every N days (3-7)
  * - weekly_once/twice/thrice: Specific days per week
  * - custom: User-selected days
- * 
+ *
  * Billing Types: prepaid, pay_per_parcel, postpaid
  * Price Types: retail, wholesale
- * 
+ *
  * Authorization: Managers create/modify, counter staff read-only.
  * Multi-Tenancy: Branch-scoped, business_id enforced.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Models\Subscription
  * @see App\Policies\SubscriptionPolicy
  */
@@ -44,10 +45,10 @@ class SubscriptionController extends Controller
 
     /**
      * Create new subscription for recurring customer deliveries
-     * 
+     *
      * Registers a new subscription that automatically generates daily/weekly deliveries
      * based on the configured schedule. CORE operation for dairy business automation.
-     * 
+     *
      * Authorization:
      * - Uses create policy (SubscriptionPolicy::create)
      * - Portal Owner: Can create for any branch
@@ -55,7 +56,7 @@ class SubscriptionController extends Controller
      * - Manager: Can create for their branch customers
      * - Counter Staff: DENIED (read-only)
      * - Accountant: DENIED (not operational role)
-     * 
+     *
      * Validation Rules:
      * - customer_id: Required, UUID, must exist (must be active customer)
      * - product_variant_id: Required, UUID, product to deliver
@@ -70,7 +71,7 @@ class SubscriptionController extends Controller
      * - start_date: Required, date, must be >= today
      * - end_date: Optional, date, must be > start_date
      * - auto_renew: Optional, boolean (auto-extend subscription)
-     * 
+     *
      * Schedule Types:
      * DAILY: Every single day (all 7 days selected)
      * ALTERNATE: Every other day starting from first selected day
@@ -79,7 +80,7 @@ class SubscriptionController extends Controller
      * WEEKLY_TWICE: 2 specific days per week (e.g., Monday + Thursday)
      * WEEKLY_THRICE: 3 specific days per week
      * CUSTOM: User-selected days (any combination)
-     * 
+     *
      * Delivery Days Validation:
      * - alternate: Min 1 day selected (starting point)
      * - weekly_once: Exactly 1 day
@@ -88,57 +89,59 @@ class SubscriptionController extends Controller
      * - custom: Min 1 day
      * - daily: Auto-sets all 7 days
      * - interval: Doesn't use delivery_days
-     * 
+     *
      * Duplicate Prevention:
      * - Checks for existing active subscription
      * - Same customer + product + delivery_slot = duplicate
      * - Returns 422 if duplicate found
      * - Rationale: Avoid confusion and delivery duplication
-     * 
+     *
      * Auto-Set Fields:
      * - delivery_base_type: 'date_based' or 'day_based' (based on schedule_type)
      * - business_id: From authenticated user
      * - branch_id: From authenticated user
      * - is_active: true (default)
      * - is_paused: false (default)
-     * 
+     *
      * Multi-Tenancy:
      * - branch_id: Auto-assigned from user (cannot create for other branch)
      * - business_id: Auto-assigned from user
      * - Customer must belong to same branch (implicit check)
-     * 
+     *
      * Transaction Safety:
      * - Wrapped in DB transaction
      * - Ensures atomicity (create subscription + log activity)
      * - Rolls back on any error
-     * 
+     *
      * Activity Logging:
      * - Calls subscription.logCreation()
      * - Records who created, when, IP, user agent
      * - Audit trail for compliance
-     * 
+     *
      * Relationships Loaded:
      * - customer: Customer details
      * - productVariant: Product details
-     * 
+     *
      * Use Cases:
      * - New customer onboarding
      * - Customer wants daily milk delivery
      * - Weekly grocery subscription
      * - Alternate day yogurt delivery
      * - Custom schedule for specific days
-     * 
+     *
      * Important Notes:
      * - Start generating deliveries from start_date
      * - Automated delivery generation via scheduled job
      * - Can be paused/resumed later
      * - Can update schedule without creating new subscription
      * - Excluded dates honored (skips delivery on those dates)
-     * 
-     * @param Request $request HTTP request with subscription details
+     *
+     * @param  Request  $request  HTTP request with subscription details
      * @return \Illuminate\Http\JsonResponse Created subscription (201)
+     *
      * @throws \Illuminate\Validation\ValidationException if validation fails
      * @throws \Illuminate\Auth\Access\AuthorizationException if unauthorized
+     *
      * @see SubscriptionPolicy::create() for authorization
      * @see SubscriptionResource for response structure
      */
@@ -146,21 +149,21 @@ class SubscriptionController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize - check if user can manage subscriptions
         $this->authorize('create', Subscription::class);
-        
+
         // Backward compatibility for older tests/clients
-        if (!$request->has('package_quantity') && $request->has('quantity')) {
+        if (! $request->has('package_quantity') && $request->has('quantity')) {
             $qty = (float) $request->input('quantity');
             $request->merge(['package_quantity' => max(1, (int) round($qty))]);
         }
-        if (!$request->has('delivery_schedule_type')) {
+        if (! $request->has('delivery_schedule_type')) {
             $request->merge([
                 'delivery_schedule_type' => $request->has('delivery_days') ? 'custom' : 'daily',
             ]);
         }
-        if (!$request->has('price_type')) {
+        if (! $request->has('price_type')) {
             $request->merge(['price_type' => 'retail']);
         }
 
@@ -201,7 +204,7 @@ class SubscriptionController extends Controller
             case 'weekly_once':
                 if ($selectedDaysCount !== 1) {
                     return $this->validationErrorResponse([
-                        'delivery_days' => ['Please select exactly 1 day for weekly once delivery']
+                        'delivery_days' => ['Please select exactly 1 day for weekly once delivery'],
                     ], 'Weekly once delivery requires exactly 1 day selection');
                 }
                 break;
@@ -209,7 +212,7 @@ class SubscriptionController extends Controller
             case 'weekly_twice':
                 if ($selectedDaysCount !== 2) {
                     return $this->validationErrorResponse([
-                        'delivery_days' => ['Please select exactly 2 days for weekly twice delivery']
+                        'delivery_days' => ['Please select exactly 2 days for weekly twice delivery'],
                     ], 'Weekly twice delivery requires exactly 2 day selections');
                 }
                 break;
@@ -217,7 +220,7 @@ class SubscriptionController extends Controller
             case 'weekly_thrice':
                 if ($selectedDaysCount !== 3) {
                     return $this->validationErrorResponse([
-                        'delivery_days' => ['Please select exactly 3 days for weekly thrice delivery']
+                        'delivery_days' => ['Please select exactly 3 days for weekly thrice delivery'],
                     ], 'Weekly thrice delivery requires exactly 3 day selections');
                 }
                 break;
@@ -225,7 +228,7 @@ class SubscriptionController extends Controller
             case 'custom':
                 if ($selectedDaysCount === 0) {
                     return $this->validationErrorResponse([
-                        'delivery_days' => ['Please select at least 1 day for custom delivery']
+                        'delivery_days' => ['Please select at least 1 day for custom delivery'],
                     ], 'Custom delivery requires at least 1 day selection');
                 }
                 break;
@@ -240,7 +243,7 @@ class SubscriptionController extends Controller
 
         if ($existingSubscription) {
             return $this->validationErrorResponse([
-                'subscription' => ['Duplicate subscription not allowed']
+                'subscription' => ['Duplicate subscription not allowed'],
             ], 'Customer already has an active subscription for this product in this time slot');
         }
 
@@ -260,9 +263,9 @@ class SubscriptionController extends Controller
             'end_date',
             'auto_renew',
         ]);
-        
+
         // Auto-set delivery_base_type based on schedule_type
-        $data['delivery_base_type'] = match($data['delivery_schedule_type']) {
+        $data['delivery_base_type'] = match ($data['delivery_schedule_type']) {
             'daily', 'alternate', 'interval' => 'date_based',
             'weekly_once', 'weekly_twice', 'weekly_thrice', 'custom' => 'day_based',
             default => 'day_based',
@@ -272,13 +275,13 @@ class SubscriptionController extends Controller
         if ($data['delivery_schedule_type'] === 'daily') {
             $data['delivery_days'] = [
                 'monday' => true, 'tuesday' => true, 'wednesday' => true, 'thursday' => true,
-                'friday' => true, 'saturday' => true, 'sunday' => true
+                'friday' => true, 'saturday' => true, 'sunday' => true,
             ];
         } elseif ($data['delivery_schedule_type'] === 'alternate') {
             // For alternate days, we'll use the model's logic, but set all days to false
             $data['delivery_days'] = [
                 'monday' => false, 'tuesday' => false, 'wednesday' => false, 'thursday' => false,
-                'friday' => false, 'saturday' => false, 'sunday' => false
+                'friday' => false, 'saturday' => false, 'sunday' => false,
             ];
         } elseif (in_array($data['delivery_schedule_type'], ['weekly_once', 'weekly_twice', 'weekly_thrice', 'custom'])) {
             // Validate that correct number of days are selected
@@ -288,16 +291,16 @@ class SubscriptionController extends Controller
                 'weekly_twice' => 2,
                 'weekly_thrice' => 3,
             ];
-            
-                if (isset($requiredDays[$data['delivery_schedule_type']]) && count($selectedDays) !== $requiredDays[$data['delivery_schedule_type']]) {
+
+            if (isset($requiredDays[$data['delivery_schedule_type']]) && count($selectedDays) !== $requiredDays[$data['delivery_schedule_type']]) {
                 return $this->validationErrorResponse([
-                    'delivery_days' => ["Please select exactly {$requiredDays[$data['delivery_schedule_type']]} day(s) for {$data['delivery_schedule_type']} schedule"]
+                    'delivery_days' => ["Please select exactly {$requiredDays[$data['delivery_schedule_type']]} day(s) for {$data['delivery_schedule_type']} schedule"],
                 ]);
             }
 
             if ($data['delivery_schedule_type'] === 'custom' && count($selectedDays) === 0) {
                 return $this->validationErrorResponse([
-                    'delivery_days' => ['Please select at least one delivery day for custom schedule']
+                    'delivery_days' => ['Please select at least one delivery day for custom schedule'],
                 ]);
             }
         }
@@ -306,14 +309,14 @@ class SubscriptionController extends Controller
         $branchId = $this->getBranchId($request);
         $data['business_id'] = $request->user()->business_id;
         $data['branch_id'] = $branchId;
-        
+
         // Wrap in transaction for data consistency
         return DB::transaction(function () use ($data) {
             $subscription = Subscription::create($data);
 
             // Refresh to get database defaults
             $subscription->refresh();
-            
+
             // Log subscription creation
             $subscription->logCreation();
 
@@ -326,15 +329,15 @@ class SubscriptionController extends Controller
 
     /**
      * Get subscriptions list with portal owner context support
-     * 
+     *
      * Retrieves paginated subscriptions with three operational modes for portal owners
      * and standard filtering for regular users.
-     * 
+     *
      * Portal Owner Context Modes:
      * MODE 1 (Portal): No business selected - returns aggregated statistics by business/branch
      * MODE 2 (Business): Business selected - returns branch-level statistics for that business
      * MODE 3 (Branch): Business + branch selected - returns actual subscription list
-     * 
+     *
      * Authorization:
      * - Uses viewAny policy (SubscriptionPolicy::viewAny)
      * - Portal Owner: Context-aware (3 modes)
@@ -342,7 +345,7 @@ class SubscriptionController extends Controller
      * - Manager: Subscriptions in their branch
      * - Accountant: Read-only access to their branch
      * - Counter Staff: Read-only access to their branch
-     * 
+     *
      * Filters:
      * - status: Optional, enum (active, paused)
      *   - active: is_active=true AND is_paused=false
@@ -350,21 +353,21 @@ class SubscriptionController extends Controller
      *   - No filter: Returns all subscriptions
      * - customer_id: Optional, UUID - filter by customer
      * - per_page: Optional, 1-100 (default: 20)
-     * 
+     *
      * Multi-Tenancy:
      * - Portal Owner: Uses context from middleware (portal_business_context, portal_branch_context)
      * - Business Owner: Filters by business_id via branch relationship
      * - Branch Staff: Automatically filtered by branch_id
-     * 
+     *
      * Relationships Loaded:
      * - customer: Subscription customer
      * - productVariant: Product being delivered
-     * 
+     *
      * Current Price Calculation:
      * - Dynamically adds current_price to each subscription
      * - Fetches from product_prices table based on price_type
      * - Used for delivery charge calculation
-     * 
+     *
      * Response Structure (MODE 3 & Regular Users):
      * {
      *   "data": [{ subscription resources with current_price }],
@@ -375,60 +378,61 @@ class SubscriptionController extends Controller
      *   "from": 1,
      *   "to": 20
      * }
-     * 
+     *
      * Response Structure (MODE 1 & MODE 2):
      * {
      *   "mode": "portal_summary",
      *   "data": [{ branch-level aggregates }],
      *   "grand_total": { overall statistics }
      * }
-     * 
+     *
      * Use Cases:
      * - Subscription management page
      * - Customer subscription history
      * - Active subscriptions dashboard
      * - Paused subscriptions review
      * - Portal-level subscription overview
-     * 
-     * @param Request $request HTTP request with filters
+     *
+     * @param  Request  $request  HTTP request with filters
      * @return \Illuminate\Http\JsonResponse Paginated subscriptions or portal summary
+     *
      * @see SubscriptionResource for response structure
      * @see getPortalSummary() for MODE 1 & MODE 2 logic
      */
     public function index(Request $request)
     {
         $user = $request->user();
-        
+
         // Portal owners: Return summary data unless BOTH business AND branch are selected
         if ($user->hasRole('portal_owner')) {
             $businessId = $request->attributes->get('portal_business_context');
             $branchId = $request->attributes->get('portal_branch_context');
-            
+
             // MODE 1: Portal Mode (no business selected) - show all business/branch cards
-            if (!$businessId) {
+            if (! $businessId) {
                 return $this->getPortalSummary($request);
             }
-            
+
             // MODE 2: Business Mode (business selected, no branch) - show only that business's branch cards
-            if ($businessId && !$branchId) {
+            if ($businessId && ! $branchId) {
                 return $this->getPortalSummary($request, $businessId);
             }
-            
+
             // MODE 3: Branch Mode (business + branch selected) - continue to show subscription list below
         }
-        
+
         $query = Subscription::query()
             ->with(['customer', 'productVariant']);
 
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Mode - no business selected
         // Already handled above with getPortalSummary()
-        
+
         // MODE 2: Business Mode - business selected, all branches in that business
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -460,6 +464,7 @@ class SubscriptionController extends Controller
         // Add current prices to each subscription
         $subscriptions->getCollection()->transform(function ($subscription) {
             $subscription->current_price = $this->getCurrentPrice($subscription);
+
             return $subscription;
         });
 
@@ -476,13 +481,12 @@ class SubscriptionController extends Controller
 
         return $this->successResponse($paginationData, 'Subscriptions retrieved successfully');
     }
-    
+
     /**
      * Get portal-level summary of subscriptions across all businesses or specific business
      * This shows aggregated data without exposing individual customer details
-     * 
-     * @param Request $request
-     * @param string|null $businessId Optional business ID to filter branches
+     *
+     * @param  string|null  $businessId  Optional business ID to filter branches
      */
     private function getPortalSummary(Request $request, ?string $businessId = null)
     {
@@ -506,13 +510,13 @@ class SubscriptionController extends Controller
                 \DB::raw('SUM(CASE WHEN s.billing_type = \'prepaid\' THEN 1 ELSE 0 END) as prepaid_subscriptions'),
                 \DB::raw('SUM(CASE WHEN s.billing_type = \'postpaid\' THEN 1 ELSE 0 END) as postpaid_subscriptions'),
             ]);
-        
+
         // If business ID provided, filter to only that business's branches
         if ($businessId) {
             // Use whereRaw with explicit UUID casting for PostgreSQL
             $query->whereRaw('bus.id::text = ?', [$businessId]);
         }
-        
+
         $summary = $query->groupBy('bus.id', 'bus.business_name', 'bus.business_code', 'b.id', 'b.name', 'b.code')
             ->orderBy('bus.business_name')
             ->orderBy('b.name')
@@ -532,7 +536,7 @@ class SubscriptionController extends Controller
                 'evening' => $summary->sum('evening_subscriptions'),
                 'prepaid' => $summary->sum('prepaid_subscriptions'),
                 'postpaid' => $summary->sum('postpaid_subscriptions'),
-            ]
+            ],
         ], 'Portal-level subscription summary');
     }
 
@@ -542,12 +546,12 @@ class SubscriptionController extends Controller
     public function expired(Request $request)
     {
         $user = $request->user();
-        
+
         // Portal owners MUST have business context to view subscriptions
         if ($user->hasRole('portal_owner')) {
             $businessId = $request->attributes->get('portal_business_context');
-            
-            if (!$businessId) {
+
+            if (! $businessId) {
                 return $this->errorResponse(
                     'Please select a business to view expired subscriptions',
                     400,
@@ -555,7 +559,7 @@ class SubscriptionController extends Controller
                 );
             }
         }
-        
+
         $query = Subscription::query()
             ->with(['customer', 'productVariant'])
             ->where('end_date', '<', now()->toDateString());
@@ -563,9 +567,9 @@ class SubscriptionController extends Controller
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 2: Business Mode - business selected, all branches in that business
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -581,12 +585,13 @@ class SubscriptionController extends Controller
         }
 
         $perPage = $request->get('per_page', 20);
-$subscriptions = $query->paginate($perPage);
+        $subscriptions = $query->paginate($perPage);
 
         // Add current prices to each subscription
         $subscriptions->getCollection()->transform(function ($subscription) {
             $subscription->current_price = $this->getCurrentPrice($subscription);
             $subscription->status = 'expired';
+
             return $subscription;
         });
 
@@ -603,12 +608,12 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
@@ -627,12 +632,12 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
@@ -681,7 +686,7 @@ $subscriptions = $query->paginate($perPage);
                 case 'weekly_once':
                     if ($selectedDaysCount !== 1) {
                         return $this->validationErrorResponse([
-                            'delivery_days' => ['Please select exactly 1 day for weekly once delivery']
+                            'delivery_days' => ['Please select exactly 1 day for weekly once delivery'],
                         ], 'Weekly once delivery requires exactly 1 day selection');
                     }
                     break;
@@ -689,7 +694,7 @@ $subscriptions = $query->paginate($perPage);
                 case 'weekly_twice':
                     if ($selectedDaysCount !== 2) {
                         return $this->validationErrorResponse([
-                            'delivery_days' => ['Please select exactly 2 days for weekly twice delivery']
+                            'delivery_days' => ['Please select exactly 2 days for weekly twice delivery'],
                         ], 'Weekly twice delivery requires exactly 2 day selections');
                     }
                     break;
@@ -697,7 +702,7 @@ $subscriptions = $query->paginate($perPage);
                 case 'weekly_thrice':
                     if ($selectedDaysCount !== 3) {
                         return $this->validationErrorResponse([
-                            'delivery_days' => ['Please select exactly 3 days for weekly thrice delivery']
+                            'delivery_days' => ['Please select exactly 3 days for weekly thrice delivery'],
                         ], 'Weekly thrice delivery requires exactly 3 day selections');
                     }
                     break;
@@ -705,7 +710,7 @@ $subscriptions = $query->paginate($perPage);
                 case 'custom':
                     if ($selectedDaysCount === 0) {
                         return $this->validationErrorResponse([
-                            'delivery_days' => ['Please select at least 1 day for custom delivery']
+                            'delivery_days' => ['Please select at least 1 day for custom delivery'],
                         ], 'Custom delivery requires at least 1 day selection');
                     }
                     break;
@@ -729,7 +734,7 @@ $subscriptions = $query->paginate($perPage);
 
         // Auto-set delivery_base_type if schedule type is being updated
         if (isset($data['delivery_schedule_type'])) {
-            $data['delivery_base_type'] = match($data['delivery_schedule_type']) {
+            $data['delivery_base_type'] = match ($data['delivery_schedule_type']) {
                 'daily', 'alternate', 'interval' => 'date_based',
                 'weekly_once', 'weekly_twice', 'weekly_thrice', 'custom' => 'day_based',
                 default => 'day_based',
@@ -741,34 +746,34 @@ $subscriptions = $query->paginate($perPage);
             if ($data['delivery_schedule_type'] === 'daily') {
                 $data['delivery_days'] = [
                     'monday' => true, 'tuesday' => true, 'wednesday' => true, 'thursday' => true,
-                    'friday' => true, 'saturday' => true, 'sunday' => true
+                    'friday' => true, 'saturday' => true, 'sunday' => true,
                 ];
             } elseif ($data['delivery_schedule_type'] === 'alternate') {
                 $data['delivery_days'] = [
                     'monday' => false, 'tuesday' => false, 'wednesday' => false, 'thursday' => false,
-                    'friday' => false, 'saturday' => false, 'sunday' => false
+                    'friday' => false, 'saturday' => false, 'sunday' => false,
                 ];
             }
         }
 
         // Store original data for logging
         $originalData = $subscription->toArray();
-        
+
         $subscription->update($data);
-        
+
         // Calculate changes for logging
         $changes = [];
         foreach ($data as $key => $value) {
             if (isset($originalData[$key]) && $originalData[$key] != $value) {
                 $changes[$key] = [
                     'old' => $originalData[$key],
-                    'new' => $value
+                    'new' => $value,
                 ];
             }
         }
-        
+
         // Log the update if there were changes
-        if (!empty($changes)) {
+        if (! empty($changes)) {
             $subscription->logUpdate($originalData, $changes);
         }
 
@@ -785,25 +790,25 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
         }
 
         // Check if customer is active
-        if (!$subscription->customer->is_active) {
+        if (! $subscription->customer->is_active) {
             return $this->errorResponse(
                 'Cannot pause subscription. Customer is deactivated. Please reactivate the customer first.',
                 400,
                 ['code' => 'CUSTOMER_INACTIVE', 'details' => [
                     'customer_name' => $subscription->customer->name,
-                    'customer_id' => $subscription->customer->id
+                    'customer_id' => $subscription->customer->id,
                 ]]
             );
         }
@@ -828,11 +833,11 @@ $subscriptions = $query->paginate($perPage);
                 'pause_start_date' => $request->pause_start_date,
                 'pause_end_date' => $request->pause_end_date,
             ]);
-            
+
             // Log the pause action
             $subscription->logPause(
-                $request->pause_start_date, 
-                $request->pause_end_date, 
+                $request->pause_start_date,
+                $request->pause_end_date,
                 $request->reason
             );
         });
@@ -847,25 +852,25 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
         }
 
         // Check if customer is active
-        if (!$subscription->customer->is_active) {
+        if (! $subscription->customer->is_active) {
             return $this->errorResponse(
                 'Cannot resume subscription. Customer is deactivated. Please reactivate the customer first.',
                 400,
                 ['code' => 'CUSTOMER_INACTIVE', 'details' => [
                     'customer_name' => $subscription->customer->name,
-                    'customer_id' => $subscription->customer->id
+                    'customer_id' => $subscription->customer->id,
                 ]]
             );
         }
@@ -878,7 +883,7 @@ $subscriptions = $query->paginate($perPage);
                 'pause_start_date' => null,
                 'pause_end_date' => null,
             ]);
-            
+
             // Log the resume action
             $subscription->logResume();
         });
@@ -893,12 +898,12 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
@@ -911,7 +916,7 @@ $subscriptions = $query->paginate($perPage);
                 'is_active' => false,
                 'end_date' => now()->toDateString(),
             ]);
-            
+
             // Log the cancellation
             $subscription->logCancellation();
         });
@@ -926,12 +931,12 @@ $subscriptions = $query->paginate($perPage);
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->customer->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->customer->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->customer->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');
@@ -944,7 +949,7 @@ $subscriptions = $query->paginate($perPage);
                 'is_active' => false,
                 'end_date' => now()->toDateString(),
             ]);
-            
+
             // Log the cancellation
             $subscription->logCancellation();
         });
@@ -958,20 +963,20 @@ $subscriptions = $query->paginate($perPage);
     public function all(Request $request)
     {
         $user = $request->user();
-        
+
         $query = Subscription::query()
             ->with(['customer', 'productVariant']);
-        
+
         // Apply branch context filtering
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         // MODE 1: Portal Mode - no business selected - return all
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filter - show all
         }
         // MODE 2: Business Mode - business selected, all branches in that business
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && !$branchId) {
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
             $query->whereHas('branch', function ($q) use ($businessId) {
                 $q->where('business_id', $businessId);
             });
@@ -981,15 +986,16 @@ $subscriptions = $query->paginate($perPage);
             $branchIdToUse = $this->getBranchId($request);
             $query->where('branch_id', $branchIdToUse);
         }
-        
+
         $subscriptions = $query->get();
-        
+
         // Add current prices to each subscription
         $subscriptions->transform(function ($subscription) {
             $subscription->current_price = $this->getCurrentPrice($subscription);
+
             return $subscription;
         });
-        
+
         return $this->successResponse(
             SubscriptionResource::collection($subscriptions),
             'All subscriptions retrieved successfully'
@@ -1003,7 +1009,7 @@ $subscriptions = $query->paginate($perPage);
     {
         try {
             $user = $request->user();
-            
+
             // Get all subscriptions for the current branch context
             $branchId = $this->getBranchId($request);
             $subscriptions = Subscription::query()
@@ -1025,7 +1031,7 @@ $subscriptions = $query->paginate($perPage);
                 'retail_customers' => 0,
                 'wholesale_customers' => 0,
                 'retail_revenue' => 0,
-                'wholesale_revenue' => 0
+                'wholesale_revenue' => 0,
             ];
 
             $deliveryScheduleBreakdown = [
@@ -1034,7 +1040,7 @@ $subscriptions = $query->paginate($perPage);
                 'weekly_once' => 0,
                 'weekly_twice' => 0,
                 'weekly_thrice' => 0,
-                'custom' => 0
+                'custom' => 0,
             ];
 
             $productRevenue = [];
@@ -1042,7 +1048,7 @@ $subscriptions = $query->paginate($perPage);
             foreach ($subscriptions->where('is_active', true) as $subscription) {
                 // Calculate monthly revenue for this subscription
                 $monthlyDeliveries = $this->calculateMonthlyDeliveries($subscription);
-                
+
                 // Get current price directly from ProductPrice model
                 $unitPrice = 50; // Default price for analytics
                 try {
@@ -1052,15 +1058,15 @@ $subscriptions = $query->paginate($perPage);
                         ->where('status', 'Active')
                         ->orderBy('effective_from', 'desc')
                         ->first();
-                    
+
                     $unitPrice = $priceRecord ? $priceRecord->price : 50;
                 } catch (\Exception $e) {
                     // Use default price
                     $unitPrice = 50;
                 }
-                
+
                 $monthlyRevenue = $monthlyDeliveries * $unitPrice * $subscription->package_quantity;
-                
+
                 $totalRevenueProjection += $monthlyRevenue * 12; // Annual projection
                 $monthlyRevenueProjection += $monthlyRevenue;
 
@@ -1082,11 +1088,11 @@ $subscriptions = $query->paginate($perPage);
                 // Product revenue tracking
                 if ($subscription->productVariant) {
                     $productName = $subscription->productVariant->name;
-                    if (!isset($productRevenue[$productName])) {
+                    if (! isset($productRevenue[$productName])) {
                         $productRevenue[$productName] = [
                             'product_name' => $productName,
                             'subscription_count' => 0,
-                            'revenue_projection' => 0
+                            'revenue_projection' => 0,
                         ];
                     }
                     $productRevenue[$productName]['subscription_count']++;
@@ -1112,10 +1118,10 @@ $subscriptions = $query->paginate($perPage);
                 'popular_products' => array_slice($popularProducts, 0, 10),
                 'subscription_trends' => $subscriptionTrends,
                 'customer_breakdown' => $customerBreakdown,
-                'delivery_schedule_breakdown' => $deliveryScheduleBreakdown
+                'delivery_schedule_breakdown' => $deliveryScheduleBreakdown,
             ], 'Analytics retrieved successfully');
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Error loading analytics: ' . $e->getMessage());
+            return $this->serverErrorResponse('Error loading analytics: '.$e->getMessage());
         }
     }
 
@@ -1125,8 +1131,8 @@ $subscriptions = $query->paginate($perPage);
     private function calculateMonthlyDeliveries(Subscription $subscription): int
     {
         $deliveryDays = $subscription->delivery_days ?? [];
-        $selectedDays = array_filter($deliveryDays, fn($selected) => $selected);
-        
+        $selectedDays = array_filter($deliveryDays, fn ($selected) => $selected);
+
         switch ($subscription->delivery_schedule_type) {
             case 'daily':
                 return 30; // Approximate monthly deliveries
@@ -1151,15 +1157,15 @@ $subscriptions = $query->paginate($perPage);
     {
         $trends = [];
         $months = [];
-        
+
         for ($i = 5; $i >= 0; $i--) {
             $date = now()->subMonths($i);
             $months[] = $date->format('M Y');
-            
+
             // Get subscriptions created in this month
             $monthStart = $date->startOfMonth();
             $monthEnd = $date->endOfMonth();
-            
+
             $activeCount = Subscription::query()
                 ->whereHas('customer', function ($q) use ($branchId) {
                     $q->where('branch_id', $branchId);
@@ -1167,17 +1173,17 @@ $subscriptions = $query->paginate($perPage);
                 ->where('is_active', true)
                 ->whereBetween('created_at', [$monthStart, $monthEnd])
                 ->count();
-            
+
             // Calculate revenue for this month (simplified)
             $revenue = $activeCount * 1000; // Simplified calculation
-            
+
             $trends[] = [
                 'month' => $date->format('M Y'),
                 'active_count' => $activeCount,
-                'revenue' => $revenue
+                'revenue' => $revenue,
             ];
         }
-        
+
         return $trends;
     }
 
@@ -1193,7 +1199,7 @@ $subscriptions = $query->paginate($perPage);
                 ->where('status', 'Active')
                 ->orderBy('effective_from', 'desc')
                 ->first();
-            
+
             return $priceRecord ? $priceRecord->price : null;
         } catch (\Exception $e) {
             return null;
@@ -1202,29 +1208,27 @@ $subscriptions = $query->paginate($perPage);
 
     /**
      * Get subscription activity logs/history
-     * 
+     *
      * Returns all audit logs for a subscription including creation, updates,
      * pauses, resumes, and cancellations.
-     * 
+     *
      * Authorization:
      * - Portal Owner: Can view logs for any subscription
      * - Business Owner: Can view logs for subscriptions in their business
      * - Manager/Staff: Can view logs for subscriptions in their branch
-     * 
-     * @param Request $request
-     * @param Subscription $subscription
+     *
      * @return \Illuminate\Http\JsonResponse
      */
     public function logs(Request $request, Subscription $subscription)
     {
         $user = $request->user();
         $branchId = $this->getBranchId($request);
-        
+
         // Check business access first
-        if ($subscription->business_id !== $user->business_id && !$user->hasRole('portal_owner')) {
+        if ($subscription->business_id !== $user->business_id && ! $user->hasRole('portal_owner')) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different business');
         }
-        
+
         // If specific branch context, verify resource belongs to that branch
         if ($branchId && $subscription->branch_id !== $branchId) {
             return $this->forbiddenResponse('Unauthorized access to subscription from different branch');

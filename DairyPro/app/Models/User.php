@@ -1,20 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, HasUuids, SoftDeletes, HasApiTokens;
+    use HasApiTokens, HasFactory, HasUuids, Notifiable, SoftDeletes;
 
     /**
      * The relationships that should always be loaded.
@@ -76,7 +78,7 @@ class User extends Authenticatable
     {
         // Add multi-tenancy scope for consistency
         // Portal owners are handled specially by the scope
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     /**
@@ -189,7 +191,7 @@ class User extends Authenticatable
         }
 
         // Finally fall back to role-based check
-        if (!empty($allowedRoles) && $this->hasAnyRole($allowedRoles)) {
+        if (! empty($allowedRoles) && $this->hasAnyRole($allowedRoles)) {
             return true;
         }
 
@@ -219,7 +221,7 @@ class User extends Authenticatable
     {
         return $this->permissions()
             ->get()
-            ->map(fn($p) => [
+            ->map(fn ($p) => [
                 'resource' => $p->resource,
                 'action' => $p->action,
                 'permission' => "{$p->resource}.{$p->action}",
@@ -249,7 +251,7 @@ class User extends Authenticatable
     {
         // Remove any existing grants first
         UserPermission::revoke($this->id, 'granted', $resource, $action);
-        
+
         // Add explicit denial
         UserPermission::grant($this->id, 'denied', $resource, $action, $deniedBy);
     }
@@ -270,6 +272,7 @@ class User extends Authenticatable
     {
         // Role lists live in config/permissions.php (single source of truth)
         $allowedRoles = config("permissions.resources.{$resource}.roles", []);
+
         return $this->canPerformAction($resource, $action, $allowedRoles);
     }
 

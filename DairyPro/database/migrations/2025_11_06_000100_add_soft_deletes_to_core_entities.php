@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -26,7 +28,7 @@ return new class extends Migration
 
         foreach ($tables as $tblName) {
             Schema::table($tblName, function (Blueprint $table) use ($tblName) {
-                if (!Schema::hasColumn($tblName, 'deleted_at')) {
+                if (! Schema::hasColumn($tblName, 'deleted_at')) {
                     $table->timestamp('deleted_at')->nullable();
                     $table->index('deleted_at');
                 }

@@ -1,14 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class ProductVariant extends Model
 {
@@ -40,7 +42,7 @@ class ProductVariant extends Model
      */
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
     }
 
     /**
@@ -105,9 +107,9 @@ class ProductVariant extends Model
      */
     public function getFullDisplayName(): string
     {
-        $contentDisplay = $this->content_quantity . $this->getContentUnitShort();
-        $packaging = $this->packaging_type ? ' - ' . ucfirst($this->packaging_type) : '';
-        
+        $contentDisplay = $this->content_quantity.$this->getContentUnitShort();
+        $packaging = $this->packaging_type ? ' - '.ucfirst($this->packaging_type) : '';
+
         return "{$this->name} ({$contentDisplay}){$packaging}";
     }
 
@@ -116,7 +118,7 @@ class ProductVariant extends Model
      */
     public function getContentUnitShort(): string
     {
-        return match($this->content_unit) {
+        return match ($this->content_unit) {
             'liter' => 'L',
             'milliliter' => 'ML',
             'kilogram' => 'KG',
@@ -127,8 +129,8 @@ class ProductVariant extends Model
 
     /**
      * Calculate total content for given number of packages
-     * 
-     * @param int $packageCount Number of packages
+     *
+     * @param  int  $packageCount  Number of packages
      * @return float Total content (e.g., 10 packages of 1L = 10.0 liters)
      */
     public function calculateTotalContent(int $packageCount): float
@@ -139,8 +141,8 @@ class ProductVariant extends Model
     /**
      * Calculate how many packages are needed for desired content amount
      * Always rounds UP to ensure sufficient quantity
-     * 
-     * @param float $desiredContent Amount of content needed
+     *
+     * @param  float  $desiredContent  Amount of content needed
      * @return int Number of packages needed (rounded up)
      */
     public function getPackagesNeededForContent(float $desiredContent): int
@@ -148,7 +150,7 @@ class ProductVariant extends Model
         if ($this->content_quantity <= 0) {
             throw new \Exception("Invalid content_quantity: {$this->content_quantity}");
         }
-        
+
         return (int) ceil($desiredContent / $this->content_quantity);
     }
 
@@ -157,6 +159,6 @@ class ProductVariant extends Model
      */
     public function hasValidContentSpecification(): bool
     {
-        return $this->content_quantity > 0 && !empty($this->content_unit);
+        return $this->content_quantity > 0 && ! empty($this->content_unit);
     }
 }

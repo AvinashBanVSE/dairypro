@@ -1,13 +1,19 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class PaymentMethod
 {
     public const CASH = 'cash';
+
     public const UPI = 'upi';
+
     public const CARD = 'card';
+
     public const CHEQUE = 'cheque';
+
     public const BANK_TRANSFER = 'bank_transfer';
 
     /**
@@ -29,6 +35,6 @@ final class PaymentMethod
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

@@ -1,8 +1,8 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -10,11 +10,11 @@ return new class extends Migration
 {
     /**
      * Run the migrations.
-     * 
+     *
      * GROUP: User Management
      * PURPOSE: Create portal owner (system administrator)
      * CREDENTIALS: Phone: 7507980750, Password: Avinash@1003
-     * 
+     *
      * Portal Owner is the super admin who can:
      * - Create and manage businesses
      * - Access all business data
@@ -25,11 +25,11 @@ return new class extends Migration
         DB::transaction(function () {
             // Check if portal owner already exists (idempotent)
             $existingPortalOwner = DB::table('users')->where('phone', '7507980750')->first();
-            
-            if (!$existingPortalOwner) {
+
+            if (! $existingPortalOwner) {
                 // Generate UUID for portal owner
                 $portalOwnerId = DB::selectOne('SELECT uuid_generate_v7() as id')->id;
-                
+
                 // Create portal owner user
                 DB::table('users')->insert([
                     'id' => $portalOwnerId,
@@ -56,8 +56,8 @@ return new class extends Migration
                     ->where('user_id', $existingPortalOwner->id)
                     ->where('role', 'portal_owner')
                     ->first();
-                
-                if (!$existingRole) {
+
+                if (! $existingRole) {
                     DB::table('user_roles')->insert([
                         'user_id' => $existingPortalOwner->id,
                         'role' => 'portal_owner',
@@ -76,18 +76,18 @@ return new class extends Migration
         DB::transaction(function () {
             // Get portal owner user
             $portalOwner = DB::table('users')->where('phone', '7507980750')->first();
-            
+
             if ($portalOwner) {
                 // Delete user roles
                 DB::table('user_roles')
                     ->where('user_id', $portalOwner->id)
                     ->delete();
-                
+
                 // Delete user permissions
                 DB::table('user_permissions')
                     ->where('user_id', $portalOwner->id)
                     ->delete();
-                
+
                 // Delete the user
                 DB::table('users')
                     ->where('id', $portalOwner->id)

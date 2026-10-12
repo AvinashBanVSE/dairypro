@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Services\Delivery\AutoAssignmentService;
-use App\Models\Branch;
 use App\Helpers\DateHelper;
+use App\Models\Branch;
+use App\Services\Delivery\AutoAssignmentService;
+use Illuminate\Console\Command;
 
 class AutoAssignTomorrowDeliveries extends Command
 {
     protected $signature = 'deliveries:auto-assign-tomorrow';
+
     protected $description = 'Auto-assign tomorrow\'s deliveries to staff';
 
     public function __construct(
@@ -26,7 +29,7 @@ class AutoAssignTomorrowDeliveries extends Command
 
         $totalAssigned = 0;
         $branches = Branch::where('is_active', true)->get();
-        
+
         foreach ($branches as $branch) {
             $assigned = $this->assigner->assignPendingDeliveries($tomorrow, null, $branch->id);
             $totalAssigned += $assigned;

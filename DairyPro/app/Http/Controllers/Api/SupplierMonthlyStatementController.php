@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\SupplierMonthlyStatementResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\SupplierMonthlyStatement;
 use App\Services\Accounting\SupplierMonthlyBillingService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class SupplierMonthlyStatementController extends Controller
 {
@@ -54,8 +55,8 @@ class SupplierMonthlyStatementController extends Controller
         }
 
         $statements = $query->orderBy('statement_month', 'desc')
-                          ->orderBy('created_at', 'desc')
-                          ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             SupplierMonthlyStatementResource::collection($statements)->response()->getData(true)
@@ -88,7 +89,7 @@ class SupplierMonthlyStatementController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to generate monthly statement: ' . $e->getMessage(),
+                'Failed to generate monthly statement: '.$e->getMessage(),
                 400
             );
         }
@@ -119,7 +120,7 @@ class SupplierMonthlyStatementController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to generate monthly statements: ' . $e->getMessage(),
+                'Failed to generate monthly statements: '.$e->getMessage(),
                 400
             );
         }
@@ -153,7 +154,7 @@ class SupplierMonthlyStatementController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to get statement details: ' . $e->getMessage(),
+                'Failed to get statement details: '.$e->getMessage(),
                 400
             );
         }
@@ -210,7 +211,7 @@ class SupplierMonthlyStatementController extends Controller
             ->where('branch_id', $branchId)
             ->first();
 
-        if (!$supplier) {
+        if (! $supplier) {
             return $this->notFoundResponse('Supplier not found');
         }
 
@@ -224,7 +225,7 @@ class SupplierMonthlyStatementController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to get supplier statements: ' . $e->getMessage(),
+                'Failed to get supplier statements: '.$e->getMessage(),
                 400
             );
         }
@@ -251,7 +252,7 @@ class SupplierMonthlyStatementController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to get branch statements: ' . $e->getMessage(),
+                'Failed to get branch statements: '.$e->getMessage(),
                 400
             );
         }

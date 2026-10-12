@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
      * Run the migrations.
-     * 
+     *
      * GROUP: Audit & Logging
      * TABLE: system_logs (12 columns)
      * PURPOSE: System event logging
@@ -20,28 +22,28 @@ return new class extends Migration
         Schema::create('system_logs', function (Blueprint $table) {
             // Primary key
             $table->uuid('id')->primary()->default(DB::raw('uuid_generate_v7()'));
-            
+
             // Context
             $table->uuid('user_id')->nullable();
             $table->uuid('branch_id')->nullable();
-            
+
             // Log details
             $table->string('action', 100);
             $table->string('entity_type', 100)->nullable();
             $table->uuid('entity_id')->nullable();
             $table->json('changes')->nullable();
-            
+
             // Request tracking
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
-            
+
             // Severity and message
             $table->string('severity', 255)->default('info');
             $table->text('message')->nullable();
-            
+
             // Timestamp
             $table->timestamp('created_at')->default(DB::raw('now()'));
-            
+
             // Indexes
             $table->index('user_id');
             $table->index('branch_id');

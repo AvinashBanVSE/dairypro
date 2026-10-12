@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
-use App\Models\Subscription;
 use App\Models\Customer;
 use App\Models\ProductVariant;
+use App\Models\Subscription;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class SubscriptionFactory extends Factory
@@ -36,10 +38,12 @@ class SubscriptionFactory extends Factory
             'pause_end_date' => null,
             'branch_id' => function (array $attributes) {
                 $customer = \App\Models\Customer::find($attributes['customer_id']);
+
                 return $customer?->branch_id ?? \App\Models\Branch::factory()->create()->id;
             },
             'business_id' => function (array $attributes) {
                 $customer = \App\Models\Customer::find($attributes['customer_id']);
+
                 return $customer?->business_id;
             },
         ];

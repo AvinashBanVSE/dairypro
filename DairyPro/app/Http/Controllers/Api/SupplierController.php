@@ -1,29 +1,30 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\DateHelper;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\SupplierResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\Supplier;
 use App\Services\Accounting\SupplierLedgerService;
 use App\Traits\ValidateBranchContext;
-use App\Helpers\DateHelper;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
  * SupplierController - Supplier/vendor management
- * 
+ *
  * Manages suppliers with ledger integration for purchase tracking.
  * Supports dairy farmers, branded companies, and other supplier types.
- * 
+ *
  * Features: Supplier CRUD, ledger integration, payment terms, transaction validation.
  * Authorization: Managers and accountants control suppliers.
  * Multi-Tenancy: Branch-scoped with business_id isolation.
- * 
- * @package App\Http\Controllers\Api
+ *
  * @see App\Services\Accounting\SupplierLedgerService
  * @see App\Policies\SupplierPolicy
  */
@@ -53,17 +54,17 @@ class SupplierController extends Controller
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $this->getBranchId($request);
         $query = Supplier::query()->with(['branch']);
-        
+
         // Handle different modes for filtering suppliers
-        
+
         // MODE 1: Portal Owner in Portal Mode (no business selected) - show ALL suppliers across ALL businesses
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filters - show all suppliers across all businesses
             // This intentionally has no where clause to show all suppliers
         }
         // MODE 2: Business Mode - business selected, no branch OR all_branches=true parameter
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && 
-                (($businessId && !$branchId) || 
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) &&
+                (($businessId && ! $branchId) ||
                  ($request->boolean('all_branches') && ($user->hasRole('business_owner') || $user->hasRole('portal_owner'))))) {
             // Filter by business_id only to show all suppliers from all branches of this business
             if ($businessId) {
@@ -71,7 +72,7 @@ class SupplierController extends Controller
             }
         }
         // MODE 3: Branch Mode - filter by specific branch_id
-        else if ($branchId) {
+        elseif ($branchId) {
             // Filter to show only suppliers from this specific branch
             $query->where('branch_id', $branchId);
         }
@@ -93,13 +94,13 @@ class SupplierController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('supplier_code', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                    ->orWhere('supplier_code', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
         }
 
         $suppliers = $query->orderBy('name')
-                          ->paginate($request->get('per_page', 20));
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             SupplierResource::collection($suppliers)->response()->getData(true)
@@ -113,14 +114,14 @@ class SupplierController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         // Authorize - check if user can create suppliers
         $this->authorize('create', Supplier::class);
-        
+
         $request->validate([
             'supplier_code' => [
-                'required','string','max:50',
-                Rule::unique('suppliers','supplier_code')->where(fn($q) => $q->whereNull('deleted_at')),
+                'required', 'string', 'max:50',
+                Rule::unique('suppliers', 'supplier_code')->where(fn ($q) => $q->whereNull('deleted_at')),
             ],
             'name' => 'required|string|max:255',
             'contact_person' => 'nullable|string|max:255',
@@ -254,7 +255,7 @@ class SupplierController extends Controller
 
     /**
      * Get supplier statistics
-     * 
+     *
      * Handles multi-tenancy modes:
      * - Portal Mode: All suppliers across all businesses
      * - Business Mode: All suppliers in selected business (all branches)
@@ -265,21 +266,21 @@ class SupplierController extends Controller
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
-        
+
         $query = Supplier::query();
-        
+
         // MODE 1: Portal Owner in Portal Mode (no business selected)
-        if ($user->hasRole('portal_owner') && !$businessId) {
+        if ($user->hasRole('portal_owner') && ! $businessId) {
             // No filters - show all suppliers across all businesses
         }
         // MODE 2: Business Mode - business selected, no branch
-        else if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && 
-                ($businessId && !$branchId)) {
+        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) &&
+                ($businessId && ! $branchId)) {
             // Filter by business_id to show all suppliers from all branches of this business
             $query->where('business_id', $businessId);
         }
         // MODE 3: Branch Mode - specific branch selected
-        else if ($branchId) {
+        elseif ($branchId) {
             $query->where('branch_id', $branchId);
         }
         // Fallback for regular staff (locked to their branch)
@@ -383,15 +384,15 @@ class SupplierController extends Controller
         $cancelledOrders = $purchaseOrders->where('status', 'cancelled')->count();
 
         // Order Fulfillment Rate
-        $orderFulfillmentRate = $totalOrders > 0 
-            ? round(($completedOrders / $totalOrders) * 100, 2) 
+        $orderFulfillmentRate = $totalOrders > 0
+            ? round(($completedOrders / $totalOrders) * 100, 2)
             : 0;
 
         // On-time Delivery Rate (GRs within expected delivery date)
         $ordersWithExpectedDate = $purchaseOrders->whereNotNull('expected_delivery_date');
         $onTimeDeliveries = 0;
         $lateDeliveries = 0;
-        
+
         foreach ($ordersWithExpectedDate as $po) {
             $firstGR = $po->goodsReceipts->sortBy('receipt_date')->first();
             if ($firstGR) {
@@ -402,10 +403,10 @@ class SupplierController extends Controller
                 }
             }
         }
-        
+
         $deliveriesWithTracking = $onTimeDeliveries + $lateDeliveries;
-        $onTimeDeliveryRate = $deliveriesWithTracking > 0 
-            ? round(($onTimeDeliveries / $deliveriesWithTracking) * 100, 2) 
+        $onTimeDeliveryRate = $deliveriesWithTracking > 0
+            ? round(($onTimeDeliveries / $deliveriesWithTracking) * 100, 2)
             : null;
 
         // Average Lead Time (days between PO and first GR)
@@ -423,9 +424,9 @@ class SupplierController extends Controller
         $processedGRs = $goodsReceipts->where('status', 'processed')->count();
         $cancelledGRs = $goodsReceipts->where('status', 'cancelled')->count();
         $reversedGRs = $goodsReceipts->where('status', 'reversed')->count();
-        
-        $qualityAcceptanceRate = $totalGRs > 0 
-            ? round(($processedGRs / $totalGRs) * 100, 2) 
+
+        $qualityAcceptanceRate = $totalGRs > 0
+            ? round(($processedGRs / $totalGRs) * 100, 2)
             : null;
 
         // Price Consistency (coefficient of variation in unit costs)
@@ -435,12 +436,12 @@ class SupplierController extends Controller
                 $unitCosts[] = (float) $item->unit_cost;
             }
         }
-        
+
         $priceConsistency = null;
         if (count($unitCosts) > 1) {
             $mean = array_sum($unitCosts) / count($unitCosts);
-            $variance = array_sum(array_map(function($x) use ($mean) { 
-                return pow($x - $mean, 2); 
+            $variance = array_sum(array_map(function ($x) use ($mean) {
+                return pow($x - $mean, 2);
             }, $unitCosts)) / count($unitCosts);
             $stdDev = sqrt($variance);
             $priceConsistency = $mean > 0 ? round((1 - ($stdDev / $mean)) * 100, 2) : null;
@@ -452,15 +453,15 @@ class SupplierController extends Controller
         while ($currentMonth <= $toDate) {
             $monthStart = $currentMonth->copy()->startOfMonth();
             $monthEnd = $currentMonth->copy()->endOfMonth();
-            
-            $monthOrders = $purchaseOrders->filter(function($po) use ($monthStart, $monthEnd) {
+
+            $monthOrders = $purchaseOrders->filter(function ($po) use ($monthStart, $monthEnd) {
                 return $po->order_date >= $monthStart && $po->order_date <= $monthEnd;
             });
-            
-            $monthGRs = $goodsReceipts->filter(function($gr) use ($monthStart, $monthEnd) {
+
+            $monthGRs = $goodsReceipts->filter(function ($gr) use ($monthStart, $monthEnd) {
                 return $gr->receipt_date >= $monthStart && $gr->receipt_date <= $monthEnd;
             });
-            
+
             $monthlyTrend[] = [
                 'month' => $currentMonth->format('Y-m'),
                 'orders_count' => $monthOrders->count(),
@@ -468,27 +469,41 @@ class SupplierController extends Controller
                 'receipts_count' => $monthGRs->count(),
                 'receipts_amount' => (float) $monthGRs->sum('total_amount'),
             ];
-            
+
             $currentMonth->addMonth();
         }
 
         // Calculate overall score (weighted average)
         $scores = [];
-        if ($orderFulfillmentRate !== null) $scores[] = $orderFulfillmentRate;
-        if ($onTimeDeliveryRate !== null) $scores[] = $onTimeDeliveryRate;
-        if ($qualityAcceptanceRate !== null) $scores[] = $qualityAcceptanceRate;
-        if ($priceConsistency !== null && $priceConsistency > 0) $scores[] = min($priceConsistency, 100);
-        
+        if ($orderFulfillmentRate !== null) {
+            $scores[] = $orderFulfillmentRate;
+        }
+        if ($onTimeDeliveryRate !== null) {
+            $scores[] = $onTimeDeliveryRate;
+        }
+        if ($qualityAcceptanceRate !== null) {
+            $scores[] = $qualityAcceptanceRate;
+        }
+        if ($priceConsistency !== null && $priceConsistency > 0) {
+            $scores[] = min($priceConsistency, 100);
+        }
+
         $overallScore = count($scores) > 0 ? round(array_sum($scores) / count($scores), 1) : null;
 
         // Performance rating based on score
         $rating = 'N/A';
         if ($overallScore !== null) {
-            if ($overallScore >= 90) $rating = 'Excellent';
-            elseif ($overallScore >= 75) $rating = 'Good';
-            elseif ($overallScore >= 60) $rating = 'Average';
-            elseif ($overallScore >= 40) $rating = 'Below Average';
-            else $rating = 'Poor';
+            if ($overallScore >= 90) {
+                $rating = 'Excellent';
+            } elseif ($overallScore >= 75) {
+                $rating = 'Good';
+            } elseif ($overallScore >= 60) {
+                $rating = 'Average';
+            } elseif ($overallScore >= 40) {
+                $rating = 'Below Average';
+            } else {
+                $rating = 'Poor';
+            }
         }
 
         return $this->successResponse([
@@ -547,9 +562,13 @@ class SupplierController extends Controller
         // Get Purchase Orders
         if ($type === 'all' || $type === 'purchase_orders') {
             $poQuery = $supplier->purchaseOrders()->with(['createdBy', 'items']);
-            if ($fromDate) $poQuery->where('order_date', '>=', $fromDate);
-            if ($toDate) $poQuery->where('order_date', '<=', $toDate);
-            
+            if ($fromDate) {
+                $poQuery->where('order_date', '>=', $fromDate);
+            }
+            if ($toDate) {
+                $poQuery->where('order_date', '<=', $toDate);
+            }
+
             $purchaseOrders = $poQuery->orderBy('order_date', 'desc')->get()->map(function ($po) {
                 return [
                     'id' => $po->id,
@@ -570,9 +589,13 @@ class SupplierController extends Controller
         // Get Goods Receipts
         if ($type === 'all' || $type === 'goods_receipts') {
             $grQuery = $supplier->goodsReceipts()->with(['receivedBy', 'items', 'purchaseOrder']);
-            if ($fromDate) $grQuery->where('receipt_date', '>=', $fromDate);
-            if ($toDate) $grQuery->where('receipt_date', '<=', $toDate);
-            
+            if ($fromDate) {
+                $grQuery->where('receipt_date', '>=', $fromDate);
+            }
+            if ($toDate) {
+                $grQuery->where('receipt_date', '<=', $toDate);
+            }
+
             $goodsReceipts = $grQuery->orderBy('receipt_date', 'desc')->get()->map(function ($gr) {
                 return [
                     'id' => $gr->id,
@@ -593,15 +616,19 @@ class SupplierController extends Controller
         // Get Payments
         if ($type === 'all' || $type === 'payments') {
             $paymentQuery = $supplier->payments()->with(['recordedBy']);
-            if ($fromDate) $paymentQuery->where('payment_date', '>=', $fromDate);
-            if ($toDate) $paymentQuery->where('payment_date', '<=', $toDate);
-            
+            if ($fromDate) {
+                $paymentQuery->where('payment_date', '>=', $fromDate);
+            }
+            if ($toDate) {
+                $paymentQuery->where('payment_date', '<=', $toDate);
+            }
+
             $payments = $paymentQuery->orderBy('payment_date', 'desc')->get()->map(function ($payment) {
                 return [
                     'id' => $payment->id,
                     'type' => 'payment',
                     'date' => $payment->payment_date->format('Y-m-d'),
-                    'reference' => $payment->payment_number ?? 'PAY-' . substr($payment->id, 0, 8),
+                    'reference' => $payment->payment_number ?? 'PAY-'.substr($payment->id, 0, 8),
                     'status' => 'completed',
                     'amount' => (float) $payment->amount,
                     'payment_method' => $payment->payment_method,
@@ -655,8 +682,8 @@ class SupplierController extends Controller
             ->where('is_active', true)
             ->where(function ($q) use ($query) {
                 $q->where('name', 'like', "%{$query}%")
-                  ->orWhere('supplier_code', 'like', "%{$query}%")
-                  ->orWhere('phone', 'like', "%{$query}%");
+                    ->orWhere('supplier_code', 'like', "%{$query}%")
+                    ->orWhere('phone', 'like', "%{$query}%");
             })
             ->select(['id', 'name', 'supplier_code', 'phone', 'supplier_type'])
             ->limit(10)

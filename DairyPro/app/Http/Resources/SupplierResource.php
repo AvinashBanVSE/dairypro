@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ class SupplierResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user();
-        $canViewFinancialData = $user && !$user->hasAnyRole(['counter_staff', 'delivery_staff']);
+        $canViewFinancialData = $user && ! $user->hasAnyRole(['counter_staff', 'delivery_staff']);
 
         return [
             'id' => $this->id,

@@ -1,11 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class GoodsReceiptStatus
 {
     public const PENDING = 'pending';
+
     public const PROCESSED = 'processed';
+
     public const CANCELLED = 'cancelled';
 
     /**
@@ -25,6 +29,6 @@ final class GoodsReceiptStatus
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

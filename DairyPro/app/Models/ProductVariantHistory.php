@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductVariantHistory extends Model
@@ -55,7 +57,7 @@ class ProductVariantHistory extends Model
      */
     public function getDescriptionAttribute(): string
     {
-        return match($this->action) {
+        return match ($this->action) {
             'created' => 'Product variant created',
             'updated' => 'Product variant information updated',
             'deleted' => 'Product variant deleted',
@@ -96,8 +98,8 @@ class ProductVariantHistory extends Model
 
             // Format decimal values
             if (in_array($field, ['content_quantity'])) {
-                $oldValue = $oldValue ? number_format((float)$oldValue, 3) : null;
-                $newValue = $newValue ? number_format((float)$newValue, 3) : null;
+                $oldValue = $oldValue ? number_format((float) $oldValue, 3) : null;
+                $newValue = $newValue ? number_format((float) $newValue, 3) : null;
             }
 
             $changes[] = [

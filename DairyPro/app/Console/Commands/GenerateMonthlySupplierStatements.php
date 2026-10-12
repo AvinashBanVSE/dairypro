@@ -1,14 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Services\Accounting\SupplierMonthlyBillingService;
 use App\Helpers\DateHelper;
+use App\Services\Accounting\SupplierMonthlyBillingService;
+use Illuminate\Console\Command;
 
 class GenerateMonthlySupplierStatements extends Command
 {
     protected $signature = 'suppliers:generate-monthly-statements {month?} {--branch=}';
+
     protected $description = 'Generate monthly statements for suppliers';
 
     public function __construct(
@@ -51,7 +54,7 @@ class GenerateMonthlySupplierStatements extends Command
 
             $this->info("Generated {$results['total_generated']} statements with {$results['total_errors']} errors");
 
-            if (!empty($results['errors'])) {
+            if (! empty($results['errors'])) {
                 $this->warn('Errors encountered:');
                 foreach ($results['errors'] as $error) {
                     $this->error("  - {$error['supplier_name']}: {$error['error']}");

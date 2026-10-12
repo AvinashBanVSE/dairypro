@@ -1,39 +1,41 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
-use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
-use Illuminate\Support\Facades\Gate;
-use App\Models\User;
+use App\Models\Branch;
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\CounterSale;
 use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\Inventory;
-use App\Models\Branch;
-use App\Models\Supplier;
-use App\Models\Brand;
-use App\Models\Category;
-use App\Models\Subcategory;
-use App\Models\ProductVariant;
-use App\Models\Subscription;
-use App\Models\CounterSale;
 use App\Models\Invoice;
 use App\Models\Payment;
-use App\Models\SupplierMonthlyStatement;
+use App\Models\ProductVariant;
+use App\Models\Subcategory;
+use App\Models\Subscription;
+use App\Models\Supplier;
 use App\Models\SupplierMonthlyPayment;
-use App\Policies\UserPolicy;
+use App\Models\SupplierMonthlyStatement;
+use App\Models\User;
+use App\Policies\BranchPolicy;
+use App\Policies\CounterSalePolicy;
 use App\Policies\CustomerPolicy;
 use App\Policies\DeliveryPolicy;
 use App\Policies\InventoryPolicy;
-use App\Policies\BranchPolicy;
-use App\Policies\SupplierPolicy;
-use App\Policies\ProductVariantPolicy;
-use App\Policies\SubscriptionPolicy;
-use App\Policies\CounterSalePolicy;
 use App\Policies\InvoicePolicy;
 use App\Policies\PaymentPolicy;
-use App\Policies\SupplierMonthlyStatementPolicy;
+use App\Policies\ProductVariantPolicy;
+use App\Policies\SubscriptionPolicy;
 use App\Policies\SupplierMonthlyPaymentPolicy;
+use App\Policies\SupplierMonthlyStatementPolicy;
+use App\Policies\SupplierPolicy;
 use App\Policies\TaxonomyPolicy;
+use App\Policies\UserPolicy;
+use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {

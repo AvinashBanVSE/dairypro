@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 // Clear OPcache
 if (function_exists('opcache_reset')) {
     opcache_reset();
@@ -10,5 +12,5 @@ if (function_exists('opcache_reset')) {
 // Show phpinfo for OPcache
 if (function_exists('opcache_get_status')) {
     $status = opcache_get_status();
-    echo "OPcache enabled: " . ($status ? 'Yes' : 'No') . "\n";
+    echo 'OPcache enabled: '.($status ? 'Yes' : 'No')."\n";
 }

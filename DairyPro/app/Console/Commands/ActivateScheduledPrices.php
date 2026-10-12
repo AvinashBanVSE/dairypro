@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\ProductPrice;
 use App\Helpers\DateHelper;
+use App\Models\ProductPrice;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -43,6 +45,7 @@ class ActivateScheduledPrices extends Command
             if ($scheduledPrices->isEmpty()) {
                 $this->info('No scheduled prices to activate today.');
                 DB::commit();
+
                 return 0;
             }
 
@@ -52,25 +55,27 @@ class ActivateScheduledPrices extends Command
 
             // Group scheduled prices by product_variant_id and price_type to detect conflicts
             $pricesByProductAndType = $scheduledPrices->groupBy(function ($price) {
-                return $price->product_variant_id . '|' . $price->price_type;
+                return $price->product_variant_id.'|'.$price->price_type;
             });
 
             // Check for duplicate scheduled prices for same product/type/date
             foreach ($pricesByProductAndType as $key => $prices) {
                 if ($prices->count() > 1) {
-                    $this->error("  ⚠ Warning: Multiple scheduled prices found for the same product and type:");
+                    $this->error('  ⚠ Warning: Multiple scheduled prices found for the same product and type:');
                     foreach ($prices as $price) {
                         $this->line("    - Price ID: {$price->id}, Amount: ₹{$price->price}, Effective: {$price->effective_from}");
                     }
-                    $this->error("  Skipping activation for this product to prevent conflicts. Please resolve manually.");
+                    $this->error('  Skipping activation for this product to prevent conflicts. Please resolve manually.');
                     $skippedCount += $prices->count();
+
                     continue;
                 }
             }
 
             // Filter out skipped prices
             $pricesToActivate = $scheduledPrices->filter(function ($price) use ($pricesByProductAndType) {
-                $key = $price->product_variant_id . '|' . $price->price_type;
+                $key = $price->product_variant_id.'|'.$price->price_type;
+
                 return $pricesByProductAndType[$key]->count() === 1;
             });
 
@@ -87,7 +92,7 @@ class ActivateScheduledPrices extends Command
                     // Close the previous active price
                     // Set effective_to to the day before the scheduled price becomes effective
                     $effectiveTo = Carbon::parse($scheduledPrice->effective_from)->subDay();
-                    
+
                     $activePrice->update([
                         'effective_to' => $effectiveTo->toDateString(),
                         'status' => 'Closed',
@@ -95,7 +100,7 @@ class ActivateScheduledPrices extends Command
                     ]);
 
                     $closedCount++;
-                    
+
                     $this->line("  Closed previous price: Product {$activePrice->product_variant_id}, {$activePrice->price_type}, ₹{$activePrice->price}");
                 }
 
@@ -105,7 +110,7 @@ class ActivateScheduledPrices extends Command
                 ]);
 
                 $activatedCount++;
-                
+
                 $this->line("  Activated price: Product {$scheduledPrice->product_variant_id}, {$scheduledPrice->price_type}, ₹{$scheduledPrice->price}");
             }
 
@@ -113,7 +118,7 @@ class ActivateScheduledPrices extends Command
 
             $this->info("\n✓ Successfully activated {$activatedCount} scheduled price(s)");
             $this->info("✓ Closed {$closedCount} previous active price(s)");
-            
+
             if ($skippedCount > 0) {
                 $this->warn("⚠ Skipped {$skippedCount} price(s) due to conflicts");
             }
@@ -130,9 +135,9 @@ class ActivateScheduledPrices extends Command
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             $this->error("✗ Failed to activate scheduled prices: {$e->getMessage()}");
-            
+
             Log::error('Failed to activate scheduled prices', [
                 'date' => $today->toDateString(),
                 'error' => $e->getMessage(),

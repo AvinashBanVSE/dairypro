@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Models\Subscription;
 use App\Helpers\DateHelper;
+use App\Models\Subscription;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AutoRenewSubscriptions extends Command
 {
@@ -42,10 +44,10 @@ class AutoRenewSubscriptions extends Command
             $expiredSubscriptions = Subscription::where('auto_renew', true)
                 ->where(function ($query) use ($today) {
                     $query->where('end_date', '<', $today->toDateString())
-                          ->orWhere(function ($q) {
-                              $q->whereNull('end_date')
+                        ->orWhere(function ($q) {
+                            $q->whereNull('end_date')
                                 ->where('is_active', false);
-                          });
+                        });
                 })
                 ->where('is_active', false)
                 ->where('is_paused', false)
@@ -55,6 +57,7 @@ class AutoRenewSubscriptions extends Command
             if ($expiredSubscriptions->isEmpty()) {
                 $this->info('No subscriptions found for auto-renewal.');
                 DB::commit();
+
                 return Command::SUCCESS;
             }
 
@@ -81,10 +84,10 @@ class AutoRenewSubscriptions extends Command
                     $subscription->update($updateData);
 
                     // Log the auto-renewal
-                    $logMessage = $newEndDate 
+                    $logMessage = $newEndDate
                         ? "Subscription auto-renewed from {$subscription->end_date} to {$newEndDate->toDateString()}"
-                        : "Subscription reactivated (no end date - continues indefinitely)";
-                    
+                        : 'Subscription reactivated (no end date - continues indefinitely)';
+
                     $subscription->logActivity(
                         'auto_renewed',
                         null,
@@ -95,11 +98,11 @@ class AutoRenewSubscriptions extends Command
                     );
 
                     $renewedCount++;
-                    
-                    $endDateMessage = $newEndDate 
+
+                    $endDateMessage = $newEndDate
                         ? " (New end date: {$newEndDate->toDateString()})"
-                        : " (No end date - continues indefinitely)";
-                    
+                        : ' (No end date - continues indefinitely)';
+
                     $this->line("✓ Auto-renewed: {$subscription->customer->name} - {$subscription->productVariant->name}{$endDateMessage}");
 
                     Log::info('Subscription auto-renewed', [
@@ -107,18 +110,18 @@ class AutoRenewSubscriptions extends Command
                         'customer_name' => $subscription->customer->name,
                         'old_end_date' => $subscription->end_date,
                         'new_end_date' => $newEndDate ? $newEndDate->toDateString() : null,
-                        'renewal_date' => $today->toDateString()
+                        'renewal_date' => $today->toDateString(),
                     ]);
 
                 } catch (\Exception $e) {
                     $error = "Failed to auto-renew subscription {$subscription->id} for {$subscription->customer->name}: {$e->getMessage()}";
                     $errors[] = $error;
                     $this->error("✗ {$error}");
-                    
+
                     Log::error('Auto-renewal failed', [
                         'subscription_id' => $subscription->id,
                         'customer_name' => $subscription->customer->name,
-                        'error' => $e->getMessage()
+                        'error' => $e->getMessage(),
                     ]);
                 }
             }
@@ -126,9 +129,9 @@ class AutoRenewSubscriptions extends Command
             DB::commit();
 
             $this->info("Auto-renewal completed: {$renewedCount} subscriptions renewed");
-            
-            if (!empty($errors)) {
-                $this->warn("Errors encountered: " . count($errors));
+
+            if (! empty($errors)) {
+                $this->warn('Errors encountered: '.count($errors));
                 foreach ($errors as $error) {
                     $this->error("  - {$error}");
                 }
@@ -139,10 +142,10 @@ class AutoRenewSubscriptions extends Command
         } catch (\Exception $e) {
             DB::rollBack();
             $this->error("Auto-renewal process failed: {$e->getMessage()}");
-            
+
             Log::error('Auto-renewal process failed', [
                 'error' => $e->getMessage(),
-                'date' => $today->toDateString()
+                'date' => $today->toDateString(),
             ]);
 
             return Command::FAILURE;
@@ -156,7 +159,7 @@ class AutoRenewSubscriptions extends Command
     {
         // If subscription has no end date, it should continue indefinitely
         // But if it's inactive, we need to reactivate it without setting an end date
-        if (!$subscription->end_date) {
+        if (! $subscription->end_date) {
             // For no-end-date subscriptions, we don't set a new end date
             // They continue indefinitely
             return null; // This will be handled specially in the update logic
@@ -170,11 +173,13 @@ class AutoRenewSubscriptions extends Command
             // Monthly renewal: Start from current month's 1st to current month's end
             $currentMonthStart = $today->copy()->startOfMonth();
             $currentMonthEnd = $currentMonthStart->copy()->endOfMonth();
+
             return $currentMonthEnd;
         }
 
         // For all other patterns, use the original duration
         $originalDuration = $originalStartDate->diffInDays($originalEndDate);
+
         return $today->copy()->addDays($originalDuration);
     }
 
@@ -185,6 +190,7 @@ class AutoRenewSubscriptions extends Command
     {
         // Monthly pattern = End date is month-end (regardless of start date)
         $endDateMonth = $endDate->copy()->endOfMonth();
+
         return $endDate->isSameDay($endDateMonth);
     }
 }

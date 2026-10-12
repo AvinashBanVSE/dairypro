@@ -1,14 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class InvoiceStatus
 {
     public const DRAFT = 'draft';
+
     public const PENDING = 'pending';
+
     public const PAID = 'paid';
+
     public const PARTIALLY_PAID = 'partially_paid';
+
     public const OVERDUE = 'overdue';
+
     public const CANCELLED = 'cancelled';
 
     /**
@@ -31,6 +38,6 @@ final class InvoiceStatus
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

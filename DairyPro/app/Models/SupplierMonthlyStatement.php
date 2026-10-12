@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class SupplierMonthlyStatement extends Model
 {
@@ -54,9 +56,9 @@ class SupplierMonthlyStatement extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (SupplierMonthlyStatement $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -150,7 +152,7 @@ class SupplierMonthlyStatement extends Model
      */
     public function getStatusBadgeColor(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'draft' => 'bg-gray-100 text-gray-800',
             'generated' => 'bg-blue-100 text-blue-800',
             'sent' => 'bg-yellow-100 text-yellow-800',
@@ -165,7 +167,7 @@ class SupplierMonthlyStatement extends Model
      */
     public function getStatusDescription(): string
     {
-        return match($this->status) {
+        return match ($this->status) {
             'draft' => 'Draft',
             'generated' => 'Generated',
             'sent' => 'Sent to Supplier',

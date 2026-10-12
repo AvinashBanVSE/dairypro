@@ -1,19 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
 use App\Models\User;
 use App\Models\UserPermission;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class PermissionController extends Controller
 {
     use ApiResponse;
+
     /**
      * Get all permissions for a specific user
      */
@@ -71,7 +74,7 @@ class PermissionController extends Controller
         try {
             // Remove any existing denial for this permission
             UserPermission::revoke($user->id, 'denied', $request->resource, $request->action);
-            
+
             // Grant the permission
             UserPermission::grant(
                 $user->id,
@@ -90,7 +93,7 @@ class PermissionController extends Controller
                 ],
             ], "Permission '{$request->resource}.{$request->action}' granted to {$user->name}");
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Failed to grant permission: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to grant permission: '.$e->getMessage());
         }
     }
 
@@ -117,10 +120,10 @@ class PermissionController extends Controller
             if ($revoked) {
                 return $this->successResponse(null, "Permission '{$request->resource}.{$request->action}' revoked from {$user->name}");
             } else {
-                return $this->notFoundResponse("Permission not found or already revoked");
+                return $this->notFoundResponse('Permission not found or already revoked');
             }
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Failed to revoke permission: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to revoke permission: '.$e->getMessage());
         }
     }
 
@@ -144,7 +147,7 @@ class PermissionController extends Controller
         try {
             // Remove any existing grant first
             UserPermission::revoke($user->id, 'granted', $request->resource, $request->action);
-            
+
             // Add explicit denial
             UserPermission::grant(
                 $user->id,
@@ -164,7 +167,7 @@ class PermissionController extends Controller
                 ],
             ], "Permission '{$request->resource}.{$request->action}' explicitly denied for {$user->name}");
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Failed to deny permission: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to deny permission: '.$e->getMessage());
         }
     }
 
@@ -191,10 +194,10 @@ class PermissionController extends Controller
             if ($cleared) {
                 return $this->successResponse(null, "Permission denial cleared for '{$request->resource}.{$request->action}'");
             } else {
-                return $this->notFoundResponse("No denial found for this permission");
+                return $this->notFoundResponse('No denial found for this permission');
             }
         } catch (\Exception $e) {
-            return $this->serverErrorResponse('Failed to clear denial: ' . $e->getMessage());
+            return $this->serverErrorResponse('Failed to clear denial: '.$e->getMessage());
         }
     }
 
@@ -277,7 +280,8 @@ class PermissionController extends Controller
             ], "{$grantedCount} permissions granted to {$user->name}");
         } catch (\Exception $e) {
             DB::rollBack();
-            return $this->serverErrorResponse('Failed to grant permissions: ' . $e->getMessage());
+
+            return $this->serverErrorResponse('Failed to grant permissions: '.$e->getMessage());
         }
     }
 }

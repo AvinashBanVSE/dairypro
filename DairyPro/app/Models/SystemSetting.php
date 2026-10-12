@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -68,19 +70,20 @@ class SystemSetting extends Model
                     return null;
                 }
             }
+
             return null;
         }
 
         // Handle other types
         $rawValue = $this->setting_value;
-        
+
         if ($rawValue === null) {
             return null;
         }
 
         switch ($this->setting_type) {
             case 'number':
-                return is_numeric($rawValue) ? (float)$rawValue : 0;
+                return is_numeric($rawValue) ? (float) $rawValue : 0;
             case 'boolean':
                 return in_array(strtolower($rawValue), ['true', '1', 'yes']);
             case 'json':
@@ -98,16 +101,17 @@ class SystemSetting extends Model
         if ($value === null) {
             $this->setting_value = null;
             $this->encrypted = null;
+
             return;
         }
 
         // Convert value to string based on type
-        $stringValue = match($this->setting_type) {
-            'number' => (string)$value,
+        $stringValue = match ($this->setting_type) {
+            'number' => (string) $value,
             'boolean' => $value ? 'true' : 'false',
             'json' => json_encode($value),
-            'encrypted' => (string)$value,
-            default => (string)$value,
+            'encrypted' => (string) $value,
+            default => (string) $value,
         };
 
         // Handle encryption
@@ -123,25 +127,26 @@ class SystemSetting extends Model
     /**
      * Get a setting by key (with caching)
      * Supports both global and business-specific settings
-     * 
-     * @param string $key Setting key
-     * @param mixed $default Default value if setting not found
-     * @param string|null $businessId Optional business_id for business-specific settings
+     *
+     * @param  string  $key  Setting key
+     * @param  mixed  $default  Default value if setting not found
+     * @param  string|null  $businessId  Optional business_id for business-specific settings
      */
     public static function getValue(string $key, $default = null, ?string $businessId = null)
     {
         $cacheKey = $businessId ? "system_setting_{$businessId}_{$key}" : "system_setting_{$key}";
-        
+
         return Cache::remember($cacheKey, 3600, function () use ($key, $default, $businessId) {
             $query = self::where('setting_key', $key)->where('is_active', true);
-            
+
             if ($businessId) {
                 $query->where('business_id', $businessId);
             } else {
                 $query->whereNull('business_id');
             }
-            
+
             $setting = $query->first();
+
             return $setting ? $setting->getTypedValue() : $default;
         });
     }
@@ -149,26 +154,26 @@ class SystemSetting extends Model
     /**
      * Set a setting value
      * Supports both global and business-specific settings
-     * 
-     * @param string $key Setting key
-     * @param mixed $value Setting value
-     * @param string|null $userId User who is updating the setting
-     * @param string|null $businessId Optional business_id for business-specific settings
-     * @param string|null $type Force specific type (string, number, boolean, json, encrypted)
+     *
+     * @param  string  $key  Setting key
+     * @param  mixed  $value  Setting value
+     * @param  string|null  $userId  User who is updating the setting
+     * @param  string|null  $businessId  Optional business_id for business-specific settings
+     * @param  string|null  $type  Force specific type (string, number, boolean, json, encrypted)
      */
     public static function setValue(string $key, $value, ?string $userId = null, ?string $businessId = null, ?string $type = null): void
     {
         $attributes = ['setting_key' => $key];
-        
+
         if ($businessId) {
             $attributes['business_id'] = $businessId;
         } else {
             $attributes['business_id'] = null;
         }
-        
+
         $setting = self::firstOrNew($attributes);
-        
-        if (!$setting->exists) {
+
+        if (! $setting->exists) {
             // Set type based on explicit type or value type
             if ($type) {
                 $setting->setting_type = $type;
@@ -182,11 +187,11 @@ class SystemSetting extends Model
                 $setting->setting_type = 'string';
             }
         }
-        
+
         $setting->setTypedValue($value);
         $setting->updated_by = $userId;
         $setting->save();
-        
+
         // Clear cache
         $cacheKey = $businessId ? "system_setting_{$businessId}_{$key}" : "system_setting_{$key}";
         Cache::forget($cacheKey);
@@ -199,8 +204,8 @@ class SystemSetting extends Model
     {
         $settings = self::select('setting_key', 'business_id')->get();
         foreach ($settings as $setting) {
-            $cacheKey = $setting->business_id 
-                ? "system_setting_{$setting->business_id}_{$setting->setting_key}" 
+            $cacheKey = $setting->business_id
+                ? "system_setting_{$setting->business_id}_{$setting->setting_key}"
                 : "system_setting_{$setting->setting_key}";
             Cache::forget($cacheKey);
         }
@@ -209,27 +214,27 @@ class SystemSetting extends Model
     /**
      * Get all settings for a business (or global settings)
      * Returns settings with metadata for UI display
-     * 
-     * @param string|null $businessId Optional business_id
-     * @param string|null $category Optional category filter (e.g., 'integrations')
+     *
+     * @param  string|null  $businessId  Optional business_id
+     * @param  string|null  $category  Optional category filter (e.g., 'integrations')
      */
     public static function getAllSettings(?string $businessId = null, ?string $category = null): array
     {
         $query = self::where('is_active', true);
-        
+
         if ($businessId) {
             $query->where('business_id', $businessId);
         } else {
             $query->whereNull('business_id');
         }
-        
+
         $settings = [];
         foreach ($query->get() as $setting) {
             // Filter by category if specified
             if ($category && isset($setting->metadata['category']) && $setting->metadata['category'] !== $category) {
                 continue;
             }
-            
+
             $settings[$setting->setting_key] = [
                 'value' => $setting->getTypedValue(),
                 'type' => $setting->setting_type,
@@ -237,7 +242,7 @@ class SystemSetting extends Model
                 'metadata' => $setting->metadata,
             ];
         }
-        
+
         return $settings;
     }
 }

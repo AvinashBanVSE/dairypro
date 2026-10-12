@@ -1,15 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     /**
      * Run the migrations.
-     * 
+     *
      * GROUP: Audit & Logging
      * TABLE: system_settings (11 columns)
      * PURPOSE: System-wide and business-specific configuration settings with encryption support
@@ -21,29 +23,29 @@ return new class extends Migration
         Schema::create('system_settings', function (Blueprint $table) {
             // Primary key
             $table->uuid('id')->primary()->default(DB::raw('uuid_generate_v7()'));
-            
+
             // Multi-tenancy (nullable for global settings)
             $table->uuid('business_id')->nullable();
-            
+
             // Setting details
             $table->string('setting_key', 100);
             $table->text('setting_value')->nullable();
             $table->text('encrypted')->nullable()->comment('Encrypted value for sensitive data (API keys, passwords)');
             $table->string('setting_type', 255);
             $table->text('description')->nullable();
-            
+
             // Status and metadata
             $table->boolean('is_active')->default(true);
             $table->json('metadata')->nullable()->comment('Additional configuration options');
-            
+
             // Tracking
             $table->uuid('updated_by')->nullable();
             $table->timestamp('created_at')->default(DB::raw('now()'));
             $table->timestamp('updated_at')->default(DB::raw('now()'));
-            
+
             // Unique constraint: key must be unique per business (or global)
             $table->unique(['setting_key', 'business_id']);
-            
+
             // Indexes
             $table->index('business_id');
             $table->index(['setting_key', 'is_active']);

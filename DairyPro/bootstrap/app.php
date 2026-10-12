@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->expectsJson() || $request->is('api/*')) {
                 return null; // Return 401 JSON for API instead of redirect
             }
+
             return route('login');
         });
         // Register custom middleware aliases
@@ -62,7 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'sql' => $e->getSql(),
                     'bindings' => $e->getBindings(),
                 ]);
-                
+
                 return response()->json([
                     'message' => env('APP_DEBUG') ? $e->getMessage() : 'Database operation failed',
                     'error' => 'Database error',

@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
-use App\Models\Inventory;
 use App\Models\Branch;
+use App\Models\Inventory;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -19,6 +21,7 @@ class InventoryFactory extends Factory
             'package_count' => 0,
             'business_id' => function (array $attributes) {
                 $branch = \App\Models\Branch::find($attributes['branch_id']);
+
                 return $branch?->business_id;
             },
             'last_updated_at' => now(),

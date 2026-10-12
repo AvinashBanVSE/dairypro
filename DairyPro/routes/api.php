@@ -1,32 +1,34 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
+declare(strict_types=1);
+
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\DeliveryController;
+use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CustomerController;
-use App\Http\Controllers\Api\POSController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeliveryController;
+use App\Http\Controllers\Api\GoodsReceiptController;
 use App\Http\Controllers\Api\InventoryController;
-use App\Http\Controllers\Api\SubscriptionController;
-use App\Http\Controllers\Api\ProductController;
-use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\MobileController;
 use App\Http\Controllers\Api\PaymentController;
-use App\Http\Controllers\Api\InvoiceController;
-use App\Http\Controllers\Api\BranchController;
-use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\PermissionController;
-use App\Http\Controllers\Api\SupplierController;
-use App\Http\Controllers\Api\PurchaseOrderController;
-use App\Http\Controllers\Api\GoodsReceiptController;
-use App\Http\Controllers\Api\RawMaterialProcessingController;
-use App\Http\Controllers\Api\SupplierMonthlyStatementController;
-use App\Http\Controllers\Api\SupplierMonthlyPaymentController;
-use App\Http\Controllers\Api\SupplierPaymentController;
 use App\Http\Controllers\Api\PortalBusinessController;
-use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\POSController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\PurchaseOrderController;
+use App\Http\Controllers\Api\RawMaterialProcessingController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RouteController;
+use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\SupplierController;
+use App\Http\Controllers\Api\SupplierMonthlyPaymentController;
+use App\Http\Controllers\Api\SupplierMonthlyStatementController;
+use App\Http\Controllers\Api\SupplierPaymentController;
 use App\Http\Controllers\Api\SystemSettingController;
+use App\Http\Controllers\Api\UserController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 // Version 1 API routes
 Route::prefix('v1')->group(function () {
@@ -37,14 +39,14 @@ Route::prefix('v1')->group(function () {
         Route::get('/portal/businesses', [PortalBusinessController::class, 'index']);
         Route::post('/portal/businesses', [PortalBusinessController::class, 'store']);
         Route::get('/portal/businesses/statistics', [PortalBusinessController::class, 'statistics']);
-        
+
         // System Settings Management (Portal Owners only)
         Route::get('/system-settings', [SystemSettingController::class, 'index']);
         Route::post('/system-settings/bulk-update', [SystemSettingController::class, 'bulkUpdate']);
         Route::post('/system-settings/test-ola-maps', [SystemSettingController::class, 'testOlaMapsConnection']);
         Route::get('/system-settings/{key}', [SystemSettingController::class, 'show']);
         Route::put('/system-settings/{key}', [SystemSettingController::class, 'update']);
-        
+
         // Parameterized routes last
         Route::get('/portal/businesses/{business}', [PortalBusinessController::class, 'show']);
         Route::put('/portal/businesses/{business}', [PortalBusinessController::class, 'update']);
@@ -107,7 +109,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/deliveries/{id}/assign', [DeliveryController::class, 'assign'])->middleware('can:assign-deliveries');
         Route::post('/deliveries/{id}/reassign', [DeliveryController::class, 'reassign'])->middleware('can:assign-deliveries');
         Route::post('/deliveries/auto-assign', [DeliveryController::class, 'autoAssign'])->middleware('can:assign-deliveries');
-        Route::apiResource('deliveries', DeliveryController::class)->only(['index','store','show','update']);
+        Route::apiResource('deliveries', DeliveryController::class)->only(['index', 'store', 'show', 'update']);
 
         // Customers - Custom routes BEFORE apiResource to avoid conflicts
         Route::post('/customers/check-phone', [CustomerController::class, 'checkPhone']);
@@ -119,7 +121,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/customers/{customer}/adjustments', [CustomerController::class, 'adjustment']);
         Route::get('/customers/{customer}/statement-pdf', [CustomerController::class, 'statementPdf']);
         Route::apiResource('customers', CustomerController::class);
-        
+
         // Customer Import template download (no rate limit on template)
         Route::get('/customers/import/template', [\App\Http\Controllers\Api\CustomerImportController::class, 'downloadTemplate']);
 
@@ -150,12 +152,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/subcategories', [ProductController::class, 'storeSubcategory']);
         Route::put('/subcategories/{subcategory}', [ProductController::class, 'updateSubcategory']);
         Route::delete('/subcategories/{subcategory}', [ProductController::class, 'destroySubcategory']);
-        
+
         // Brand-Category Association Management (NEW)
         Route::get('/categories/{category}/brands', [ProductController::class, 'getBrandsByCategory']);
         Route::post('/brand-categories', [ProductController::class, 'associateBrandCategory']);
         Route::delete('/brand-categories', [ProductController::class, 'dissociateBrandCategory']);
-        
+
         // Taxonomy Portal Summary
         Route::get('/taxonomy/summary', [ProductController::class, 'getTaxonomySummary']);
 
@@ -202,7 +204,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/reports/sales-trend', [ReportController::class, 'salesTrend']);
             Route::get('/reports/delivery-status', [ReportController::class, 'deliveryStatus']);
             Route::get('/reports/top-products', [ReportController::class, 'topProducts']);
-            
+
             // Detailed Reports
             Route::get('/reports/deliveries', [ReportController::class, 'deliveries']);
             Route::get('/reports/sales', [ReportController::class, 'sales']);
@@ -219,13 +221,13 @@ Route::prefix('v1')->group(function () {
             Route::put('/deliveries/{id}/update-status', [MobileController::class, 'updateDeliveryStatus']);
             Route::post('/deliveries/sync-batch', [MobileController::class, 'syncBatch']);
             Route::get('/statistics', [MobileController::class, 'statistics']);
-            
+
             // Route & Map Services (Ola Maps integration)
             Route::prefix('routes')->group(function () {
                 Route::post('/optimize', [RouteController::class, 'optimizeRoute']);
                 Route::get('/delivery/{id}', [RouteController::class, 'getDeliveryRoute']);
             });
-            
+
             // Geocoding
             Route::get('/geocode/reverse', [RouteController::class, 'reverseGeocode']);
         });

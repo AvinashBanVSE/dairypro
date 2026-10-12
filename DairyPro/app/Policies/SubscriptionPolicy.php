@@ -1,19 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\Subscription;
+use App\Models\User;
 
 /**
  * SubscriptionPolicy - Authorization policy for customer subscriptions
- * 
+ *
  * Subscriptions are CORE to dairy business operations:
  * - Recurring daily/alternate-day milk delivery
  * - Predictable revenue stream
  * - Customer retention mechanism
  * - Automated delivery generation
- * 
+ *
  * Subscription Structure:
  * - Customer-specific product orders
  * - Recurring schedule (daily, alternate days, custom)
@@ -21,27 +23,26 @@ use App\Models\Subscription;
  * - Delivery instructions
  * - Pause/resume capability
  * - Alternative delivery dates
- * 
+ *
  * Authorization Principles:
  * - Managers control subscription lifecycle
  * - Counter staff have read-only access
  * - Accountants view for billing
  * - Branch isolation enforced
- * 
+ *
  * Multi-Tenancy:
  * - Business isolation via business_id
  * - Branch isolation via branch_id
  * - Subscriptions tied to branch customers
  * - Deliveries generated for branch
- * 
+ *
  * Subscription Lifecycle:
  * 1. Created: New subscription registered
  * 2. Active: Generating daily deliveries
  * 3. Paused: Temporarily stopped
  * 4. Resumed: Reactivated after pause
  * 5. Cancelled/Expired: Terminated
- * 
- * @package App\Policies
+ *
  * @see App\Models\Subscription
  * @see App\Models\Customer
  * @see App\Models\Delivery
@@ -50,15 +51,15 @@ class SubscriptionPolicy
 {
     /**
      * Determine if the user can view subscriptions list
-     * 
+     *
      * Authorized Roles:
      * - Portal Owner: System-wide subscription visibility
      * - Business Owner: All subscriptions in their business
      * - Manager: Subscriptions in their branch
      * - Accountant: View for billing and invoicing
      * - Counter Staff: Read-only access for customer service
-     * 
-     * @param User $user The authenticated user
+     *
+     * @param  User  $user  The authenticated user
      * @return bool True if user can view subscriptions list
      */
     public function viewAny(User $user): bool
@@ -128,12 +129,12 @@ class SubscriptionPolicy
 
     /**
      * Determine if the user can pause subscription
-     * 
+     *
      * Pausing temporarily stops delivery generation without cancelling.
      * Useful for customer vacations, temporary holds.
-     * 
-     * @param User $user The authenticated user
-     * @param Subscription $subscription The subscription being paused
+     *
+     * @param  User  $user  The authenticated user
+     * @param  Subscription  $subscription  The subscription being paused
      * @return bool True if user can pause this subscription
      */
     public function pause(User $user, Subscription $subscription): bool

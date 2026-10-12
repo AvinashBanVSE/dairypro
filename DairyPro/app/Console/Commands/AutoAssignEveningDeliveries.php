@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
-use App\Services\Delivery\AutoAssignmentService;
 use App\Helpers\DateHelper;
+use App\Services\Delivery\AutoAssignmentService;
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 class AutoAssignEveningDeliveries extends Command
@@ -37,7 +39,7 @@ class AutoAssignEveningDeliveries extends Command
      */
     public function handle(): int
     {
-        $date = $this->argument('date') 
+        $date = $this->argument('date')
             ? DateHelper::parse($this->argument('date'))
             : DateHelper::today();
 
@@ -51,18 +53,18 @@ class AutoAssignEveningDeliveries extends Command
             Log::info('Evening deliveries auto-assigned', [
                 'date' => $date->toDateString(),
                 'slot' => 'evening',
-                'assigned_count' => $assigned
+                'assigned_count' => $assigned,
             ]);
 
             return Command::SUCCESS;
 
         } catch (\Exception $e) {
             $this->error("✗ Failed to auto-assign evening deliveries: {$e->getMessage()}");
-            
+
             Log::error('Evening delivery auto-assignment failed', [
                 'date' => $date->toDateString(),
                 'slot' => 'evening',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             return Command::FAILURE;

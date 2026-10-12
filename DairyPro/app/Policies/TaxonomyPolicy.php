@@ -1,20 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\User;
 
 /**
  * TaxonomyPolicy - Authorization for product taxonomy (brands, categories, subcategories)
- * 
+ *
  * Taxonomy provides product classification and organization structure.
  * Supports both global (business-wide) and branch-specific taxonomy items.
- * 
+ *
  * Authorization: All users can view, only managers can create/modify.
  * Scope: Global taxonomy managed by business owners, branch taxonomy by branch managers.
  * Multi-Tenancy: Optional branch_id for branch-specific items.
- * 
- * @package App\Policies
+ *
  * @see App\Models\Brand
  * @see App\Models\Category
  * @see App\Models\Subcategory
@@ -73,6 +74,7 @@ class TaxonomyPolicy
             if (isset($taxonomyItem->branch_id)) {
                 return $user->branch_id === $taxonomyItem->branch_id;
             }
+
             // If no branch_id (global taxonomy), only business owner can update
             return false;
         }
@@ -95,6 +97,7 @@ class TaxonomyPolicy
             if (isset($taxonomyItem->branch_id)) {
                 return $user->branch_id === $taxonomyItem->branch_id;
             }
+
             // If no branch_id (global taxonomy), only business owner can delete
             return false;
         }
@@ -201,7 +204,7 @@ class TaxonomyPolicy
         }
 
         if ($user->hasRole('business_owner')) {
-            return !isset($taxonomyItem->business_id)
+            return ! isset($taxonomyItem->business_id)
                 || $taxonomyItem->business_id === $user->business_id;
         }
 

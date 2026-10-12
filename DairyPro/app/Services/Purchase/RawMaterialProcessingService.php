@@ -1,10 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Purchase;
 
+use App\Models\GoodsReceipt;
 use App\Models\RawMaterialProcessing;
 use App\Models\RawMaterialProcessingOutput;
-use App\Models\GoodsReceipt;
 use App\Services\Inventory\StockMovementService;
 use Illuminate\Support\Facades\DB;
 
@@ -52,7 +54,7 @@ class RawMaterialProcessingService
                     $outputData['product_variant_id'],
                     $outputData['output_quantity'],
                     'processing',
-                    'Raw material processing: ' . $processing->raw_material_type,
+                    'Raw material processing: '.$processing->raw_material_type,
                     'raw_material_processing',
                     $processing->id,
                     $data['processed_by']
@@ -69,11 +71,11 @@ class RawMaterialProcessingService
     public function getProcessingStats(string $branchId, $fromDate = null, $toDate = null): array
     {
         $query = RawMaterialProcessing::where('branch_id', $branchId);
-        
+
         if ($fromDate) {
             $query->where('processing_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('processing_date', '<=', $toDate);
         }
@@ -85,15 +87,15 @@ class RawMaterialProcessingService
             SUM(wastage_quantity) as total_wastage,
             AVG(wastage_percentage) as avg_wastage_percentage
         ')
-        ->groupBy('raw_material_type')
-        ->get();
+            ->groupBy('raw_material_type')
+            ->get();
 
         $summary = [
             'total_processings' => 0,
             'total_raw_quantity' => 0,
             'total_wastage' => 0,
             'avg_wastage_percentage' => 0,
-            'by_material_type' => []
+            'by_material_type' => [],
         ];
 
         foreach ($stats as $stat) {
@@ -121,11 +123,11 @@ class RawMaterialProcessingService
     public function getConversionEfficiencyReport(string $branchId, $fromDate = null, $toDate = null): array
     {
         $query = RawMaterialProcessing::where('branch_id', $branchId);
-        
+
         if ($fromDate) {
             $query->where('processing_date', '>=', $fromDate);
         }
-        
+
         if ($toDate) {
             $query->where('processing_date', '<=', $toDate);
         }
@@ -160,49 +162,49 @@ class RawMaterialProcessingService
         $errors = [];
 
         // Validate goods receipt
-        if (!isset($data['goods_receipt_id'])) {
+        if (! isset($data['goods_receipt_id'])) {
             $errors[] = 'Goods receipt is required';
         } else {
             $goodsReceipt = GoodsReceipt::find($data['goods_receipt_id']);
-            if (!$goodsReceipt) {
+            if (! $goodsReceipt) {
                 $errors[] = 'Invalid goods receipt';
-            } elseif (!$goodsReceipt->hasRawMaterials()) {
+            } elseif (! $goodsReceipt->hasRawMaterials()) {
                 $errors[] = 'Goods receipt does not contain raw materials';
             }
         }
 
         // Validate raw material data
-        if (!isset($data['raw_material_type']) || empty($data['raw_material_type'])) {
+        if (! isset($data['raw_material_type']) || empty($data['raw_material_type'])) {
             $errors[] = 'Raw material type is required';
         }
-        
-        if (!isset($data['raw_quantity']) || $data['raw_quantity'] <= 0) {
+
+        if (! isset($data['raw_quantity']) || $data['raw_quantity'] <= 0) {
             $errors[] = 'Valid raw quantity is required';
         }
-        
-        if (!isset($data['raw_unit']) || empty($data['raw_unit'])) {
+
+        if (! isset($data['raw_unit']) || empty($data['raw_unit'])) {
             $errors[] = 'Raw unit is required';
         }
 
         // Validate outputs
-        if (!isset($data['outputs']) || empty($data['outputs'])) {
+        if (! isset($data['outputs']) || empty($data['outputs'])) {
             $errors[] = 'At least one output product is required';
         } else {
             foreach ($data['outputs'] as $index => $output) {
-                if (!isset($output['product_variant_id'])) {
-                    $errors[] = "Product variant is required for output " . ($index + 1);
+                if (! isset($output['product_variant_id'])) {
+                    $errors[] = 'Product variant is required for output '.($index + 1);
                 }
-                
-                if (!isset($output['output_quantity']) || $output['output_quantity'] <= 0) {
-                    $errors[] = "Valid output quantity is required for output " . ($index + 1);
+
+                if (! isset($output['output_quantity']) || $output['output_quantity'] <= 0) {
+                    $errors[] = 'Valid output quantity is required for output '.($index + 1);
                 }
-                
-                if (!isset($output['conversion_rate']) || $output['conversion_rate'] <= 0) {
-                    $errors[] = "Valid conversion rate is required for output " . ($index + 1);
+
+                if (! isset($output['conversion_rate']) || $output['conversion_rate'] <= 0) {
+                    $errors[] = 'Valid conversion rate is required for output '.($index + 1);
                 }
-                
-                if (!isset($output['unit']) || empty($output['unit'])) {
-                    $errors[] = "Unit is required for output " . ($index + 1);
+
+                if (! isset($output['unit']) || empty($output['unit'])) {
+                    $errors[] = 'Unit is required for output '.($index + 1);
                 }
             }
         }
@@ -233,7 +235,7 @@ class RawMaterialProcessingService
         foreach ($processings as $processing) {
             foreach ($processing->outputs as $output) {
                 $productId = $output->product_variant_id;
-                if (!isset($rates[$productId])) {
+                if (! isset($rates[$productId])) {
                     $rates[$productId] = [];
                 }
                 $rates[$productId][] = $output->conversion_rate;

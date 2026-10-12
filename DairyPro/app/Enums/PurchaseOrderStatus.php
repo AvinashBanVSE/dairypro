@@ -1,14 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 final class PurchaseOrderStatus
 {
     public const DRAFT = 'draft';
+
     public const SENT = 'sent';
+
     public const CONFIRMED = 'confirmed';
+
     public const PARTIAL = 'partial';
+
     public const RECEIVED = 'received';
+
     public const CANCELLED = 'cancelled';
 
     /**
@@ -31,6 +38,6 @@ final class PurchaseOrderStatus
      */
     public static function validationRule(): string
     {
-        return 'in:' . implode(',', self::all());
+        return 'in:'.implode(',', self::all());
     }
 }

@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SubscriptionLog extends Model
@@ -60,7 +62,7 @@ class SubscriptionLog extends Model
      */
     public function getFormattedActionAttribute(): string
     {
-        return match($this->action) {
+        return match ($this->action) {
             'created' => 'Subscription Created',
             'updated' => 'Subscription Updated',
             'paused' => 'Subscription Paused',
@@ -81,12 +83,12 @@ class SubscriptionLog extends Model
      */
     public function getChangeDescriptionAttribute(): string
     {
-        if (!$this->changes) {
+        if (! $this->changes) {
             return $this->formatted_action;
         }
 
         $descriptions = [];
-        
+
         foreach ($this->changes as $field => $change) {
             switch ($field) {
                 case 'quantity':
@@ -108,7 +110,7 @@ class SubscriptionLog extends Model
                     $descriptions[] = "End date changed from {$change['old']} to {$change['new']}";
                     break;
                 default:
-                    $descriptions[] = ucfirst(str_replace('_', ' ', $field)) . " changed from {$change['old']} to {$change['new']}";
+                    $descriptions[] = ucfirst(str_replace('_', ' ', $field))." changed from {$change['old']} to {$change['new']}";
             }
         }
 

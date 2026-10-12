@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +18,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('raw_material_processings', function (Blueprint $table) {
-            if (!Schema::hasColumn('raw_material_processings', 'deleted_at')) {
+            if (! Schema::hasColumn('raw_material_processings', 'deleted_at')) {
                 $table->timestamp('deleted_at')->nullable();
                 $table->index('deleted_at');
             }

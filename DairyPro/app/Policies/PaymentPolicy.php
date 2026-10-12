@@ -1,21 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
-use App\Models\User;
 use App\Models\Payment;
+use App\Models\User;
 
 /**
  * PaymentPolicy - Authorization for customer payment transactions
- * 
+ *
  * Payments record customer payments against invoices/deliveries.
  * Financial data requiring accountant-level access for sensitive operations.
- * 
+ *
  * Authorization: Counter staff can record, accountants verify/reconcile, managers refund.
  * Status-Based: Completed payments cannot be modified, only refunded.
  * Multi-Tenancy: Branch-scoped, business-isolated.
- * 
- * @package App\Policies
+ *
  * @see App\Models\Payment
  * @see App\Services\Ledger\LedgerService
  */

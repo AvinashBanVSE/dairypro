@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CustomerHistory extends Model
@@ -55,7 +57,7 @@ class CustomerHistory extends Model
      */
     public function getDescriptionAttribute(): string
     {
-        return match($this->action) {
+        return match ($this->action) {
             'created' => 'Customer created',
             'updated' => 'Customer information updated',
             'deleted' => 'Customer deleted',

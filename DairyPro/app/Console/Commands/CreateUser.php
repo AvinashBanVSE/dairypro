@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use App\Models\User;
 use App\Models\Branch;
+use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\DB;
 
 class CreateUser extends Command
 {
@@ -61,7 +63,7 @@ class CreateUser extends Command
         // Non-interactive mode - validate all required options
         $data = $this->gatherData();
 
-        if (!$data) {
+        if (! $data) {
             return Command::FAILURE;
         }
 
@@ -85,14 +87,16 @@ class CreateUser extends Command
 
         if ($password !== $passwordConfirmation) {
             $this->error('❌ Passwords do not match!');
+
             return Command::FAILURE;
         }
 
         // Select branch
         $branches = Branch::where('is_active', true)->get();
-        
+
         if ($branches->isEmpty()) {
             $this->error('❌ No active branches found. Please create a branch first.');
+
             return Command::FAILURE;
         }
 
@@ -104,8 +108,9 @@ class CreateUser extends Command
         $branchIndex = $this->ask('Select branch (enter number)', 0);
         $branch = $branches->get($branchIndex);
 
-        if (!$branch) {
+        if (! $branch) {
             $this->error('❌ Invalid branch selection!');
+
             return Command::FAILURE;
         }
 
@@ -117,7 +122,7 @@ class CreateUser extends Command
 
         $roleIndices = $this->ask('Select roles (comma-separated numbers, e.g., 0,1)', '0');
         $selectedRoles = [];
-        
+
         foreach (explode(',', $roleIndices) as $index) {
             $index = (int) trim($index);
             if (isset($this->availableRoles[$index])) {
@@ -127,6 +132,7 @@ class CreateUser extends Command
 
         if (empty($selectedRoles)) {
             $this->error('❌ At least one role must be selected!');
+
             return Command::FAILURE;
         }
 
@@ -151,14 +157,15 @@ class CreateUser extends Command
                 ['Name', $data['name']],
                 ['Email', $data['email'] ?? 'N/A'],
                 ['Phone', $data['phone']],
-                ['Branch', $branch->name . ' (' . $branch->code . ')'],
+                ['Branch', $branch->name.' ('.$branch->code.')'],
                 ['Roles', implode(', ', $data['roles'])],
                 ['Active', $data['is_active'] ? 'Yes' : 'No'],
             ]
         );
 
-        if (!$this->confirm('Create this user?', true)) {
+        if (! $this->confirm('Create this user?', true)) {
             $this->warn('⚠️  User creation cancelled.');
+
             return Command::SUCCESS;
         }
 
@@ -179,10 +186,11 @@ class CreateUser extends Command
         $isActive = $this->option('active') ?? true;
 
         // Validate required fields
-        if (!$name || !$phone || !$password || !$branchInput) {
+        if (! $name || ! $phone || ! $password || ! $branchInput) {
             $this->error('❌ Missing required options. Use --interactive mode or provide all required options.');
             $this->info('Required: --name, --phone, --password, --branch');
             $this->info('Example: php artisan user:create --name="John Doe" --phone="9876543210" --password="secret123" --branch="MAIN" --roles=manager');
+
             return null;
         }
 
@@ -191,10 +199,11 @@ class CreateUser extends Command
             ->orWhere('code', $branchInput)
             ->first();
 
-        if (!$branch) {
+        if (! $branch) {
             $this->error("❌ Branch not found: {$branchInput}");
             $this->info('Available branches:');
-            Branch::all()->each(fn($b) => $this->line("  - {$b->name} (Code: {$b->code}, ID: {$b->id})"));
+            Branch::all()->each(fn ($b) => $this->line("  - {$b->name} (Code: {$b->code}, ID: {$b->id})"));
+
             return null;
         }
 
@@ -204,9 +213,10 @@ class CreateUser extends Command
         }
 
         foreach ($roles as $role) {
-            if (!in_array($role, $this->availableRoles)) {
+            if (! in_array($role, $this->availableRoles)) {
                 $this->error("❌ Invalid role: {$role}");
-                $this->info('Available roles: ' . implode(', ', $this->availableRoles));
+                $this->info('Available roles: '.implode(', ', $this->availableRoles));
+
                 return null;
             }
         }
@@ -243,6 +253,7 @@ class CreateUser extends Command
             foreach ($validator->errors()->all() as $error) {
                 $this->line("  • {$error}");
             }
+
             return Command::FAILURE;
         }
 
@@ -273,7 +284,7 @@ class CreateUser extends Command
             $this->newLine();
             $this->info('✅ User created successfully!');
             $this->newLine();
-            
+
             $this->table(
                 ['Field', 'Value'],
                 [
@@ -299,7 +310,8 @@ class CreateUser extends Command
 
         } catch (\Exception $e) {
             DB::rollBack();
-            $this->error('❌ Failed to create user: ' . $e->getMessage());
+            $this->error('❌ Failed to create user: '.$e->getMessage());
+
             return Command::FAILURE;
         }
     }

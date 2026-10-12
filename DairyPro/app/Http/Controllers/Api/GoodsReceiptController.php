@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
-use App\Enums\GoodsReceiptStatus;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\GoodsReceiptResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\GoodsReceipt;
 use App\Services\Purchase\GoodsReceiptService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class GoodsReceiptController extends Controller
 {
@@ -26,7 +27,7 @@ class GoodsReceiptController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context or explicit param
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -39,7 +40,7 @@ class GoodsReceiptController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
@@ -80,8 +81,8 @@ class GoodsReceiptController extends Controller
         }
 
         $goodsReceipts = $query->orderBy('receipt_date', 'desc')
-                              ->orderBy('created_at', 'desc')
-                              ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             GoodsReceiptResource::collection($goodsReceipts)->response()->getData(true)
@@ -95,7 +96,7 @@ class GoodsReceiptController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         $request->validate([
             'supplier_id' => 'required|uuid|exists:suppliers,id',
             'purchase_order_id' => 'nullable|uuid|exists:purchase_orders,id',
@@ -117,7 +118,7 @@ class GoodsReceiptController extends Controller
 
         // Validate goods receipt data
         $validationErrors = $this->goodsReceiptService->validateGoodsReceiptData($request->all());
-        if (!empty($validationErrors)) {
+        if (! empty($validationErrors)) {
             return $this->errorResponse('Validation failed', 400, ['errors' => $validationErrors]);
         }
 
@@ -139,7 +140,7 @@ class GoodsReceiptController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to create goods receipt: ' . $e->getMessage(),
+                'Failed to create goods receipt: '.$e->getMessage(),
                 400
             );
         }
@@ -169,7 +170,7 @@ class GoodsReceiptController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        if (!$goodsReceipt->canBeModified()) {
+        if (! $goodsReceipt->canBeModified()) {
             return $this->errorResponse(
                 'Goods receipt cannot be modified in current status',
                 400
@@ -201,7 +202,7 @@ class GoodsReceiptController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to process goods receipt: ' . $e->getMessage(),
+                'Failed to process goods receipt: '.$e->getMessage(),
                 400
             );
         }
@@ -228,7 +229,7 @@ class GoodsReceiptController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to cancel goods receipt: ' . $e->getMessage(),
+                'Failed to cancel goods receipt: '.$e->getMessage(),
                 400
             );
         }
@@ -241,7 +242,7 @@ class GoodsReceiptController extends Controller
     {
         $this->authorize('delete', $goodsReceipt);
 
-        if (!$goodsReceipt->isPending()) {
+        if (! $goodsReceipt->isPending()) {
             return $this->errorResponse(
                 'Only pending goods receipts can be deleted',
                 400
@@ -281,7 +282,7 @@ class GoodsReceiptController extends Controller
         try {
             $user = $request->user();
             $goodsReceipt = $this->goodsReceiptService->reverseGoodsReceipt(
-                $goodsReceipt, 
+                $goodsReceipt,
                 $request->reason,
                 $user->id
             );
@@ -293,7 +294,7 @@ class GoodsReceiptController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to reverse goods receipt: ' . $e->getMessage(),
+                'Failed to reverse goods receipt: '.$e->getMessage(),
                 400
             );
         }

@@ -1,21 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\ApiResponse;
-use App\Models\Business;
 use App\Models\Branch;
+use App\Models\Business;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PortalBusinessController extends Controller
 {
     use ApiResponse;
+
     /**
      * Display a listing of all businesses (Portal Owner only)
      */
@@ -34,11 +37,11 @@ class PortalBusinessController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('business_name', 'like', "%{$search}%")
-                  ->orWhere('business_code', 'like', "%{$search}%")
-                  ->orWhere('contact_person', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('business_code', 'like', "%{$search}%")
+                    ->orWhere('contact_person', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -51,7 +54,7 @@ class PortalBusinessController extends Controller
             ->withCount(['branches', 'users'])
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
-        
+
         // Manually add customer count for each business (bypass scope)
         foreach ($businesses as $business) {
             $business->customers_count = \App\Models\Customer::withoutGlobalScopes()
@@ -70,8 +73,8 @@ class PortalBusinessController extends Controller
         $validator = Validator::make($request->all(), [
             'business_name' => 'required|string|max:255',
             'business_code' => [
-                'nullable','string','max:50',
-                Rule::unique('businesses','business_code')->where(fn($q) => $q->whereNull('deleted_at')),
+                'nullable', 'string', 'max:50',
+                Rule::unique('businesses', 'business_code')->where(fn ($q) => $q->whereNull('deleted_at')),
             ],
             'contact_person' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -90,7 +93,7 @@ class PortalBusinessController extends Controller
 
         $business = Business::create([
             'business_name' => $request->business_name,
-            'business_code' => $request->business_code ?: 'BUS' . strtoupper(Str::random(6)),
+            'business_code' => $request->business_code ?: 'BUS'.strtoupper(Str::random(6)),
             'contact_person' => $request->contact_person,
             'email' => $request->email,
             'phone' => $request->phone,
@@ -105,7 +108,7 @@ class PortalBusinessController extends Controller
         // Create a default branch for the business
         $defaultBranch = Branch::create([
             'business_id' => $business->id,
-            'name' => $request->business_name . ' - Main Branch',
+            'name' => $request->business_name.' - Main Branch',
             'code' => 'MAIN001',
             'address' => $request->address,
             'phone' => $request->phone,
@@ -123,7 +126,7 @@ class PortalBusinessController extends Controller
     public function show(Business $business)
     {
         $business->load([
-            'branches' => function($query) {
+            'branches' => function ($query) {
                 $query->withCount(['users', 'customers']);
             },
             'businessOwners',
@@ -133,7 +136,7 @@ class PortalBusinessController extends Controller
 
         return $this->successResponse([
             'business' => $business,
-            'statistics' => $statistics
+            'statistics' => $statistics,
         ], 'Business details retrieved successfully');
     }
 
@@ -160,7 +163,7 @@ class PortalBusinessController extends Controller
 
         $business->update($request->only([
             'business_name', 'contact_person', 'email', 'phone', 'address',
-            'business_type', 'subscription_plan', 'subscription_status', 'is_active'
+            'business_type', 'subscription_plan', 'subscription_status', 'is_active',
         ]));
 
         return $this->successResponse($business, 'Business updated successfully');
@@ -174,14 +177,14 @@ class PortalBusinessController extends Controller
         // Check if business has users
         if ($business->users()->count() > 0) {
             return $this->validationErrorResponse([
-                'users' => ['Cannot delete business with existing users. Please reassign or remove users first.']
+                'users' => ['Cannot delete business with existing users. Please reassign or remove users first.'],
             ]);
         }
 
         // Check if business has customers
         if ($business->customers()->count() > 0) {
             return $this->validationErrorResponse([
-                'customers' => ['Cannot delete business with existing customers. Please migrate customers first.']
+                'customers' => ['Cannot delete business with existing customers. Please migrate customers first.'],
             ]);
         }
 
@@ -210,12 +213,12 @@ class PortalBusinessController extends Controller
 
         // Verify the branch belongs to this business
         $branch = Branch::where('id', $request->branch_id)
-                        ->where('business_id', $business->id)
-                        ->first();
+            ->where('business_id', $business->id)
+            ->first();
 
-        if (!$branch) {
+        if (! $branch) {
             return $this->validationErrorResponse([
-                'branch_id' => ['Selected branch does not belong to this business']
+                'branch_id' => ['Selected branch does not belong to this business'],
             ]);
         }
 
@@ -237,7 +240,7 @@ class PortalBusinessController extends Controller
 
         return $this->createdResponse([
             'user' => $user,
-            'business' => $business->only(['id', 'business_name', 'business_code'])
+            'business' => $business->only(['id', 'business_name', 'business_code']),
         ], 'Business Owner created successfully');
     }
 

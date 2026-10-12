@@ -1,16 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
-use App\Enums\PurchaseOrderStatus;
 use App\Http\Controllers\Controller;
-use App\Http\Traits\ApiResponse;
 use App\Http\Resources\PurchaseOrderResource;
+use App\Http\Traits\ApiResponse;
 use App\Models\PurchaseOrder;
 use App\Services\Purchase\PurchaseOrderService;
 use App\Traits\ValidateBranchContext;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PurchaseOrderController extends Controller
 {
@@ -26,7 +27,7 @@ class PurchaseOrderController extends Controller
     private function getBranchId(Request $request): string
     {
         $user = $request->user();
-        
+
         // For portal owners and business owners, use selected branch context or explicit param
         if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             $branchId = $request->attributes->get('portal_branch_context');
@@ -39,7 +40,7 @@ class PurchaseOrderController extends Controller
             }
             abort(400, 'Branch context required for this operation');
         }
-        
+
         // For regular staff, use their assigned branch
         return $user->branch_id;
     }
@@ -80,8 +81,8 @@ class PurchaseOrderController extends Controller
         }
 
         $purchaseOrders = $query->orderBy('order_date', 'desc')
-                               ->orderBy('created_at', 'desc')
-                               ->paginate($request->get('per_page', 20));
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->get('per_page', 20));
 
         return $this->successResponse(
             PurchaseOrderResource::collection($purchaseOrders)->response()->getData(true)
@@ -95,7 +96,7 @@ class PurchaseOrderController extends Controller
     {
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
-        
+
         $request->validate([
             'supplier_id' => 'required|uuid|exists:suppliers,id',
             'order_date' => 'required|date',
@@ -116,7 +117,7 @@ class PurchaseOrderController extends Controller
 
         // Validate purchase order data
         $validationErrors = $this->purchaseOrderService->validatePurchaseOrderData($request->all());
-        if (!empty($validationErrors)) {
+        if (! empty($validationErrors)) {
             return $this->errorResponse('Validation failed', 400, ['errors' => $validationErrors]);
         }
 
@@ -138,7 +139,7 @@ class PurchaseOrderController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to create purchase order: ' . $e->getMessage(),
+                'Failed to create purchase order: '.$e->getMessage(),
                 400
             );
         }
@@ -186,7 +187,7 @@ class PurchaseOrderController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to update purchase order: ' . $e->getMessage(),
+                'Failed to update purchase order: '.$e->getMessage(),
                 400
             );
         }
@@ -209,7 +210,7 @@ class PurchaseOrderController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to send purchase order: ' . $e->getMessage(),
+                'Failed to send purchase order: '.$e->getMessage(),
                 400
             );
         }
@@ -232,7 +233,7 @@ class PurchaseOrderController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to confirm purchase order: ' . $e->getMessage(),
+                'Failed to confirm purchase order: '.$e->getMessage(),
                 400
             );
         }
@@ -259,7 +260,7 @@ class PurchaseOrderController extends Controller
 
         } catch (\Exception $e) {
             return $this->errorResponse(
-                'Failed to cancel purchase order: ' . $e->getMessage(),
+                'Failed to cancel purchase order: '.$e->getMessage(),
                 400
             );
         }
@@ -272,7 +273,7 @@ class PurchaseOrderController extends Controller
     {
         $this->authorize('delete', $purchaseOrder);
 
-        if (!$purchaseOrder->isDraft()) {
+        if (! $purchaseOrder->isDraft()) {
             return $this->errorResponse(
                 'Only draft purchase orders can be deleted',
                 400
@@ -300,33 +301,32 @@ class PurchaseOrderController extends Controller
 
     /**
      * Generate PDF for purchase order
-     * 
+     *
      * Generates a professional PDF document for the purchase order with all details.
      * Uses spatie/laravel-pdf package for PDF generation.
-     * 
-     * @param PurchaseOrder $purchaseOrder
+     *
      * @return \Symfony\Component\HttpFoundation\Response
      */
     public function pdf(PurchaseOrder $purchaseOrder)
     {
         // Authorize access to this purchase order
         $this->authorize('view', $purchaseOrder);
-        
+
         // Load relationships needed for PDF
         $purchaseOrder->load([
             'items.productVariant.subcategory.category',
             'supplier',
-            'branch.business'
+            'branch.business',
         ]);
-        
+
         // Generate PDF using Spatie Laravel PDF
         $pdf = \Spatie\LaravelPdf\Facades\Pdf::view('pdf.purchase-order', [
             'purchaseOrder' => $purchaseOrder,
         ])
-        ->format('a4')
-        ->name("PO-{$purchaseOrder->po_number}.pdf")
-        ->margins(10, 10, 10, 10);
-        
+            ->format('a4')
+            ->name("PO-{$purchaseOrder->po_number}.pdf")
+            ->margins(10, 10, 10, 10);
+
         // Return PDF for download
         return $pdf->download();
     }

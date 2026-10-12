@@ -1,19 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Delivery;
 
-use App\Models\Subscription;
 use App\Models\Delivery;
+use App\Models\Subscription;
 use App\Services\Billing\PriceCalculatorService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * DeliveryGeneratorService - Automated daily delivery generation from subscriptions
- * 
+ *
  * Core service generating daily deliveries based on subscription schedules.
  * Handles complex scheduling patterns with pause management and price locking.
- * 
+ *
  * Generation Algorithm:
  * 1. Query active subscriptions for target date
  * 2. Filter by branch/business (multi-tenancy)
@@ -23,30 +25,29 @@ use Illuminate\Support\Collection;
  * 6. Prevent duplicates (check existing deliveries)
  * 7. Lock current price for delivery
  * 8. Create delivery with group ID for multi-item orders
- * 
+ *
  * Schedule Types:
  * - daily: Every day delivery
  * - alternate: Every other day (day-based pattern)
  * - interval: Every N days (3-7 days, date-based)
  * - weekly_once/twice/thrice: Specific weekdays
  * - custom: User-selected weekdays
- * 
+ *
  * Multi-Tenancy:
  * - CRITICAL: Always filter by branchId/businessId
  * - Prevents cross-business/branch delivery generation
  * - Group IDs scoped per branch
- * 
+ *
  * Price Locking:
  * - Delivery locks price at generation time
  * - Uses subscription.price_type (retail/wholesale)
  * - Immune to future price changes
- * 
+ *
  * Delivery Grouping:
  * - Multiple products for same customer/date/slot share delivery_group_id
  * - Ensures single delivery trip per customer
  * - Used by AutoAssignmentService for staff assignment
- * 
- * @package App\Services\Delivery
+ *
  * @see App\Models\Subscription
  * @see App\Models\Delivery
  * @see App\Services\Billing\PriceCalculatorService
@@ -59,12 +60,11 @@ class DeliveryGeneratorService
 
     /**
      * Generate deliveries for a specific date and branch
-     * 
-     * @param Carbon $date The date to generate deliveries for
-     * @param string|null $slot Optional slot filter ('morning' or 'evening'). If null, generates for both slots.
-     * @param string|null $branchId Optional branch filter. If null, generates for all branches (use with caution).
-     * @param string|null $businessId Optional business filter. If null, generates for all businesses (use with caution).
-     * @return Collection
+     *
+     * @param  Carbon  $date  The date to generate deliveries for
+     * @param  string|null  $slot  Optional slot filter ('morning' or 'evening'). If null, generates for both slots.
+     * @param  string|null  $branchId  Optional branch filter. If null, generates for all branches (use with caution).
+     * @param  string|null  $businessId  Optional business filter. If null, generates for all businesses (use with caution).
      */
     public function generateForDate(Carbon $date, ?string $slot = null, ?string $branchId = null, ?string $businessId = null): Collection
     {
@@ -105,15 +105,15 @@ class DeliveryGeneratorService
             if ($subscription->is_paused) {
                 $pauseStart = $subscription->pause_start_date;
                 $pauseEnd = $subscription->pause_end_date;
-                
+
                 // If paused indefinitely (no end date) or date falls within pause period
-                if (!$pauseEnd || ($dateString >= $pauseStart && $dateString <= $pauseEnd)) {
+                if (! $pauseEnd || ($dateString >= $pauseStart && $dateString <= $pauseEnd)) {
                     continue;
                 }
             }
 
             // Check delivery schedule based on type
-            if (!$this->shouldGenerateDeliveryForDate($subscription, $date)) {
+            if (! $this->shouldGenerateDeliveryForDate($subscription, $date)) {
                 continue;
             }
 
@@ -150,6 +150,7 @@ class DeliveryGeneratorService
             } catch (\Exception $e) {
                 // Log the error and skip this subscription
                 \Illuminate\Support\Facades\Log::warning("Skipping delivery generation for subscription {$subscription->id}: {$e->getMessage()}");
+
                 continue;
             }
 
@@ -161,7 +162,7 @@ class DeliveryGeneratorService
                 ->where('delivery_slot', $subscription->delivery_slot)
                 ->value('delivery_group_id');
 
-            if (!$groupId) {
+            if (! $groupId) {
                 $groupId = (string) \Illuminate\Support\Str::uuid();
             }
 
@@ -233,7 +234,7 @@ class DeliveryGeneratorService
                 'delivered' => 0,
                 'failed' => 0,
                 'cancelled' => 0,
-            ]
+            ],
         ];
 
         foreach ($stats as $stat) {
@@ -259,13 +260,13 @@ class DeliveryGeneratorService
         // For day-based schedules, check if current day is enabled
         // For date-based schedules (daily, alternate, interval), skip this check
         $isDateBased = in_array($subscription->delivery_schedule_type, ['daily', 'alternate', 'interval']);
-        if (!$isDateBased) {
+        if (! $isDateBased) {
             if (is_string($deliveryDays)) {
                 $deliveryDays = json_decode($deliveryDays, true) ?? [];
             }
 
             // Normalize short keys (mon,tue,...) to full keys (monday,tuesday,...)
-            if (is_array($deliveryDays) && !empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
+            if (is_array($deliveryDays) && ! empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
                 $normalized = [];
                 $map = [
                     'mon' => 'monday', 'tue' => 'tuesday', 'wed' => 'wednesday',
@@ -280,8 +281,8 @@ class DeliveryGeneratorService
             }
 
             // Check if current day is enabled
-            if (is_array($deliveryDays) && !empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
-                if (!isset($deliveryDays[$dayOfWeekFull]) || !$deliveryDays[$dayOfWeekFull]) {
+            if (is_array($deliveryDays) && ! empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
+                if (! isset($deliveryDays[$dayOfWeekFull]) || ! $deliveryDays[$dayOfWeekFull]) {
                     return false;
                 }
             } else {
@@ -292,9 +293,10 @@ class DeliveryGeneratorService
                         'mon' => 'monday', 'tue' => 'tuesday', 'wed' => 'wednesday',
                         'thu' => 'thursday', 'fri' => 'friday', 'sat' => 'saturday', 'sun' => 'sunday',
                     ];
+
                     return $map[$d] ?? $d;
                 }, (array) $deliveryDays);
-                if (!in_array($dayOfWeekFull, $normalizedArray)) {
+                if (! in_array($dayOfWeekFull, $normalizedArray)) {
                     return false;
                 }
             }
@@ -305,10 +307,12 @@ class DeliveryGeneratorService
                 return true;
             case 'alternate':
                 $daysDiff = $startDate->diffInDays($date);
+
                 return $daysDiff % 2 === 0;
             case 'interval':
                 $intervalDays = $subscription->interval_days ?? 3;
                 $daysDiff = $startDate->diffInDays($date);
+
                 return $daysDiff % $intervalDays === 0;
             case 'weekly_once':
                 return $this->isValidWeeklyMultipleDelivery($subscription, $date, 1);
@@ -329,14 +333,14 @@ class DeliveryGeneratorService
     private function isValidWeeklyMultipleDelivery(Subscription $subscription, Carbon $date, int $deliveriesPerWeek): bool
     {
         $deliveryDays = $subscription->delivery_days ?? [];
-        
+
         // Handle both JSON array format ["monday", "wednesday"] and associative array format {"monday": true, "wednesday": true}
         if (is_string($deliveryDays)) {
             $deliveryDays = json_decode($deliveryDays, true) ?? [];
         }
-        
+
         // If it's a JSON array format, convert to associative array
-        if (is_array($deliveryDays) && !empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
+        if (is_array($deliveryDays) && ! empty($deliveryDays) && is_string(array_keys($deliveryDays)[0])) {
             // It's already an associative array like {"monday": true, "wednesday": true}
             // Normalize keys
             $map = [
@@ -347,7 +351,9 @@ class DeliveryGeneratorService
             foreach ($deliveryDays as $k => $v) {
                 $key = strtolower($k);
                 $key = $map[$key] ?? $key;
-                if ($v) { $normalized[$key] = true; }
+                if ($v) {
+                    $normalized[$key] = true;
+                }
             }
             $enabledDays = array_keys($normalized);
         } else {
@@ -358,18 +364,19 @@ class DeliveryGeneratorService
                     'mon' => 'monday', 'tue' => 'tuesday', 'wed' => 'wednesday',
                     'thu' => 'thursday', 'fri' => 'friday', 'sat' => 'saturday', 'sun' => 'sunday',
                 ];
+
                 return $map[$d] ?? $d;
             }, $deliveryDays);
         }
-        
+
         // For weekly schedules, we need exactly the specified number of enabled days
         if (count($enabledDays) !== $deliveriesPerWeek) {
             return false; // Must have exactly N days enabled for weekly N delivery
         }
-        
+
         // Get current day in full format to match database format
         $currentDayOfWeekFull = strtolower($date->format('l')); // 'monday', 'tuesday', etc.
-        
+
         // Check if current day is one of the enabled days
         return in_array($currentDayOfWeekFull, $enabledDays);
     }

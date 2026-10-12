@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
-use App\Models\Customer;
 use App\Models\Branch;
+use App\Models\Customer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class CustomerFactory extends Factory
@@ -27,6 +29,7 @@ class CustomerFactory extends Factory
             'join_date' => now()->toDateString(),
             'business_id' => function (array $attributes) {
                 $branch = \App\Models\Branch::find($attributes['branch_id']);
+
                 return $branch?->business_id;
             },
         ];

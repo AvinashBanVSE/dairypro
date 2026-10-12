@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserPermission extends Model
@@ -111,7 +113,7 @@ class UserPermission extends Model
     {
         return self::where('user_id', $userId)
             ->get()
-            ->map(fn($p) => "{$p->permission}.{$p->resource}.{$p->action}")
+            ->map(fn ($p) => "{$p->permission}.{$p->resource}.{$p->action}")
             ->toArray();
     }
 

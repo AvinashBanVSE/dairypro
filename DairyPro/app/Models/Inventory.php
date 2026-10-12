@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class Inventory extends Model
 {
@@ -32,9 +34,9 @@ class Inventory extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (Inventory $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -69,7 +71,7 @@ class Inventory extends Model
 
     /**
      * Get total content available (packages × content_per_package)
-     * 
+     *
      * @return float Total content available (e.g., 100 packages of 1L = 100.0 liters)
      */
     public function getTotalContentAvailable(): float
@@ -79,8 +81,8 @@ class Inventory extends Model
 
     /**
      * Check if sufficient packages are available
-     * 
-     * @param int $requiredPackages Number of packages needed
+     *
+     * @param  int  $requiredPackages  Number of packages needed
      * @return bool True if stock is sufficient
      */
     public function hasSufficientPackages(int $requiredPackages): bool
@@ -90,20 +92,21 @@ class Inventory extends Model
 
     /**
      * Check if sufficient content is available (based on package calculation)
-     * 
-     * @param float $requiredContent Amount of content needed
+     *
+     * @param  float  $requiredContent  Amount of content needed
      * @return bool True if sufficient packages exist to provide required content
      */
     public function hasSufficientContent(float $requiredContent): bool
     {
         $availableContent = $this->getTotalContentAvailable();
+
         return $availableContent >= $requiredContent;
     }
 
     /**
      * Calculate how many packages are needed for desired content
-     * 
-     * @param float $contentRequired Amount of content needed
+     *
+     * @param  float  $contentRequired  Amount of content needed
      * @return int Number of packages needed (rounded up)
      */
     public function getPackagesNeededForContent(float $contentRequired): int
@@ -113,12 +116,12 @@ class Inventory extends Model
 
     /**
      * Get stock status based on package count
-     * 
+     *
      * @return string Status: 'out_of_stock', 'low', 'medium', 'high'
      */
     public function getStockStatus(): string
     {
-        return match(true) {
+        return match (true) {
             $this->package_count === 0 => 'out_of_stock',
             $this->package_count <= 10 => 'low',
             $this->package_count <= 50 => 'medium',
@@ -128,7 +131,7 @@ class Inventory extends Model
 
     /**
      * Get detailed stock information
-     * 
+     *
      * @return array Stock information with packages and content
      */
     public function getStockInfo(): array

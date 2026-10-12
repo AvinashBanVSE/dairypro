@@ -1,26 +1,30 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Helpers;
 
-use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\Branch;
 use App\Models\Business;
+use App\Models\User;
+use Illuminate\Http\Request;
 
 /**
  * Portal Context Resolver
- * 
+ *
  * Resolves business and branch context for multi-tenant operations.
  * Implements the strategy defined in docs/PORTAL_CONTEXT_STRATEGY.md
- * 
- * @package App\Helpers
  */
 class PortalContextResolver
 {
     protected Request $request;
+
     protected User $user;
+
     protected ?string $businessContext = null;
+
     protected ?string $branchContext = null;
+
     protected bool $resolved = false;
 
     /**
@@ -43,7 +47,7 @@ class PortalContextResolver
 
     /**
      * Resolve and return the business ID
-     * 
+     *
      * Priority:
      * 1. X-Business-Context header (for portal/business owners)
      * 2. user.business_id (for regular users)
@@ -51,7 +55,7 @@ class PortalContextResolver
      */
     public function resolveBusinessId(): ?string
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -60,7 +64,7 @@ class PortalContextResolver
 
     /**
      * Resolve and return the branch ID
-     * 
+     *
      * Priority:
      * 1. X-Branch-Context header (for portal/business owners)
      * 2. user.branch_id (for regular users)
@@ -68,7 +72,7 @@ class PortalContextResolver
      */
     public function resolveBranchId(): ?string
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -77,12 +81,12 @@ class PortalContextResolver
 
     /**
      * Get the current operating mode
-     * 
+     *
      * @return string 'portal' | 'business' | 'branch'
      */
     public function getMode(): string
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -126,7 +130,7 @@ class PortalContextResolver
      */
     public function hasAnyContext(): bool
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -138,7 +142,7 @@ class PortalContextResolver
      */
     public function hasBusinessContext(): bool
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -150,7 +154,7 @@ class PortalContextResolver
      */
     public function hasBranchContext(): bool
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -159,9 +163,8 @@ class PortalContextResolver
 
     /**
      * Check if a resource requires branch context
-     * 
-     * @param string $resource Resource name (e.g., 'inventory', 'deliveries')
-     * @return bool
+     *
+     * @param  string  $resource  Resource name (e.g., 'inventory', 'deliveries')
      */
     public function requiresContext(string $resource): bool
     {
@@ -170,9 +173,6 @@ class PortalContextResolver
 
     /**
      * Check if user can access the specified business
-     * 
-     * @param string $businessId
-     * @return bool
      */
     public function canAccessBusiness(string $businessId): bool
     {
@@ -192,9 +192,6 @@ class PortalContextResolver
 
     /**
      * Check if user can access the specified branch
-     * 
-     * @param string $branchId
-     * @return bool
      */
     public function canAccessBranch(string $branchId): bool
     {
@@ -206,6 +203,7 @@ class PortalContextResolver
         // Business owners can access any branch in their business
         if ($this->user->hasRole('business_owner')) {
             $branch = Branch::find($branchId);
+
             return $branch && $branch->business_id === $this->user->business_id;
         }
 
@@ -215,18 +213,19 @@ class PortalContextResolver
 
     /**
      * Validate and enforce branch context requirement
-     * 
+     *
      * Throws exception if branch context is required but missing
-     * 
-     * @param string $resource Resource name
+     *
+     * @param  string  $resource  Resource name
+     *
      * @throws \Exception
      */
     public function enforceBranchContext(string $resource): void
     {
-        if ($this->requiresContext($resource) && !$this->hasBranchContext()) {
+        if ($this->requiresContext($resource) && ! $this->hasBranchContext()) {
             throw new \Exception(
-                "Branch context required for {$resource} operations. " .
-                "Please select a branch before performing this action.",
+                "Branch context required for {$resource} operations. ".
+                'Please select a branch before performing this action.',
                 400
             );
         }
@@ -234,14 +233,12 @@ class PortalContextResolver
 
     /**
      * Get filter conditions for querying based on current context
-     * 
+     *
      * Returns an array of query conditions
-     * 
-     * @return array
      */
     public function getQueryFilters(): array
     {
-        if (!$this->resolved) {
+        if (! $this->resolved) {
             $this->resolve();
         }
 
@@ -258,8 +255,6 @@ class PortalContextResolver
 
     /**
      * Get branches accessible in current context
-     * 
-     * @return \Illuminate\Support\Collection
      */
     public function getAccessibleBranches(): \Illuminate\Support\Collection
     {
@@ -291,9 +286,9 @@ class PortalContextResolver
         if ($this->user->hasRole('portal_owner') || $this->user->hasRole('business_owner')) {
             // Branch context takes precedence
             $this->branchContext = $this->request->attributes->get('portal_branch_context');
-            
+
             // Business context
-            if (!$this->branchContext) {
+            if (! $this->branchContext) {
                 $this->businessContext = $this->request->attributes->get('portal_business_context');
             } else {
                 // If branch is set, also resolve its business
@@ -313,9 +308,8 @@ class PortalContextResolver
 
     /**
      * Create a context-aware query builder
-     * 
-     * @param string $model Model class name
-     * @return \Illuminate\Database\Eloquent\Builder
+     *
+     * @param  string  $model  Model class name
      */
     public function scopeQuery(string $model): \Illuminate\Database\Eloquent\Builder
     {

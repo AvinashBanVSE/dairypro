@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use Closure;
@@ -17,14 +19,14 @@ class CheckRole
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
                 'message' => 'Unauthenticated',
             ], 401);
         }
 
-        if (!$user->hasRole($role)) {
+        if (! $user->hasRole($role)) {
             return response()->json([
                 'success' => false,
                 'message' => "Unauthorized. This action requires '{$role}' role.",

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
@@ -18,13 +20,13 @@ class DeliveryResource extends JsonResource
         $totalContentQuantity = null;
         $contentUnit = null;
         $contentUnitShort = null;
-        
+
         if ($this->relationLoaded('productVariant') && $this->productVariant) {
             $totalContentQuantity = $this->package_quantity * $this->productVariant->content_quantity;
             $contentUnit = $this->productVariant->content_unit;
-            
+
             // Get short unit format
-            $contentUnitShort = match($contentUnit) {
+            $contentUnitShort = match ($contentUnit) {
                 'liter' => 'L',
                 'milliliter' => 'ML',
                 'kilogram' => 'KG',
@@ -32,7 +34,7 @@ class DeliveryResource extends JsonResource
                 default => strtoupper($contentUnit),
             };
         }
-        
+
         return [
             'id' => $this->id,
             'delivery_group_id' => $this->delivery_group_id,
@@ -53,12 +55,12 @@ class DeliveryResource extends JsonResource
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'gps_latitude' => $this->gps_latitude,
             'gps_longitude' => $this->gps_longitude,
-            
+
             // Calculated content fields for UX
             'total_content_quantity' => $totalContentQuantity,
             'content_unit' => $contentUnit,
             'content_unit_short' => $contentUnitShort,
-            
+
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

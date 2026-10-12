@@ -1,19 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\Scopes\PortalOwnerContextScope;
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BrandCategory extends Model
 {
-    use HasUuids, Auditable;
+    use Auditable, HasUuids;
 
     protected $fillable = ['brand_id', 'category_id', 'branch_id', 'business_id'];
-    
+
     // Override to use only created_at (no updated_at)
     const UPDATED_AT = null;
 
@@ -23,11 +25,11 @@ class BrandCategory extends Model
     protected static function booted(): void
     {
         // Apply portal owner context scope for business/branch isolation
-        static::addGlobalScope(new PortalOwnerContextScope());
-        
+        static::addGlobalScope(new PortalOwnerContextScope);
+
         // Auto-fill business_id from branch if not provided
         static::creating(function (BrandCategory $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;

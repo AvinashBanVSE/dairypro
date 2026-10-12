@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
-use App\Models\Delivery;
 use App\Models\Customer;
+use App\Models\Delivery;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -31,10 +33,12 @@ class DeliveryFactory extends Factory
             'delivery_note' => null,
             'branch_id' => function (array $attributes) {
                 $customer = \App\Models\Customer::find($attributes['customer_id']);
+
                 return $customer?->branch_id ?? \App\Models\Branch::factory()->create()->id;
             },
             'business_id' => function (array $attributes) {
                 $customer = \App\Models\Customer::find($attributes['customer_id']);
+
                 return $customer?->business_id;
             },
         ];

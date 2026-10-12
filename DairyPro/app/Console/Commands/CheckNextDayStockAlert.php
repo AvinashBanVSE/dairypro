@@ -1,15 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
+use App\Events\StockShortageAlert;
 use App\Models\Branch;
 use App\Services\Inventory\StockMovementService;
-use App\Events\StockShortageAlert;
+use Illuminate\Console\Command;
 
 class CheckNextDayStockAlert extends Command
 {
     protected $signature = 'stock:check-next-day-alert';
+
     protected $description = 'Check if tomorrow\'s stock is sufficient';
 
     public function __construct(
@@ -32,7 +35,7 @@ class CheckNextDayStockAlert extends Command
                     $name = $alert['product_name'] ?? ($alert['name'] ?? 'Unknown Product');
                     $shortage = $alert['shortage'] ?? ($alert['short'] ?? null);
                     if ($shortage === null && isset($alert['required'], $alert['available'])) {
-                        $shortage = max(0, (float)$alert['required'] - (float)$alert['available']);
+                        $shortage = max(0, (float) $alert['required'] - (float) $alert['available']);
                     }
                     $shortageText = $shortage !== null ? $shortage : 'N/A';
                     $this->line("- {$name}: Short by {$shortageText}");

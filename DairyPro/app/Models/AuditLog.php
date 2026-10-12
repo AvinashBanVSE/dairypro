@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
@@ -111,7 +113,7 @@ class AuditLog extends Model
      */
     public function getChanges(): array
     {
-        if (!$this->old_values || !$this->new_values) {
+        if (! $this->old_values || ! $this->new_values) {
             return [];
         }
 
@@ -136,7 +138,7 @@ class AuditLog extends Model
     {
         $user = $this->user ? $this->user->name : 'System';
         $entityType = str_replace('_', ' ', $this->entity_type);
-        
+
         switch ($this->action) {
             case 'create':
                 return "$user created a new $entityType";

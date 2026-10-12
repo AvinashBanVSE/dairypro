@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Models\Scopes\PortalOwnerContextScope;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Models\Scopes\PortalOwnerContextScope;
 
 class GoodsReceipt extends Model
 {
@@ -36,9 +38,9 @@ class GoodsReceipt extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope(new PortalOwnerContextScope());
+        static::addGlobalScope(new PortalOwnerContextScope);
         static::creating(function (GoodsReceipt $model) {
-            if (empty($model->business_id) && !empty($model->branch_id)) {
+            if (empty($model->business_id) && ! empty($model->branch_id)) {
                 $branch = Branch::find($model->branch_id);
                 if ($branch && isset($branch->business_id)) {
                     $model->business_id = $branch->business_id;
@@ -140,7 +142,7 @@ class GoodsReceipt extends Model
      */
     public function canBeCancelled(): bool
     {
-        return !in_array($this->status, ['cancelled', 'reversed']);
+        return ! in_array($this->status, ['cancelled', 'reversed']);
     }
 
     /**
@@ -196,7 +198,7 @@ class GoodsReceipt extends Model
      */
     public function isFromPurchaseOrder(): bool
     {
-        return !is_null($this->purchase_order_id);
+        return ! is_null($this->purchase_order_id);
     }
 
     /**
@@ -211,7 +213,7 @@ class GoodsReceipt extends Model
         } elseif ($this->hasBrandedProducts()) {
             return 'Branded Products Only';
         }
-        
+
         return 'Other';
     }
 }

@@ -1,9 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
 
 class PackagingType extends Model
 {
@@ -70,7 +72,7 @@ class PackagingType extends Model
     {
         return self::active()
             ->get()
-            ->map(fn($type) => [
+            ->map(fn ($type) => [
                 'id' => $type->id,
                 'name' => $type->name,
                 'description' => $type->description,
