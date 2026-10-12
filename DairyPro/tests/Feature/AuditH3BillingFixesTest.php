@@ -29,8 +29,11 @@ class AuditH3BillingFixesTest extends TestCase
     use RefreshDatabase, TestHelpers;
 
     protected Branch $branch;
+
     protected User $manager;
+
     protected Customer $customer;
+
     protected ProductVariant $product;
 
     protected function setUp(): void
