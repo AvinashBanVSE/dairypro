@@ -21,8 +21,11 @@ import { resolveTenantContext, TenantHeaders } from '../utils/tenant-context';
  * Idempotency: brand/category/subcategory/product names are unique per branch,
  * so the helpers reuse an existing record instead of failing on a re-run
  * (retries / re-execution never collide).
- * NOTE: effective_from for prices is set to TOMORROW (UTC) so it is never
- * "in the past" relative to the server's Asia/Kolkata timezone.
+ * NOTE: effective_from for prices is set to TODAY in Asia/Kolkata (the server's
+ * timezone) so prices are live immediately and downstream suites (S07-S15) can
+ * generate deliveries for the same day. The date is computed with the Intl API
+ * in Asia/Kolkata rather than UTC to satisfy the backend's
+ * `after_or_equal:today` rule under any UTC/IST date skew.
  *
  * Duration: ~6 minutes
  * Dependencies: S03 (businesses+owners), S04 (Branch 2 creation)
@@ -134,7 +137,13 @@ test.describe('S05 - Taxonomy & Products', () => {
   test('Taxonomy, products and prices are created in all 4 branch contexts (API)', async ({ request }) => {
     test.setTimeout(600000); // 10 minutes
 
-    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    // Prices must be effective TODAY (server tz Asia/Kolkata) so downstream
+    // suites can generate deliveries for the same day. Compute the date in IST
+    // explicitly (UTC today can be "yesterday" in IST and would fail
+    // after_or_equal:today).
+    const todayIST = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date());
 
     for (const ctx of CONTEXTS) {
       console.log(`\n===== [S05] ${ctx.label} =====`);
@@ -211,13 +220,13 @@ test.describe('S05 - Taxonomy & Products', () => {
         }
 
         // --- 7. Set retail + wholesale prices on ALL products ---
-        console.log(`💰 [S05] Setting prices (effective ${tomorrow})...`);
+        console.log(`💰 [S05] Setting prices (effective ${todayIST})...`);
         for (const product of ctx.products) {
           const id = productIds[product.name];
           for (const [priceType, price] of [['retail', product.retail], ['wholesale', product.wholesale]] as const) {
             const res = await request.post(`${API_BASE}/products/${id}/prices`, {
               headers,
-              data: { price_type: priceType, price, effective_from: tomorrow },
+              data: { price_type: priceType, price, effective_from: todayIST },
             });
             expect([200, 201], `${ctx.label}: set ${priceType} price on "${product.name}"`).toContain(res.status());
             const body = await res.json();
