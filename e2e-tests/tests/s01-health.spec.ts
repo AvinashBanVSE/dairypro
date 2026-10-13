@@ -9,17 +9,19 @@ import { test, expect, chromium } from '@playwright/test';
  * Operations:
  * 1. Check backend health endpoint (GET /)
  * 2. Check frontend login page renders
- * 3. Verify DB connection (via API login attempt)
- * 
- * Duration: ~30 seconds
+ *
+ * Duration: ~20 seconds
  * Dependencies: None
+ * NOTE: Runs headed so the browser is visible (per project requirement).
+ * NOTE: DB reachability is verified by S02 (auth/login), so no duplicate
+ *       login smoke test is needed here.
  */
 
 test.describe('S01 - Environment & Health Smoke', () => {
   test('Backend health endpoint is reachable', async () => {
     test.setTimeout(30000); // 30 seconds
-    
-    const browser = await chromium.launch({ headless: true });
+
+    const browser = await chromium.launch({ headless: false });
     const context = await browser.newContext();
     const page = await context.newPage();
     
@@ -56,83 +58,41 @@ test.describe('S01 - Environment & Health Smoke', () => {
   
   test('Frontend login page renders', async () => {
     test.setTimeout(30000); // 30 seconds
-    
-    const browser = await chromium.launch({ headless: true });
+
+    const browser = await chromium.launch({ headless: false });
     const context = await browser.newContext();
     const page = await context.newPage();
-    
+
     try {
       console.log('🔍 [S01] Checking frontend login page...');
-      
+
       // Navigate to frontend login page
-      const response = await page.goto('http://localhost:3000/login', { 
+      const response = await page.goto('http://localhost:3000/login', {
         waitUntil: 'networkidle',
-        timeout: 15000 
+        timeout: 15000
       });
-      
+
       expect(response).not.toBeNull();
       expect(response!.status()).toBe(200);
-      
+
       // Verify login form is visible
       const phoneInput = page.getByRole('textbox', { name: /Enter your phone number/i });
       await phoneInput.waitFor({ state: 'visible', timeout: 10000 });
-      
+
       const passwordInput = page.getByRole('textbox', { name: /Enter your password/i });
       await passwordInput.waitFor({ state: 'visible', timeout: 10000 });
-      
+
       const signInButton = page.getByRole('button', { name: /Sign in/i });
       await signInButton.waitFor({ state: 'visible', timeout: 10000 });
-      
+
       console.log('✅ Frontend login page renders correctly');
       console.log('   - Phone input visible');
       console.log('   - Password input visible');
       console.log('   - Sign in button visible');
-      
+
     } catch (error) {
       console.error('❌ Frontend login page check failed:', error);
       await page.screenshot({ path: `test-results/s01-frontend-login-error-${Date.now()}.png` });
-      throw error;
-    } finally {
-      await context.close();
-      await browser.close();
-    }
-  });
-  
-  test('Database connection is verified (via API login)', async () => {
-    test.setTimeout(30000); // 30 seconds
-    
-    const browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    
-    try {
-      console.log('🔍 [S01] Verifying database connection via API login...');
-      
-      // Try to login with portal owner credentials
-      // This verifies DB is reachable and credentials are valid
-      const response = await page.request.post('http://localhost:8000/api/v1/auth/login', {
-        data: {
-          phone: '7507980750',
-          password: 'Avinash@1003'
-        }
-      });
-      
-      expect(response.status()).toBe(200);
-      
-      const data = await response.json();
-      expect(data).toHaveProperty('success', true);
-      expect(data).toHaveProperty('data');
-      expect(data.data).toHaveProperty('token');
-      expect(data.data).toHaveProperty('user');
-      expect(data.data.user).toHaveProperty('phone', '7507980750');
-      
-      console.log('✅ Database connection verified');
-      console.log(`   Portal owner login successful`);
-      console.log(`   Token received: ${data.data.token.substring(0, 20)}...`);
-      
-    } catch (error) {
-      console.error('❌ Database connection check failed:', error);
-      await page.screenshot({ path: `test-results/s01-db-connection-error-${Date.now()}.png` });
       throw error;
     } finally {
       await context.close();

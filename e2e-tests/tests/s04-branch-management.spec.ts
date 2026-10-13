@@ -45,18 +45,18 @@ test.describe('S04 - Branch Management & Context Switching', () => {
       const listData = await listRes.json();
       const businesses = (listData.data?.data ?? listData.data ?? []) as any[];
 
-      const biz1 = businesses.find((b: any) => b.business_name === 'E2E Test Business 1');
-      const biz2 = businesses.find((b: any) => b.business_name === 'E2E Test Business 2');
-      expect(biz1, 'E2E Test Business 1 must exist (run S03 first)').toBeTruthy();
-      expect(biz2, 'E2E Test Business 2 must exist (run S03 first)').toBeTruthy();
+      const biz1 = businesses.find((b: any) => b.business_name === 'Anand Dairy');
+      const biz2 = businesses.find((b: any) => b.business_name === 'Gokul Dairy Farm');
+      expect(biz1, 'Anand Dairy must exist (run S03 first)').toBeTruthy();
+      expect(biz2, 'Gokul Dairy Farm must exist (run S03 first)').toBeTruthy();
       console.log(`✅ Found Business 1 (${biz1.id}) and Business 2 (${biz2.id})`);
 
       // --- Create Branch 2 for Business 1 (matches the legacy UI naming) ---
-      console.log('🏗️  [S04] Creating "E2E Test Business 1 - Branch 2"...');
+      console.log('🏗️  [S04] Creating "Anand Dairy - Branch 2"...');
       const b1BranchRes = await request.post(`${API_BASE}/branches`, {
         headers: { ...headers, 'X-Business-Context': biz1.id },
         data: {
-          name: 'E2E Test Business 1 - Branch 2',
+          name: 'Anand Dairy - Branch 2',
           code: 'BRANCH2',
           address: 'Branch 2 Location, Test City, State',
           is_active: true
@@ -69,11 +69,11 @@ test.describe('S04 - Branch Management & Context Switching', () => {
       console.log(`✅ Branch 2 for Business 1 created (id: ${branch1Id})`);
 
       // --- Create Branch 2 for Business 2 (matches the legacy UI naming) ---
-      console.log('🏗️  [S04] Creating "E2E Test Business 2 - Branch 2"...');
+      console.log('🏗️  [S04] Creating "Gokul Dairy Farm - Branch 2"...');
       const b2BranchRes = await request.post(`${API_BASE}/branches`, {
         headers: { ...headers, 'X-Business-Context': biz2.id },
         data: {
-          name: 'E2E Test Business 2 - Branch 2',
+          name: 'Gokul Dairy Farm - Branch 2',
           code: 'B2-BRANCH2',
           address: 'Branch 2 Location, Test City, State',
           is_active: true
@@ -93,8 +93,8 @@ test.describe('S04 - Branch Management & Context Switching', () => {
       const availableData = await availableRes.json();
       const branches = availableData.data as any[];
       const branchNames = branches.map((b: any) => b.name);
-      expect(branchNames).toContain('E2E Test Business 1 - Main Branch');
-      expect(branchNames).toContain('E2E Test Business 1 - Branch 2');
+      expect(branchNames).toContain('Anand Dairy - Main Branch');
+      expect(branchNames).toContain('Anand Dairy - Branch 2');
       console.log(`✅ Available branches: ${branchNames.join(', ')}`);
 
       // --- Branch statistics ---
@@ -202,7 +202,7 @@ test.describe('S04 - Branch Management & Context Switching', () => {
       expect(availableRes.status()).toBe(200);
       const availableData = await availableRes.json();
       const branches = availableData.data as any[];
-      const branch2 = branches.find((b: any) => b.name === 'E2E Test Business 1 - Branch 2');
+      const branch2 = branches.find((b: any) => b.name === 'Anand Dairy - Branch 2');
       expect(branch2, 'Branch 2 must exist (created in S04 test 1)').toBeTruthy();
       console.log(`✅ Found Branch 2 (id: ${branch2.id})`);
 
@@ -215,7 +215,7 @@ test.describe('S04 - Branch Management & Context Switching', () => {
       expect(switchRes.status()).toBe(200);
       const switchData = await switchRes.json();
       expect(switchData).toHaveProperty('success', true);
-      expect(switchData.data.user.branch).toHaveProperty('name', 'E2E Test Business 1 - Branch 2');
+      expect(switchData.data.user.branch).toHaveProperty('name', 'Anand Dairy - Branch 2');
       console.log('✅ Switched to Branch 2');
 
       // --- Switch back to the Main Branch (restore state) ---

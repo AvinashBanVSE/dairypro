@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 REM ============================================================================
 REM DairyPro E2E Test Suite - Complete Execution Script
 REM ============================================================================
-REM Runs the 15-suite plan (see TEST_PLAN.md) in the correct order.
+REM Runs the implemented suites (S01-S08, see TEST_PLAN.md) in the correct order.
 REM
 REM   PHASE 1 - Sequential (1 worker): shared-state setup suites
 REM     1. Clean database
@@ -12,8 +12,14 @@ REM     3. S02  Authentication & Session
 REM     4. S03  Portal Owner Setup + Business Management + System Settings
 REM     5. S04  Branch Management & Context Switching
 REM
-REM   PHASE 2 - Parallel (2 workers, by tenant): S05-S15
-REM     NOT YET IMPLEMENTED - the S05-S15 spec files are pending.
+REM   PHASE 2 - Sequential (1 worker): business-owner-1 data suites
+REM     6. S05  Taxonomy & Products
+REM     7. S06  Customers, Ledger & CSV Import
+REM     8. S07  Subscriptions
+REM     9. S08  Inventory & Stock
+REM
+REM   PHASE 3 - NOT YET IMPLEMENTED: S09-S15 (deliveries, mobile, POS,
+REM     invoices, reports, users/isolation, purchase management).
 REM     When they exist, run them with --workers=2 (Worker 1 = Business 1,
 REM     Worker 2 = Business 2). See the commented block at the bottom.
 REM
@@ -51,7 +57,7 @@ REM -------------------- Initialize log file --------------------
 >> "%LOG_FILE%" echo.
 
 REM -------------------- STEP 1: Clean Database --------------------
-echo [1/5] Cleaning database... (php artisan migrate:fresh --seed)
+echo [1/9] Cleaning database... (php artisan migrate:fresh --seed)
 echo.
 cd ..\DairyPro
 php artisan migrate:fresh --seed > "%STEP_TMP%" 2>&1
@@ -69,7 +75,7 @@ if not "%STEP_EC%"=="0" (
 
 REM -------------------- STEP 2: S01 Environment & Health Smoke --------------------
 echo.
-echo [2/5] Running S01 - Environment and Health Smoke (1 worker)...
+echo [2/9] Running S01 - Environment and Health Smoke (1 worker)...
 echo.
 cd ..\e2e-tests
 call npx playwright test tests/s01-health.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
@@ -88,7 +94,7 @@ if not "%STEP_EC%"=="0" (
 
 REM -------------------- STEP 3: S02 Authentication & Session --------------------
 echo.
-echo [3/5] Running S02 - Authentication and Session (1 worker)...
+echo [3/9] Running S02 - Authentication and Session (1 worker)...
 echo.
 call npx playwright test tests/s02-auth.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
@@ -105,19 +111,20 @@ if not "%STEP_EC%"=="0" (
 )
 
 REM ---------------------------------------------------------------------------
-REM Pacing pause: the login route is rate-limited to 5 attempts/minute
-REM (throttle:5,1, keyed by IP). S01 + S02 already used 4 logins in the same
-REM minute; S03 needs 2 more. Without this pause the 6th login in the window
-REM returns 429 and the UI login never navigates. 60s lets the window expire.
+REM Reset the login rate-limit counter (throttle:5,1) before this suite's
+REM logins. php artisan optimize:clear clears the application cache that backs
+REM the throttle, so no wall-clock pause is needed between suites.
 REM ---------------------------------------------------------------------------
 echo.
-echo [PAUSE] Waiting 60s for the login rate-limit window to expire...
-ping 127.0.0.1 -n 61 >nul
+echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
+cd ..\DairyPro
+php artisan optimize:clear >nul 2>&1
+cd ..\e2e-tests
 echo.
 
 REM -------------------- STEP 4: S03 Portal Owner Setup --------------------
 echo.
-echo [4/5] Running S03 - Portal Owner Setup + Business Management (1 worker)...
+echo [4/9] Running S03 - Portal Owner Setup + Business Management (1 worker)...
 echo.
 call npx playwright test tests/s03-portal-setup.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
@@ -134,16 +141,18 @@ if not "%STEP_EC%"=="0" (
 )
 
 REM ---------------------------------------------------------------------------
-REM Second pacing pause: S03 used 2 logins in this minute; S04 needs 3 more.
+REM Reset the login rate-limit counter again (S03 used 2 logins).
 REM ---------------------------------------------------------------------------
 echo.
-echo [PAUSE] Waiting 60s for the login rate-limit window to expire...
-ping 127.0.0.1 -n 61 >nul
+echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
+cd ..\DairyPro
+php artisan optimize:clear >nul 2>&1
+cd ..\e2e-tests
 echo.
 
 REM -------------------- STEP 5: S04 Branch Management --------------------
 echo.
-echo [5/5] Running S04 - Branch Management and Context Switching (1 worker)...
+echo [5/9] Running S04 - Branch Management and Context Switching (1 worker)...
 echo.
 call npx playwright test tests/s04-branch-management.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
@@ -159,22 +168,102 @@ if not "%STEP_EC%"=="0" (
     exit /b 1
 )
 
+REM ---------------------------------------------------------------------------
+REM Reset the login rate-limit counter again (S04 used 3 logins; S05-S08 need 4).
+REM ---------------------------------------------------------------------------
+echo.
+echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
+cd ..\DairyPro
+php artisan optimize:clear >nul 2>&1
+cd ..\e2e-tests
+echo.
+
+REM -------------------- STEP 6: S05 Taxonomy & Products --------------------
+echo.
+echo [6/9] Running S05 - Taxonomy and Products (1 worker)...
+echo.
+call npx playwright test tests/s05-taxonomy-products.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
+set "STEP_EC=%ERRORLEVEL%"
+type "%STEP_TMP%"
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo STEP 6: S05 Taxonomy and Products
+>> "%LOG_FILE%" echo ============================================
+type "%STEP_TMP%" >> "%LOG_FILE%"
+if not "%STEP_EC%"=="0" (
+    echo.
+    echo ERROR: S05 taxonomy/products failed!
+    exit /b 1
+)
+
+REM -------------------- STEP 7: S06 Customers, Ledger & CSV Import --------------------
+echo.
+echo [7/9] Running S06 - Customers, Ledger and CSV Import (1 worker)...
+echo.
+call npx playwright test tests/s06-customers-ledger.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
+set "STEP_EC=%ERRORLEVEL%"
+type "%STEP_TMP%"
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo STEP 7: S06 Customers, Ledger and CSV Import
+>> "%LOG_FILE%" echo ============================================
+type "%STEP_TMP%" >> "%LOG_FILE%"
+if not "%STEP_EC%"=="0" (
+    echo.
+    echo ERROR: S06 customers/ledger failed!
+    exit /b 1
+)
+
+REM -------------------- STEP 8: S07 Subscriptions --------------------
+echo.
+echo [8/9] Running S07 - Subscriptions (1 worker)...
+echo.
+call npx playwright test tests/s07-subscriptions.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
+set "STEP_EC=%ERRORLEVEL%"
+type "%STEP_TMP%"
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo STEP 8: S07 Subscriptions
+>> "%LOG_FILE%" echo ============================================
+type "%STEP_TMP%" >> "%LOG_FILE%"
+if not "%STEP_EC%"=="0" (
+    echo.
+    echo ERROR: S07 subscriptions failed!
+    exit /b 1
+)
+
+REM -------------------- STEP 9: S08 Inventory & Stock --------------------
+echo.
+echo [9/9] Running S08 - Inventory and Stock (1 worker)...
+echo.
+call npx playwright test tests/s08-inventory-stock.spec.ts --workers=1 --headed --reporter=list > "%STEP_TMP%" 2>&1
+set "STEP_EC=%ERRORLEVEL%"
+type "%STEP_TMP%"
+>> "%LOG_FILE%" echo.
+>> "%LOG_FILE%" echo ============================================
+>> "%LOG_FILE%" echo STEP 9: S08 Inventory and Stock
+>> "%LOG_FILE%" echo ============================================
+type "%STEP_TMP%" >> "%LOG_FILE%"
+if not "%STEP_EC%"=="0" (
+    echo.
+    echo ERROR: S08 inventory/stock failed!
+    exit /b 1
+)
+
 REM -------------------- Completion --------------------
 echo.
 echo ============================================
-echo PHASE 1 (S01-S04) COMPLETED SUCCESSFULLY!
+echo ALL SUITES (S01-S08) COMPLETED SUCCESSFULLY!
 echo ============================================
 echo.
-echo NOTE: Phase 2 (S05-S06) is ready - see the PHASE 2 block below.
-echo       S07-S15 are still pending. See TEST_PLAN.md for the full plan.
+echo NOTE: S09-S15 are still pending. See TEST_PLAN.md for the full plan.
 echo.
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo ============================================
->> "%LOG_FILE%" echo PHASE 1 (S01-S04) COMPLETED SUCCESSFULLY!
+>> "%LOG_FILE%" echo ALL SUITES (S01-S08) COMPLETED SUCCESSFULLY!
 >> "%LOG_FILE%" echo ============================================
 >> "%LOG_FILE%" echo.
->> "%LOG_FILE%" echo NOTE: Phase 2 (S05-S06) is ready - see the PHASE 2 block below.
->> "%LOG_FILE%" echo       S07-S15 are still pending.
+>> "%LOG_FILE%" echo NOTE: S09-S15 are still pending.
 >> "%LOG_FILE%" echo ============================================
 >> "%LOG_FILE%" echo.
 >> "%LOG_FILE%" echo Completed: %date% %time%
@@ -186,26 +275,24 @@ echo Log file saved: %LOG_FILE%
 echo.
 
 REM ============================================================================
-REM PHASE 2 - Parallel (2 workers, by tenant) - PARTIALLY IMPLEMENTED
+REM PHASE 3 - Parallel (2 workers, by tenant) - NOT YET IMPLEMENTED
 REM ============================================================================
-REM S05 (Taxonomy & Products) and S06 (Customers, Ledger & CSV Import) are ready
-REM and verified green. S07-S15 are still pending. Run the ready suites like this
-REM (with a 60s pause after S04 so the login rate-limit window has expired):
+REM S09-S15 (deliveries, mobile, POS, invoices, reports, users/isolation,
+REM purchase management) are still pending. When they exist, run them like
+REM this (with a 60s pause after S08 so the login rate-limit window expires):
 REM
 REM   timeout /t 60 /nobreak >nul
-REM   call npx playwright test tests/s05-taxonomy-products.spec.ts tests/s06-customers-ledger.spec.ts --workers=2 --headed --reporter=list
+REM   call npx playwright test tests/s09-deliveries.spec.ts tests/s10-mobile.spec.ts --workers=2 --headed --reporter=list
 REM
 REM Strategy: Worker 1 = Business 1, Worker 2 = Business 2. Each business is
 REM an isolated tenant, so the two workers never touch the same data.
-REM NOTE: S05 and S06 currently run together under Business Owner 1; the
-REM tenant-split worker assignment applies once the full S05-S15 set exists.
 REM
 REM ============================================================================
-REM LEGACY FLOW (superseded by S01-S04) - kept for reference only
+REM LEGACY FLOW (superseded by S01-S08) - kept for reference only
 REM ============================================================================
-REM The old flow ran the 5 legacy specs. S03 now covers portal-setup.spec.ts
-REM and S04 now covers the branch-2 creation step, so the legacy flow is no
-REM longer needed. To run it manually:
+REM The old flow ran the 5 legacy specs. S03 now covers portal-setup.spec.ts,
+REM S04 covers the branch-2 creation step, and S05-S08 cover the data-creation
+REM steps, so the legacy flow is no longer needed. To run it manually:
 REM
 REM   call npx playwright test tests/portal-setup.spec.ts --headed --reporter=list
 REM   call npx playwright test tests/business-owner-1-workflow.spec.ts tests/business-owner-2-workflow.spec.ts --headed --workers=2 --reporter=list

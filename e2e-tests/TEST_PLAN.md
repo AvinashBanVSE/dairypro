@@ -283,9 +283,12 @@ S04 (Branch Mgmt)
 **Suites:** S01, S02, S03, S04
 **Reason:** These suites create shared state (businesses, branches) that all other suites depend on.
 
-### Phase 2: Parallel (2 workers, by tenant)
-**Suites:** S05–S15
-**Strategy:** Worker 1 runs S05→S06→S07→S08→S09→S10→S11→S12→S13→S14→S15 for Business 1; Worker 2 runs the same for Business 2.
+### Phase 2: Sequential (1 worker)
+**Suites:** S05, S06, S07, S08 (Business Owner 1, Main Branch)
+**Reason:** These suites create tenant data (taxonomy, customers, subscriptions, stock) that later suites depend on. They run sequentially because they mutate the same tenant.
+
+### Phase 3: Parallel (2 workers, by tenant)
+**Suites:** S09–S15 (NOT YET IMPLEMENTED)
 
 **Why this works:**
 - Each business is an isolated tenant
@@ -303,9 +306,6 @@ S04 (Branch Mgmt)
 - S13 depends on S12
 - S14 depends on S03, S04
 - S15 depends on S04
-
-### Phase 3: Sequential (1 worker)
-**Suites:** None (all suites can be parallelized by tenant)
 
 ---
 
@@ -345,10 +345,16 @@ BUSINESS2_OWNER_PASSWORD=Password@123
 npx playwright test tests/s01-health.spec.ts --workers=1
 npx playwright test tests/s02-auth.spec.ts --workers=1
 npx playwright test tests/s03-portal-setup.spec.ts --workers=1
-npx playwright test tests/s04-branch-mgmt.spec.ts --workers=1
+npx playwright test tests/s04-branch-management.spec.ts --workers=1
 
-# Phase 2: Parallel (2 workers, by tenant)
-npx playwright test tests/s05-taxonomy.spec.ts tests/s06-customers.spec.ts tests/s07-subscriptions.spec.ts tests/s08-inventory.spec.ts tests/s09-deliveries.spec.ts tests/s10-mobile.spec.ts tests/s11-pos.spec.ts tests/s12-invoices.spec.ts tests/s13-reports.spec.ts tests/s14-users.spec.ts tests/s15-purchase.spec.ts --workers=2
+# Phase 2: Sequential (1 worker) - S05-S08 (single tenant: Business Owner 1)
+npx playwright test tests/s05-taxonomy-products.spec.ts --workers=1
+npx playwright test tests/s06-customers-ledger.spec.ts --workers=1
+npx playwright test tests/s07-subscriptions.spec.ts --workers=1
+npx playwright test tests/s08-inventory-stock.spec.ts --workers=1
+
+# Phase 3: Parallel (2 workers, by tenant) - S09-S15 (NOT YET IMPLEMENTED)
+npx playwright test tests/s09-deliveries.spec.ts tests/s10-mobile.spec.ts tests/s11-pos.spec.ts tests/s12-invoices.spec.ts tests/s13-reports.spec.ts tests/s14-users.spec.ts tests/s15-purchase.spec.ts --workers=2
 ```
 
 ---
@@ -369,9 +375,9 @@ npx playwright test tests/s05-taxonomy.spec.ts tests/s06-customers.spec.ts tests
 
 **Login budget per suite:** S01 = 1, S02 = 3, S03 = 2, S04 = 3.
 
-**Rule:** no suite may start until the previous suite's logins have left the 1-minute window. `run-all-tests.bat` enforces this with a **60s pacing pause** between S02→S03 and S03→S04 (and S04→S05+).
+**Rule:** no suite may start until the previous suite's logins have left the 1-minute window. `run-all-tests.bat` enforces this by running `php artisan optimize:clear` between suites (S02→S03, S03→S04, S04→S05+), which resets the throttle counter — no wall-clock pause is needed.
 
-**Why S03's UI login failed without pacing (reproduced):** S01 + S02 make 4 logins in ~20s; S03's UI login is the 5th (allowed) but its API-login is the 6th → 429 → navigation never happens → `waitForURL` timeout. `php artisan cache:clear` resets the counters but does NOT fix the design — the pause is the fix.
+**Why S03's UI login failed without pacing (reproduced):** S01 + S02 make 4 logins in ~20s; S03's UI login is the 5th (allowed) but its API-login is the 6th → 429 → navigation never happens → `waitForURL` timeout. `php artisan optimize:clear` resets the throttle counter between suites (verified 2026-10-13: all S01–S08 pass without any pauses).
 
 **Debugging aid:** if a login step times out again, run `node diag-throttle.js`-style check or `php artisan cache:clear`, and confirm ≤5 logins per minute across the suites.
 
@@ -380,10 +386,11 @@ npx playwright test tests/s05-taxonomy.spec.ts tests/s06-customers.spec.ts tests
 ## 9. Next Steps
 
 1. **Implement S01–S04** (sequential suites) — DONE, verified 13/13 green on 2026-10-11
-2. **Implement S05–S15** (parallel suites, parameterized by tenant) — S05/S06 DONE; S07–S15 pending
-3. **Update `run-all-tests.bat`** to execute in the correct order — DONE (Phase 1 + pacing)
-4. **Update `playwright.config.ts`** to support 2-worker parallelism — already set (`workers: 2`)
-5. **Run the full suite** and verify all tests pass — Phase 1 + S05/S06 verified green
+2. **Implement S05–S08** (business-owner-1 data suites) — DONE; S05/S06 verified green on 2026-10-11, S07/S08 added on 2026-10-12; data made realistic (dairy domain) on 2026-10-13
+3. **Implement S09–S15** (parallel suites, parameterized by tenant) — S09–S15 pending
+4. **Update `run-all-tests.bat`** to execute the implemented suites — DONE (Phase 1: S01–S04, Phase 2: S05–S08, with `php artisan optimize:clear` between suites to reset the login rate limit — no pacing pauses needed)
+5. **Update `playwright.config.ts`** to support 2-worker parallelism — already set (`workers: 2`)
+6. **Run the full suite** and verify all tests pass — Phase 1 (S01–S04) + Phase 2 (S05–S08) verified green
 
 ---
 

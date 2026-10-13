@@ -6,7 +6,8 @@ import { test, expect, chromium } from '@playwright/test';
  * Purpose: Create businesses + owners (ROOT dependency for all other suites),
  * then verify business management (statistics, CRUD) and system settings.
  *
- * Test 1 (UI): Creates E2E Test Business 1/2 + Business Owner 1/2 via the UI.
+ * Test 1 (UI): Creates Anand Dairy + Gokul Dairy Farm and their owners
+ *              (Ramesh Patil / Suresh Deshmukh) via the UI.
  *              This is the ROOT data that every later suite depends on.
  * Test 2 (API): Verifies portal statistics, temp-business CRUD, and system
  *               settings read — without touching the two real test businesses.
@@ -52,11 +53,11 @@ test.describe('S03 - Portal Owner Setup, Business Management & System Settings',
       await createBusiness1.click();
       await page.waitForLoadState('networkidle');
 
-      await page.getByPlaceholder(/Enter business name/i).fill('E2E Test Business 1');
-      await page.getByPlaceholder(/Enter contact person name/i).fill('Business Owner 1');
+      await page.getByPlaceholder(/Enter business name/i).fill('Anand Dairy');
+      await page.getByPlaceholder(/Enter contact person name/i).fill('Ramesh Patil');
       await page.getByPlaceholder(/Enter phone number/i).fill('9000000001');
-      await page.getByPlaceholder(/Enter email address/i).fill('owner1@business1.com');
-      await page.getByPlaceholder(/Enter business address/i).fill('123 Business Street, City 1');
+      await page.getByPlaceholder(/Enter email address/i).fill('ramesh.patil@ananddairy.in');
+      await page.getByPlaceholder(/Enter business address/i).fill('12, Mahatma Gandhi Road, Shivaji Nagar, Pune, Maharashtra 411001');
 
       const createBiz1Btn = page.getByRole('button', { name: /Create Business/i });
       await createBiz1Btn.click();
@@ -75,16 +76,16 @@ test.describe('S03 - Portal Owner Setup, Business Management & System Settings',
         await allAddOwnerLinks.last().click();
         await page.waitForLoadState('networkidle', { timeout: 15000 });
 
-        await page.getByPlaceholder(/Enter full name/i).fill('Business Owner 1');
+        await page.getByPlaceholder(/Enter full name/i).fill('Ramesh Patil');
         await page.getByPlaceholder(/Enter phone number/i).fill('9000000001');
-        await page.getByPlaceholder(/Enter email address/i).fill('owner1@business1.com');
+        await page.getByPlaceholder(/Enter email address/i).fill('ramesh.patil@ananddairy.in');
         await page.getByPlaceholder(/Enter password/i).fill('Password@123');
 
         const createOwner1Btn = page.getByRole('button', { name: /Create Business Owner/i });
         await createOwner1Btn.waitFor({ state: 'visible', timeout: 10000 });
         await createOwner1Btn.click();
         await page.waitForLoadState('networkidle', { timeout: 20000 });
-        console.log('✅ Business Owner 1 created');
+        console.log('✅ Ramesh Patil created');
       } else {
         console.log('⚠️  No Add Owner links found for Business 1');
       }
@@ -98,11 +99,11 @@ test.describe('S03 - Portal Owner Setup, Business Management & System Settings',
       await createBusiness2.click();
       await page.waitForLoadState('networkidle');
 
-      await page.getByPlaceholder(/Enter business name/i).fill('E2E Test Business 2');
-      await page.getByPlaceholder(/Enter contact person name/i).fill('Business Owner 2');
+      await page.getByPlaceholder(/Enter business name/i).fill('Gokul Dairy Farm');
+      await page.getByPlaceholder(/Enter contact person name/i).fill('Suresh Deshmukh');
       await page.getByPlaceholder(/Enter phone number/i).fill('9000000002');
-      await page.getByPlaceholder(/Enter email address/i).fill('owner2@business2.com');
-      await page.getByPlaceholder(/Enter business address/i).fill('456 Commerce Avenue, City 2');
+      await page.getByPlaceholder(/Enter email address/i).fill('suresh.deshmukh@gokuldairy.in');
+      await page.getByPlaceholder(/Enter business address/i).fill('45, Station Road, Nashik, Maharashtra 422001');
 
       const createBiz2Btn = page.getByRole('button', { name: /Create Business/i });
       await createBiz2Btn.click();
@@ -123,16 +124,16 @@ test.describe('S03 - Portal Owner Setup, Business Management & System Settings',
         await allAddOwnerLinks2.first().click();
         await page.waitForLoadState('networkidle', { timeout: 15000 });
 
-        await page.getByPlaceholder(/Enter full name/i).fill('Business Owner 2');
+        await page.getByPlaceholder(/Enter full name/i).fill('Suresh Deshmukh');
         await page.getByPlaceholder(/Enter phone number/i).fill('9000000002');
-        await page.getByPlaceholder(/Enter email address/i).fill('owner2@business2.com');
+        await page.getByPlaceholder(/Enter email address/i).fill('suresh.deshmukh@gokuldairy.in');
         await page.getByPlaceholder(/Enter password/i).fill('Password@123');
 
         const createOwner2Btn = page.getByRole('button', { name: /Create Business Owner/i });
         await createOwner2Btn.waitFor({ state: 'visible', timeout: 10000 });
         await createOwner2Btn.click();
         await page.waitForLoadState('networkidle', { timeout: 20000 });
-        console.log('✅ Business Owner 2 created');
+        console.log('✅ Suresh Deshmukh created');
       } else {
         console.log('⚠️  No Add Owner links found for Business 2');
       }
@@ -183,8 +184,8 @@ test.describe('S03 - Portal Owner Setup, Business Management & System Settings',
 
       const businesses = (listData.data?.data ?? listData.data ?? []) as any[];
       const names = businesses.map((b: any) => b.business_name);
-      expect(names).toContain('E2E Test Business 1');
-      expect(names).toContain('E2E Test Business 2');
+      expect(names).toContain('Anand Dairy');
+      expect(names).toContain('Gokul Dairy Farm');
       console.log(`✅ Found businesses: ${names.join(', ')}`);
 
       // --- 3. Portal statistics ---

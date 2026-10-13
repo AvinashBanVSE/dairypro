@@ -381,7 +381,7 @@ class InventoryController extends Controller
         $productVariantId = $request->get('product_variant_id');
 
         // Calculate days between dates
-        $days = \Carbon\Carbon::parse($fromDate)->diffInDays(\Carbon\Carbon::parse($toDate)) + 1;
+        $days = (int) \Carbon\Carbon::parse($fromDate)->diffInDays(\Carbon\Carbon::parse($toDate)) + 1;
 
         $movements = $this->stockService->getMovementHistory(
             $branchId,
@@ -398,11 +398,11 @@ class InventoryController extends Controller
 
         // Calculate summary
         $inward = array_sum(array_map(function ($m) {
-            return $m['quantity'] > 0 ? $m['quantity'] : 0;
+            return $m['package_change'] > 0 ? $m['package_change'] : 0;
         }, $filteredMovements));
 
         $outward = array_sum(array_map(function ($m) {
-            return $m['quantity'] < 0 ? abs($m['quantity']) : 0;
+            return $m['package_change'] < 0 ? abs($m['package_change']) : 0;
         }, $filteredMovements));
 
         return $this->successResponse([

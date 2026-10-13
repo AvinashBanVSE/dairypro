@@ -1200,7 +1200,7 @@ class SubscriptionController extends Controller
                 ->orderBy('effective_from', 'desc')
                 ->first();
 
-            return $priceRecord ? $priceRecord->price : null;
+            return $priceRecord ? (float) $priceRecord->price : null;
         } catch (\Exception $e) {
             return null;
         }
