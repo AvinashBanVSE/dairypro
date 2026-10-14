@@ -41,6 +41,7 @@ import BusinessCreatePage from '@/pages/portal/BusinessCreatePage'
 import BusinessDetailsPage from '@/pages/portal/BusinessDetailsPage'
 import BusinessEditPage from '@/pages/portal/BusinessEditPage'
 import BusinessOwnerCreatePage from '@/pages/portal/BusinessOwnerCreatePage'
+import BusinessProfilePage from '@/pages/business/BusinessProfilePage'
 import SystemSettingsPage from '@/pages/portal/SystemSettingsPage'
 
 function App() {
@@ -267,7 +268,14 @@ function App() {
         
         {/* Profile - Always accessible */}
         <Route path="/profile" element={<ProfilePage />} />
-        
+
+        {/* Business Profile */}
+        <Route path="/business-profile" element={
+          <ProtectedRoute resource="business_profile">
+            <BusinessProfilePage />
+          </ProtectedRoute>
+        } />
+
         {/* Portal Owner Routes */}
         <Route path="/portal" element={<PortalDashboard />} />
         <Route path="/portal/settings" element={<SystemSettingsPage />} />

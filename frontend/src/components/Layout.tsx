@@ -114,6 +114,7 @@ const navigationGroups: MenuGroup[] = [
     name: 'System Administration',
     icon: Settings,
     items: [
+      { name: 'Business Profile', href: '/business-profile', icon: Building2, resource: 'business_profile', description: 'Manage business information and invoice branding' },
       { name: 'Branches', href: '/branches', icon: Building, resource: 'branch', description: 'Manage business branches' },
       { name: 'Users', href: '/users', icon: Users, resource: 'user', description: 'User accounts and permissions' },
     ],

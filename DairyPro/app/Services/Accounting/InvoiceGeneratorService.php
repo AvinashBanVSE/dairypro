@@ -105,44 +105,94 @@ class InvoiceGeneratorService
 
             $totalAmount = 0;
 
-            // Add delivery amounts
+            // Build line items first so per-item tax can be computed.
+            $business = $customer->business;
+            $hasGstin = $business?->hasGstin() ?? false;
+            $defaultGstRate = $business?->getGstRate();
+
+            $lineItems = [];
+
             foreach ($deliveries as $delivery) {
                 if ($delivery->status !== 'delivered') {
                     continue; // Failed/cancelled deliveries are never billed (Rule R27)
                 }
                 if (in_array($delivery->subscription?->billing_type, ['prepaid', 'pay_per_parcel'], true)) {
-                    // Already collected at delivery (prepaid wallet consumption /
-                    // pay-per-parcel payment): billing them again in a monthly
-                    // invoice would double-charge the customer (audit H3).
+                    // Skip already-collected deliveries (same rule as the totals loop).
                     continue;
                 }
-                $totalAmount += $delivery->getActualDeliveredAmount();
+
+                $amount = $delivery->getActualDeliveredAmount();
+                $tax = $this->calculateItemTax($amount, $delivery->productVariant, $hasGstin, $defaultGstRate);
+
+                $lineItems[] = [
+                    'item_type' => 'delivery',
+                    'reference_id' => $delivery->id,
+                    'item_date' => $delivery->delivery_date,
+                    'description' => $this->buildDeliveryDescription($delivery),
+                    'quantity' => $delivery->delivered_package_count ?? $delivery->package_quantity,
+                    'unit_price' => $delivery->unit_price,
+                    'amount' => $amount,
+                    'hsn_code' => $tax['hsn_code'],
+                    'gst_rate' => $tax['gst_rate'],
+                    'tax_amount' => $tax['tax_amount'],
+                ];
             }
 
-            // Add counter sale amounts
             foreach ($counterSales as $sale) {
-                $totalAmount += $sale->total_amount;
+                if ($sale->items->isEmpty()) {
+                    $amount = (float) $sale->total_amount;
+                    $tax = $this->calculateItemTax($amount, null, $hasGstin, $defaultGstRate);
+
+                    $lineItems[] = [
+                        'item_type' => 'counter_sale',
+                        'reference_id' => $sale->id,
+                        'item_date' => $sale->sale_date,
+                        'description' => 'Counter Sale',
+                        'quantity' => 1,
+                        'unit_price' => $amount,
+                        'amount' => $amount,
+                        'hsn_code' => $tax['hsn_code'],
+                        'gst_rate' => $tax['gst_rate'],
+                        'tax_amount' => $tax['tax_amount'],
+                    ];
+
+                    continue;
+                }
+
+                foreach ($sale->items as $item) {
+                    $unitShort = $item->productVariant?->getContentUnitShort() ?? '';
+                    $qty = $item->package_quantity;
+                    $amount = (float) $item->total_amount;
+                    $tax = $this->calculateItemTax($amount, $item->productVariant, $hasGstin, $defaultGstRate);
+
+                    $lineItems[] = [
+                        'item_type' => 'counter_sale',
+                        'reference_id' => $item->id,
+                        'item_date' => $sale->sale_date,
+                        'description' => "Counter Sale: {$item->productVariant->name} ({$qty} {$unitShort})",
+                        'quantity' => $qty,
+                        'unit_price' => $item->unit_price,
+                        'amount' => $amount,
+                        'hsn_code' => $tax['hsn_code'],
+                        'gst_rate' => $tax['gst_rate'],
+                        'tax_amount' => $tax['tax_amount'],
+                    ];
+                }
             }
 
-            if ($totalAmount <= 0) {
+            $subtotal = 0.00;
+            $taxAmount = 0.00;
+            foreach ($lineItems as $lineItem) {
+                $subtotal += $lineItem['amount'];
+                $taxAmount += $lineItem['tax_amount'];
+            }
+
+            if ($subtotal <= 0) {
                 throw new InvoiceGenerationException("No billable amount for {$month}");
             }
 
-            // Optional GST: applied only when the business has registered GST
-            // details (GSTIN + applicable rate) in business.settings.
-            $subtotal = $totalAmount;
-            $taxAmount = 0.00;
-            $gstRate = null;
-            $business = $customer->business;
-            $settings = $business?->settings ?? [];
-            $gstin = $settings['gstin'] ?? null;
-            $gstRatePercent = isset($settings['gst_rate']) ? floatval($settings['gst_rate']) : 0.0;
-
-            if (! empty($gstin) && $gstRatePercent > 0) {
-                $taxAmount = round($subtotal * $gstRatePercent / 100, 2);
-                $gstRate = $gstRatePercent;
-                $totalAmount = round($subtotal + $taxAmount, 2);
-            }
+            $totalAmount = round($subtotal + $taxAmount, 2);
+            $gstRate = $taxAmount > 0 ? $defaultGstRate : null;
 
             // Generate invoice number
             $invoiceNumber = $this->generateInvoiceNumber($customer, $month);
@@ -170,47 +220,23 @@ class InvoiceGeneratorService
                 'due_date' => $dueDate->toDateString(),
             ]);
 
-            // Create invoice items for deliveries
-            foreach ($deliveries as $delivery) {
-                if ($delivery->status !== 'delivered') {
-                    continue; // Failed/cancelled deliveries are never billed (Rule R27)
-                }
-                if (in_array($delivery->subscription?->billing_type, ['prepaid', 'pay_per_parcel'], true)) {
-                    // Skip already-collected deliveries (same rule as the totals loop).
-                    continue;
-                }
+            // Create invoice items
+            foreach ($lineItems as $lineItem) {
                 InvoiceItem::create([
                     'branch_id' => $customer->branch_id,
                     'business_id' => $customer->business_id,
                     'invoice_id' => $invoice->id,
-                    'item_type' => 'delivery',
-                    'reference_id' => $delivery->id,
-                    'item_date' => $delivery->delivery_date,
-                    'description' => $this->buildDeliveryDescription($delivery),
-                    'quantity' => $delivery->delivered_package_count ?? $delivery->package_quantity,
-                    'unit_price' => $delivery->unit_price,
-                    'amount' => $delivery->getActualDeliveredAmount(),
+                    'item_type' => $lineItem['item_type'],
+                    'reference_id' => $lineItem['reference_id'],
+                    'item_date' => $lineItem['item_date'],
+                    'description' => $lineItem['description'],
+                    'quantity' => $lineItem['quantity'],
+                    'unit_price' => $lineItem['unit_price'],
+                    'amount' => $lineItem['amount'],
+                    'hsn_code' => $lineItem['hsn_code'],
+                    'gst_rate' => $lineItem['gst_rate'],
+                    'tax_amount' => $lineItem['tax_amount'],
                 ]);
-            }
-
-            // Create invoice items for counter sales
-            foreach ($counterSales as $sale) {
-                foreach ($sale->items as $item) {
-                    $unitShort = $item->productVariant?->getContentUnitShort() ?? '';
-                    $qty = $item->package_quantity;
-                    InvoiceItem::create([
-                        'branch_id' => $customer->branch_id,
-                        'business_id' => $customer->business_id,
-                        'invoice_id' => $invoice->id,
-                        'item_type' => 'counter_sale',
-                        'reference_id' => $item->id,
-                        'item_date' => $sale->sale_date,
-                        'description' => "Counter Sale: {$item->productVariant->name} ({$qty} {$unitShort})",
-                        'quantity' => $qty,
-                        'unit_price' => $item->unit_price,
-                        'amount' => $item->total_amount,
-                    ]);
-                }
             }
 
             return $invoice;
@@ -268,6 +294,33 @@ class InvoiceGeneratorService
         }
 
         return $baseDescription;
+    }
+
+    /**
+     * Calculate per-item GST tax details.
+     *
+     * Tax applies only when the business has a valid GSTIN. The product-level
+     * GST rate takes precedence; if missing, the business default rate is used.
+     */
+    private function calculateItemTax(float $amount, $productVariant, bool $hasGstin, ?float $defaultGstRate): array
+    {
+        $hsnCode = $productVariant?->hsn_code ?? null;
+        $productGstRate = isset($productVariant->gst_rate) ? (float) $productVariant->gst_rate : null;
+        $gstRate = $productGstRate ?? $defaultGstRate ?? 0.0;
+
+        if (! $hasGstin || $gstRate <= 0) {
+            return [
+                'hsn_code' => $hsnCode,
+                'gst_rate' => null,
+                'tax_amount' => 0.00,
+            ];
+        }
+
+        return [
+            'hsn_code' => $hsnCode,
+            'gst_rate' => $gstRate,
+            'tax_amount' => round($amount * $gstRate / 100, 2),
+        ];
     }
 
     /**

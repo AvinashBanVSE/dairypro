@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BranchController;
+use App\Http\Controllers\Api\BusinessProfileController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DeliveryController;
@@ -73,6 +74,14 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
+
+        // Business Profile (self-service for business owner; portal owner can pass ?business_id=)
+        Route::get('/business-profile', [BusinessProfileController::class, 'show']);
+        Route::put('/business-profile', [BusinessProfileController::class, 'update']);
+        Route::post('/business-profile/logo', [BusinessProfileController::class, 'uploadLogo']);
+        Route::post('/business-profile/signature', [BusinessProfileController::class, 'uploadSignature']);
+        Route::delete('/business-profile/logo', [BusinessProfileController::class, 'deleteLogo']);
+        Route::delete('/business-profile/signature', [BusinessProfileController::class, 'deleteSignature']);
 
         // Dashboard Statistics
         Route::get('/dashboard/statistics', [DashboardController::class, 'statistics']);

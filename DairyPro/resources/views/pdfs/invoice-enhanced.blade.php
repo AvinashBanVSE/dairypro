@@ -539,18 +539,22 @@
         $biz = $invoice->business;
         $bizSettings = $biz ? ($biz->settings ?? []) : [];
         $companyName = $biz->business_name ?? '';
-        $companyTagline = $bizSettings['tagline'] ?? 'Fresh Dairy Products & Quality Service';
-        $companyAddress = $biz->address ?? '';
+        $companyTagline = $biz->invoice_footer ?? $bizSettings['tagline'] ?? 'Fresh Dairy Products & Quality Service';
+        $companyAddress = $biz->getBillingAddress() ?? '';
         $companyPhone = $biz->phone ?? '';
         $companyEmail = $biz->email ?? '';
-        $gstin = $bizSettings['gstin'] ?? null;
-        $upi = $bizSettings['upi'] ?? null;
-        $bank = $bizSettings['bank'] ?? [];
+        $gstin = $biz->getGstin();
+        $upi = $biz->getUpiId();
+        $bank = $biz->getBankDetails();
         $bankName = $bank['name'] ?? null;
         $bankAccount = $bank['account'] ?? null;
         $bankIfsc = $bank['ifsc'] ?? null;
         $taxAmount = (float) $invoice->tax_amount;
         $gstRate = $invoice->gst_rate;
+        $invoiceTerms = $biz->getInvoiceTerms();
+        $invoiceFooter = $biz->getInvoiceFooter() ?? '';
+        $logoUrl = $biz->getLogoUrl();
+        $signatureUrl = $biz->getSignatureUrl();
     @endphp
     <div class="invoice-container">
         <!-- Header -->
@@ -621,9 +625,13 @@
                             <th style="width: 4%;">Sr</th>
                             <th style="width: 12%;">Date</th>
                             <th style="width: 8%;">Shift</th>
-                            <th style="width: 40%;">Product/Item</th>
+                            <th style="width: 32%;">Product/Item</th>
                             <th style="width: 6%;">Qty</th>
                             <th style="width: 10%;">Rate</th>
+                            @if($taxAmount > 0)
+                                <th style="width: 10%;">HSN</th>
+                                <th style="width: 8%;">GST%</th>
+                            @endif
                             <th style="width: 10%;">Amount</th>
                         </tr>
                     </thead>
@@ -633,14 +641,14 @@
                             $grandTotal = 0;
                             $currentDate = null;
                         @endphp
-                        
+
                         @foreach($invoice->invoiceItems->sortBy('item_date') as $item)
                             @php
                                 $isNewDate = $currentDate !== $item->item_date;
                                 $currentDate = $item->item_date;
                                 $grandTotal += $item->amount;
                             @endphp
-                            
+
                             <tr>
                                 <td class="text-center">{{ $sr++ }}</td>
                                 <td class="text-center date-cell">
@@ -665,6 +673,10 @@
                                 <td class="product-name">{{ Str::limit($item->description, 50) }}</td>
                                 <td class="text-center quantity-cell">{{ $item->quantity }}</td>
                                 <td class="text-right price-cell">₹{{ number_format($item->unit_price, 2) }}</td>
+                                @if($taxAmount > 0)
+                                    <td class="text-center">{{ $item->hsn_code ?: '-' }}</td>
+                                    <td class="text-center">{{ $item->gst_rate ? rtrim(rtrim(number_format((float) $item->gst_rate, 2), '0'), '.').'%' : '-' }}</td>
+                                @endif
                                 <td class="text-right amount-cell">₹{{ number_format($item->amount, 2) }}</td>
                             </tr>
                         @endforeach
@@ -680,9 +692,21 @@
                         <td class="summary-label">Subtotal</td>
                         <td class="summary-amount">₹{{ number_format($grandTotal, 2) }}</td>
                     </tr>
-                    @if($taxAmount > 0 && $gstRate)
+                    @if($taxAmount > 0)
+                        @php
+                            $taxBreakdown = $invoice->invoiceItems
+                                ->filter(fn($item) => $item->tax_amount > 0)
+                                ->groupBy('gst_rate')
+                                ->map(fn($group) => $group->sum('tax_amount'));
+                        @endphp
+                        @foreach($taxBreakdown as $rate => $taxForRate)
+                            <tr>
+                                <td class="summary-label">GST @ {{ rtrim(rtrim(number_format((float) $rate, 2), '0'), '.') }}%</td>
+                                <td class="summary-amount">₹{{ number_format($taxForRate, 2) }}</td>
+                            </tr>
+                        @endforeach
                         <tr>
-                            <td class="summary-label">GST @ {{ rtrim(rtrim(number_format((float) $gstRate, 2), '0'), '.') }}%</td>
+                            <td class="summary-label">Total Tax</td>
                             <td class="summary-amount">₹{{ number_format($taxAmount, 2) }}</td>
                         </tr>
                         <tr>
@@ -729,8 +753,12 @@
                         <strong style="color: #495057; font-size: 12px;">Payment Terms:</strong>
                         <p style="font-size: 11px; color: #6c757d; margin-top: 5px; line-height: 1.4;">
                             Due Date: {{ \Carbon\Carbon::parse($invoice->due_date)->format('d M Y') }}<br>
-                            Payment within 10 days of invoice date<br>
-                            Late payment charges may apply
+                            @if($invoiceTerms)
+                                {{ $invoiceTerms }}
+                            @else
+                                Payment within 10 days of invoice date<br>
+                                Late payment charges may apply
+                            @endif
                         </p>
                     </div>
                 </div>
@@ -779,8 +807,12 @@
             </div>
             
             <div class="footer-notes">
-                <strong>Important:</strong> Please raise any claims or disputes within 24 hours of delivery. 
-                Thank you for your continued business with us! | Quality Assured | Fresh Daily
+                @if($invoiceFooter)
+                    {{ $invoiceFooter }}
+                @else
+                    <strong>Important:</strong> Please raise any claims or disputes within 24 hours of delivery.
+                    Thank you for your continued business with us! | Quality Assured | Fresh Daily
+                @endif
             </div>
         </div>
     </div>

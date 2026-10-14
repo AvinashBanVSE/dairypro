@@ -19,6 +19,7 @@ const variantSchema = yup.object({
   content_unit: yup.string().oneOf(['liter','milliliter','kilogram','gram']).required('Content unit is required'),
   content_quantity: yup.number().typeError('Content quantity must be a number').positive().required('Content quantity is required'),
   hsn_code: yup.string().nullable().max(20),
+  gst_rate: yup.number().typeError('GST rate must be a number').min(0).max(100).nullable(),
   retail_price: yup.number().typeError('Retail price must be a number').min(0).required('Retail price is required'),
   wholesale_price: yup.number().typeError('Wholesale price must be a number').min(0).required('Wholesale price is required'),
 })
@@ -38,6 +39,7 @@ const editSchema = yup.object({
   content_unit: yup.string().oneOf(['liter','milliliter','kilogram','gram']).required('Content unit is required'),
   content_quantity: yup.number().typeError('Content quantity must be a number').positive().required('Content quantity is required'),
   hsn_code: yup.string().nullable().max(20),
+  gst_rate: yup.number().typeError('GST rate must be a number').min(0).max(100).nullable(),
   retail_price: yup.number().typeError('Retail price must be a number').min(0.01, 'Price must be greater than 0').required('Retail price is required'),
   wholesale_price: yup.number().typeError('Wholesale price must be a number').min(0.01, 'Price must be greater than 0').required('Wholesale price is required'),
   effective_from: yup.string().required('Effective from date is required').test('not-past', 'Cannot set prices for past dates', function(value) {
@@ -389,6 +391,7 @@ export default function ProductsPage() {
           content_unit: variant.content_unit,
           content_quantity: variant.content_quantity,
           hsn_code: variant.hsn_code || undefined,
+          gst_rate: variant.gst_rate ? parseFloat(String(variant.gst_rate)) : undefined,
         })
 
         // Set both retail and wholesale prices
@@ -447,6 +450,7 @@ export default function ProductsPage() {
           content_unit: values.content_unit,
           content_quantity: values.content_quantity,
           hsn_code: values.hsn_code,
+          gst_rate: values.gst_rate,
         },
       })
 
@@ -491,6 +495,7 @@ export default function ProductsPage() {
       content_unit: product.content_unit as 'liter' | 'milliliter' | 'kilogram' | 'gram',
       content_quantity: product.content_quantity,
       hsn_code: product.hsn_code || '',
+      gst_rate: product.gst_rate ?? undefined,
       retail_price: product.retail_price || 0,
       wholesale_price: product.wholesale_price || 0,
       effective_from: getTodayLocal(), // Today's date (allows same-day price updates)
@@ -803,6 +808,7 @@ export default function ProductsPage() {
                     content_unit: 'liter',
                     content_quantity: 1,
                     hsn_code: '',
+                    gst_rate: undefined,
                     retail_price: 0,
                     wholesale_price: 0,
                   })}
@@ -923,6 +929,23 @@ export default function ProductsPage() {
                           <input
                             className="input"
                             {...register(`variants.${index}.hsn_code`)}
+                            placeholder="Optional"
+                          />
+                        </div>
+                        <div>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <label className="block text-sm font-medium text-gray-700 mb-2 cursor-help">GST Rate (%)</label>
+                            </TooltipTrigger>
+                            <TooltipContent>GST rate percentage for this product (e.g. 5, 12, 18)</TooltipContent>
+                          </Tooltip>
+                          <input
+                            className="input"
+                            type="number"
+                            step="0.01"
+                            min={0}
+                            max={100}
+                            {...register(`variants.${index}.gst_rate`)}
                             placeholder="Optional"
                           />
                         </div>
@@ -1390,6 +1413,15 @@ export default function ProductsPage() {
                   </Tooltip>
                   <input className="input" {...registerEdit('hsn_code')} />
                 </div>
+                <div>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <label className="block text-sm font-medium text-gray-700 mb-2 cursor-help">GST Rate (%)</label>
+                    </TooltipTrigger>
+                    <TooltipContent>GST rate percentage for this product (e.g. 5, 12, 18)</TooltipContent>
+                  </Tooltip>
+                  <input className="input" type="number" step="0.01" min={0} max={100} {...registerEdit('gst_rate')} />
+                </div>
               </div>
 
               {/* Price Management Section */}
@@ -1535,6 +1567,10 @@ export default function ProductsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">HSN Code</label>
                       <p className="text-sm text-gray-600">{viewingProduct.hsn_code || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">GST Rate</label>
+                      <p className="text-sm text-gray-600">{viewingProduct.gst_rate != null ? `${viewingProduct.gst_rate}%` : 'N/A'}</p>
                     </div>
                   </div>
                 </div>

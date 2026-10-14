@@ -456,6 +456,35 @@ class ApiService {
   async getPortalStatistics() {
     return this.get('/portal/businesses/statistics')
   }
+
+  // Business Profile (self-service)
+  async getBusinessProfile() {
+    return this.get('/business-profile')
+  }
+
+  async updateBusinessProfile(data: Record<string, any>) {
+    return this.put('/business-profile', data)
+  }
+
+  async uploadBusinessLogo(file: File) {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return this.upload('/business-profile/logo', formData)
+  }
+
+  async uploadBusinessSignature(file: File) {
+    const formData = new FormData()
+    formData.append('signature', file)
+    return this.upload('/business-profile/signature', formData)
+  }
+
+  async deleteBusinessLogo() {
+    return this.delete('/business-profile/logo')
+  }
+
+  async deleteBusinessSignature() {
+    return this.delete('/business-profile/signature')
+  }
 }
 
 export const apiService = new ApiService()

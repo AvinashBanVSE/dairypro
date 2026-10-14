@@ -471,6 +471,8 @@ class ProductController extends Controller
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
 
+        $businessHasGstin = $request->user()?->business?->hasGstin() ?? false;
+
         $validator = Validator::make($request->all(), [
             'subcategory_id' => 'required|uuid|exists:subcategories,id',
             'sku' => [
@@ -485,7 +487,8 @@ class ProductController extends Controller
             'packaging_type' => 'nullable|in:pouch,bottle,can,cup,block,tub,carton',
             'content_unit' => 'required|in:liter,milliliter,kilogram,gram',
             'content_quantity' => 'required|numeric|min:0.001',
-            'hsn_code' => 'nullable|string|max:20',
+            'hsn_code' => $businessHasGstin ? 'required|string|max:20' : 'nullable|string|max:20',
+            'gst_rate' => 'nullable|numeric|min:0|max:100',
             'is_active' => 'boolean',
         ]);
 
@@ -501,6 +504,7 @@ class ProductController extends Controller
             'content_unit',
             'content_quantity',
             'hsn_code',
+            'gst_rate',
             'is_active',
         ]);
 
@@ -607,6 +611,8 @@ class ProductController extends Controller
             return $this->forbiddenResponse('You can only update products from your branch');
         }
 
+        $businessHasGstin = $request->user()?->business?->hasGstin() ?? false;
+
         $validator = Validator::make($request->all(), [
             'subcategory_id' => 'uuid|exists:subcategories,id',
             'sku' => [
@@ -622,7 +628,8 @@ class ProductController extends Controller
             'packaging_type' => 'nullable|in:pouch,bottle,can,cup,block,tub,carton',
             'content_unit' => 'in:liter,milliliter,kilogram,gram',
             'content_quantity' => 'numeric|min:0.001',
-            'hsn_code' => 'nullable|string|max:20',
+            'hsn_code' => $businessHasGstin ? 'required|string|max:20' : 'nullable|string|max:20',
+            'gst_rate' => 'nullable|numeric|min:0|max:100',
             'is_active' => 'boolean',
             // Price fields (optional - only processed if changed)
             'retail_price' => 'nullable|numeric|min:0.01',
@@ -643,6 +650,7 @@ class ProductController extends Controller
             'content_unit',
             'content_quantity',
             'hsn_code',
+            'gst_rate',
             'is_active',
         ]));
 

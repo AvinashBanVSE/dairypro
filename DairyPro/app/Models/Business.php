@@ -23,6 +23,8 @@ class Business extends Model
         'email',
         'phone',
         'address',
+        'registered_address',
+        'billing_address',
         'business_type',
         'subscription_plan',
         'subscription_status',
@@ -31,6 +33,18 @@ class Business extends Model
         'subscription_ends_at',
         'is_active',
         'settings',
+        'gstin',
+        'gst_rate',
+        'pan',
+        'msme_number',
+        'bank_name',
+        'bank_account_number',
+        'bank_ifsc',
+        'upi_id',
+        'logo_path',
+        'signature_path',
+        'invoice_terms',
+        'invoice_footer',
     ];
 
     protected $casts = [
@@ -40,6 +54,8 @@ class Business extends Model
         'subscription_ends_at' => 'datetime',
         'is_active' => 'boolean',
         'deleted_at' => 'datetime',
+        'gst_rate' => 'decimal:2',
+        'bank_account_number' => 'encrypted',
     ];
 
     protected $keyType = 'string';
@@ -262,5 +278,109 @@ class Business extends Model
             'subscription_status' => $this->subscription_status,
             'trial_days_remaining' => $this->trialDaysRemaining(),
         ];
+    }
+
+    /**
+     * Get GSTIN with fallback to legacy settings JSON.
+     */
+    public function getGstin(): ?string
+    {
+        return $this->gstin ?? $this->settings['gstin'] ?? null;
+    }
+
+    /**
+     * Get GST rate with fallback to legacy settings JSON.
+     */
+    public function getGstRate(): ?float
+    {
+        if ($this->gst_rate !== null) {
+            return (float) $this->gst_rate;
+        }
+
+        if (isset($this->settings['gst_rate']) && $this->settings['gst_rate'] !== '') {
+            return (float) $this->settings['gst_rate'];
+        }
+
+        return null;
+    }
+
+    /**
+     * Check whether the business has a registered GSTIN.
+     */
+    public function hasGstin(): bool
+    {
+        return ! empty($this->getGstin());
+    }
+
+    /**
+     * Get UPI ID with fallback to legacy settings JSON.
+     */
+    public function getUpiId(): ?string
+    {
+        return $this->upi_id ?? $this->settings['upi'] ?? null;
+    }
+
+    /**
+     * Get bank details as an array with fallback to legacy settings JSON.
+     */
+    public function getBankDetails(): array
+    {
+        if ($this->bank_name || $this->bank_account_number || $this->bank_ifsc) {
+            return [
+                'name' => $this->bank_name,
+                'account' => $this->bank_account_number,
+                'ifsc' => $this->bank_ifsc,
+            ];
+        }
+
+        return $this->settings['bank'] ?? [];
+    }
+
+    /**
+     * Get billing address (fall back to registered address, then general address).
+     */
+    public function getBillingAddress(): ?string
+    {
+        return $this->billing_address ?? $this->registered_address ?? $this->address ?? null;
+    }
+
+    /**
+     * Get invoice terms with fallback to legacy settings JSON.
+     */
+    public function getInvoiceTerms(): ?string
+    {
+        return $this->invoice_terms ?? $this->settings['invoice_terms'] ?? null;
+    }
+
+    /**
+     * Get invoice footer with fallback to legacy settings JSON.
+     */
+    public function getInvoiceFooter(): ?string
+    {
+        return $this->invoice_footer ?? $this->settings['invoice_footer'] ?? null;
+    }
+
+    /**
+     * Get public URL for the business logo.
+     */
+    public function getLogoUrl(): ?string
+    {
+        return $this->logo_path ? asset('storage/'.$this->logo_path) : null;
+    }
+
+    /**
+     * Get public URL for the authorized signature/stamp.
+     */
+    public function getSignatureUrl(): ?string
+    {
+        return $this->signature_path ? asset('storage/'.$this->signature_path) : null;
+    }
+
+    /**
+     * Check whether the business profile has payment information.
+     */
+    public function hasPaymentDetails(): bool
+    {
+        return ! empty($this->getUpiId()) || ! empty($this->bank_name);
     }
 }
