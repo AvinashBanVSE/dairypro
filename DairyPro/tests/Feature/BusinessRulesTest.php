@@ -172,14 +172,16 @@ class BusinessRulesTest extends TestCase
     #[Test]
     public function rule_r16_gst_is_inactive()
     {
-        // Verify no tax calculations in deliveries
-        $columns = DB::getSchemaBuilder()->getColumnListing('deliveries');
-
-        $this->assertNotContains('tax_amount', $columns);
-        $this->assertNotContains('gst_amount', $columns);
-        $this->assertNotContains('cgst_amount', $columns);
-        $this->assertNotContains('sgst_amount', $columns);
-        $this->assertNotContains('igst_amount', $columns);
+        // Verify no tax columns anywhere in the billing/data tables
+        foreach (['deliveries', 'invoices', 'invoice_items'] as $table) {
+            $columns = DB::getSchemaBuilder()->getColumnListing($table);
+            $this->assertNotContains('tax_amount', $columns);
+            $this->assertNotContains('gst_rate', $columns);
+            $this->assertNotContains('gst_amount', $columns);
+            $this->assertNotContains('cgst_amount', $columns);
+            $this->assertNotContains('sgst_amount', $columns);
+            $this->assertNotContains('igst_amount', $columns);
+        }
     }
 
     #[Test]

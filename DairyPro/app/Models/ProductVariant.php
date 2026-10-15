@@ -25,8 +25,6 @@ class ProductVariant extends Model
         'packaging_type',
         'content_quantity',    // NEW: Clear name for what's IN one package
         'content_unit',        // NEW: Unit of measurement for content
-        'hsn_code',
-        'gst_rate',            // GST rate as a percentage (e.g. 5.00 for 5%)
         'reorder_level',       // Minimum stock level for alerts
         'is_active',
     ];
@@ -34,7 +32,6 @@ class ProductVariant extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'content_quantity' => 'decimal:3',
-        'gst_rate' => 'decimal:2',
         'reorder_level' => 'integer',
         'deleted_at' => 'datetime',
     ];

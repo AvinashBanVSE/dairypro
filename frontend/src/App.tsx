@@ -42,7 +42,7 @@ import BusinessDetailsPage from '@/pages/portal/BusinessDetailsPage'
 import BusinessEditPage from '@/pages/portal/BusinessEditPage'
 import BusinessOwnerCreatePage from '@/pages/portal/BusinessOwnerCreatePage'
 import BusinessProfilePage from '@/pages/business/BusinessProfilePage'
-import SystemSettingsPage from '@/pages/portal/SystemSettingsPage'
+import OlaMapsSettingsPage from '@/pages/portal/OlaMapsSettingsPage'
 
 function App() {
   const { isAuthenticated } = useAuthStore()
@@ -278,7 +278,9 @@ function App() {
 
         {/* Portal Owner Routes */}
         <Route path="/portal" element={<PortalDashboard />} />
-        <Route path="/portal/settings" element={<SystemSettingsPage />} />
+        <Route path="/portal/integrations/ola-maps" element={<OlaMapsSettingsPage />} />
+        {/* Redirect old /portal/settings URL to the renamed Ola Maps configuration page */}
+        <Route path="/portal/settings" element={<Navigate to="/portal/integrations/ola-maps" replace />} />
         <Route path="/portal/businesses/create" element={<BusinessCreatePage />} />
         <Route path="/portal/businesses/:id" element={<BusinessDetailsPage />} />
         <Route path="/portal/businesses/:id/edit" element={<BusinessEditPage />} />

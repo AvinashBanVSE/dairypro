@@ -25,10 +25,6 @@ class BusinessProfileController extends Controller
 {
     use ApiResponse;
 
-    private const GSTIN_REGEX = '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/';
-
-    private const PAN_REGEX = '/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/';
-
     private const IFSC_REGEX = '/^[A-Z]{4}0[A-Z0-9]{6}$/';
 
     /**
@@ -131,11 +127,6 @@ class BusinessProfileController extends Controller
             'registered_address' => 'nullable|string|max:1000',
             'billing_address' => 'nullable|string|max:1000',
 
-            'gstin' => ['nullable', 'string', 'size:15', 'regex:'.self::GSTIN_REGEX],
-            'gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'pan' => ['nullable', 'string', 'size:10', 'regex:'.self::PAN_REGEX],
-            'msme_number' => 'nullable|string|max:50',
-
             'bank_name' => 'nullable|string|max:255',
             'bank_account_number' => 'nullable|string|max:50',
             'bank_ifsc' => ['nullable', 'string', 'size:11', 'regex:'.self::IFSC_REGEX],
@@ -180,11 +171,6 @@ class BusinessProfileController extends Controller
             'registered_address' => $business->registered_address,
             'billing_address' => $business->getBillingAddress(),
 
-            'gstin' => $business->getGstin(),
-            'gst_rate' => $business->getGstRate(),
-            'pan' => $business->pan,
-            'msme_number' => $business->msme_number,
-
             'bank_name' => $business->bank_name,
             'bank_ifsc' => $business->bank_ifsc,
             'upi_id' => $business->getUpiId(),
@@ -213,10 +199,6 @@ class BusinessProfileController extends Controller
                 'address' => $data['address'] ?? null,
                 'registered_address' => $data['registered_address'] ?? null,
                 'billing_address' => $data['billing_address'] ?? null,
-                'gstin' => $data['gstin'] ?? null,
-                'gst_rate' => $data['gst_rate'] ?? null,
-                'pan' => $data['pan'] ?? null,
-                'msme_number' => $data['msme_number'] ?? null,
                 'bank_name' => $data['bank_name'] ?? null,
                 'bank_account_number' => $data['bank_account_number'] ?? null,
                 'bank_ifsc' => $data['bank_ifsc'] ?? null,
@@ -366,10 +348,6 @@ class BusinessProfileController extends Controller
             'address' => $business->address,
             'registered_address' => $business->registered_address,
             'billing_address' => $business->billing_address,
-            'gstin' => $business->getGstin(),
-            'gst_rate' => $business->getGstRate(),
-            'pan' => $business->pan,
-            'msme_number' => $business->msme_number,
             'bank_name' => $business->bank_name,
             'bank_ifsc' => $business->bank_ifsc,
             'upi_id' => $business->getUpiId(),

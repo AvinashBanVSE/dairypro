@@ -171,7 +171,6 @@ trait TestHelpers
             'packaging_type' => 'Poly Pack',
             'content_quantity' => 1.0,
             'content_unit' => 'L',
-            'hsn_code' => '0401',
             'is_active' => true,
             'business_id' => $businessId,
         ], $attributes));

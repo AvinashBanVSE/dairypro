@@ -66,7 +66,6 @@ return [
         'address' => '',
         'phone' => '',
         'email' => '',
-        'gstin' => '',
         'upi' => '',
         'website' => '',
     ],
@@ -111,20 +110,6 @@ return [
             'express' => 'Express Delivery Available',
             'bulk' => 'Bulk Orders Welcome',
         ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Tax Configuration
-    |--------------------------------------------------------------------------
-    |
-    | Tax rates and configuration for invoices.
-    |
-    */
-    'tax' => [
-        'gst_5_percent' => 0.05,
-        'gst_12_percent' => 0.12,
-        'default_rate' => 0.17, // Combined GST rate
     ],
 
     /*

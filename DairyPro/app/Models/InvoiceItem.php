@@ -24,9 +24,6 @@ class InvoiceItem extends Model
         'quantity',
         'unit_price',
         'amount',
-        'hsn_code',
-        'gst_rate',
-        'tax_amount',
     ];
 
     protected $casts = [
@@ -34,8 +31,6 @@ class InvoiceItem extends Model
         'quantity' => 'decimal:3',
         'unit_price' => 'decimal:2',
         'amount' => 'decimal:2',
-        'gst_rate' => 'decimal:2',
-        'tax_amount' => 'decimal:2',
         'created_at' => 'datetime',
     ];
 

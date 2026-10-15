@@ -254,12 +254,6 @@
                 <td>Subtotal:</td>
                 <td class="text-right">₹{{ number_format($purchaseOrder->subtotal, 2) }}</td>
             </tr>
-            @if($purchaseOrder->tax_amount > 0)
-            <tr>
-                <td>Tax:</td>
-                <td class="text-right">₹{{ number_format($purchaseOrder->tax_amount, 2) }}</td>
-            </tr>
-            @endif
             @if($purchaseOrder->discount_amount > 0)
             <tr>
                 <td>Discount:</td>

@@ -79,7 +79,6 @@ class ProductVariantHistory extends Model
             'packaging_type' => 'Packaging Type',
             'content_quantity' => 'Content Quantity',
             'content_unit' => 'Content Unit',
-            'hsn_code' => 'HSN Code',
             'is_active' => 'Status',
             'subcategory_id' => 'Subcategory',
         ];

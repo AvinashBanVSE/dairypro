@@ -24,7 +24,6 @@ class PurchaseOrderResource extends JsonResource
             'expected_delivery_date' => $this->expected_delivery_date,
             'status' => $this->status,
             'subtotal' => (float) $this->subtotal,
-            'tax_amount' => (float) $this->tax_amount,
             'total_amount' => (float) $this->total_amount,
             'notes' => $this->notes,
             'items' => PurchaseOrderItemResource::collection($this->whenLoaded('items')),

@@ -28,7 +28,7 @@ interface SettingsState {
   ola_maps_cache_minutes: number;
 }
 
-const SystemSettingsPage: React.FC = () => {
+const OlaMapsSettingsPage: React.FC = () => {
   const { isPortalOwner } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -275,9 +275,9 @@ const SystemSettingsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">System Settings</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Ola Maps Configuration</h1>
           <p className="text-muted-foreground mt-2">
-            Configure system-wide integration settings and API keys
+            Configure Ola Maps API credentials for route optimization and geocoding
           </p>
         </div>
         <Button
@@ -297,7 +297,7 @@ const SystemSettingsPage: React.FC = () => {
             <Badge variant="outline">Maps & Routes</Badge>
           </div>
           <CardDescription>
-            Configure Ola Maps API for route optimization and geocoding services.
+            Configure Ola Maps API credentials for route optimization and geocoding services.
             {settingsMetadata.ola_maps_api_key?.metadata?.docs_url && (
               <a
                 href={settingsMetadata.ola_maps_api_key.metadata.docs_url}
@@ -358,7 +358,7 @@ const SystemSettingsPage: React.FC = () => {
                   <p className="text-xs text-muted-foreground">Use Client ID & Secret for authentication</p>
                 </div>
               </div>
-              
+
               {settings.ola_maps_auth_method === 'oauth2' && (
                 <>
                   <div className="space-y-2 mt-4">
@@ -426,8 +426,8 @@ const SystemSettingsPage: React.FC = () => {
 
                   {testResult.status && settings.ola_maps_auth_method === 'oauth2' && (
                     <div className={`flex items-start gap-2 p-4 rounded-lg border mt-3 ${
-                      testResult.status === 'success' 
-                        ? 'bg-green-50 border-green-200 text-green-800' 
+                      testResult.status === 'success'
+                        ? 'bg-green-50 border-green-200 text-green-800'
                         : 'bg-red-50 border-red-200 text-red-800'
                     }`}>
                       {testResult.status === 'success' ? (
@@ -453,7 +453,7 @@ const SystemSettingsPage: React.FC = () => {
                   name="auth-method"
                   value="api_key"
                   checked={settings.ola_maps_auth_method === 'api_key'}
-                  onChange={(e) => handleChange('ola_maps_auth_method', e.target.value as 'oauth2' | 'api_key')}
+                  onChange={(e) => handleChange('ola_maps_auth_method', e.target.value as 'api_key' | 'oauth2')}
                   disabled={testedMethod !== null && testedMethod !== 'api_key'}
                   className="h-5 w-5"
                 />
@@ -462,7 +462,7 @@ const SystemSettingsPage: React.FC = () => {
                   <p className="text-xs text-muted-foreground">Use simple API Key for authentication</p>
                 </div>
               </div>
-              
+
               {settings.ola_maps_auth_method === 'api_key' && (
                 <>
                   <div className="space-y-2 mt-4">
@@ -515,8 +515,8 @@ const SystemSettingsPage: React.FC = () => {
 
                   {testResult.status && settings.ola_maps_auth_method === 'api_key' && (
                     <div className={`flex items-start gap-2 p-4 rounded-lg border mt-3 ${
-                      testResult.status === 'success' 
-                        ? 'bg-green-50 border-green-200 text-green-800' 
+                      testResult.status === 'success'
+                        ? 'bg-green-50 border-green-200 text-green-800'
                         : 'bg-red-50 border-red-200 text-red-800'
                     }`}>
                       {testResult.status === 'success' ? (
@@ -606,4 +606,4 @@ const SystemSettingsPage: React.FC = () => {
   );
 };
 
-export default SystemSettingsPage;
+export default OlaMapsSettingsPage;

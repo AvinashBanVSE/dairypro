@@ -140,9 +140,8 @@ const BusinessProfilePage: React.FC = () => {
       </div>
 
       <Tabs defaultValue="basic" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="basic">Basic Info</TabsTrigger>
-          <TabsTrigger value="tax">Tax & Legal</TabsTrigger>
           <TabsTrigger value="payment">Bank & Payment</TabsTrigger>
           <TabsTrigger value="branding">Branding</TabsTrigger>
         </TabsList>
@@ -211,53 +210,6 @@ const BusinessProfilePage: React.FC = () => {
                   value={formData.billing_address || ''}
                   onChange={(e) => handleChange('billing_address', e.target.value)}
                   rows={3}
-                />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="tax">
-          <Card>
-            <CardHeader>
-              <CardTitle>Tax & Legal Information</CardTitle>
-              <CardDescription>GST and other registration details used on invoices</CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label>GSTIN</Label>
-                <Input
-                  value={formData.gstin || ''}
-                  onChange={(e) => handleChange('gstin', e.target.value.toUpperCase())}
-                  placeholder="27ABCDE1234F1Z5"
-                  maxLength={15}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>GST Rate (%)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  max={100}
-                  value={formData.gst_rate ?? ''}
-                  onChange={(e) => handleChange('gst_rate', parseFloat(e.target.value))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>PAN</Label>
-                <Input
-                  value={formData.pan || ''}
-                  onChange={(e) => handleChange('pan', e.target.value.toUpperCase())}
-                  placeholder="ABCDE1234F"
-                  maxLength={10}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>MSME Number</Label>
-                <Input
-                  value={formData.msme_number || ''}
-                  onChange={(e) => handleChange('msme_number', e.target.value)}
                 />
               </div>
             </CardContent>

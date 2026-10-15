@@ -22,7 +22,6 @@ class GoodsReceiptItemResource extends JsonResource
             'ordered_quantity' => (float) $this->ordered_quantity,
             'received_quantity' => (float) $this->received_quantity,
             'unit_price' => (float) $this->unit_price,
-            'tax_rate' => (float) $this->tax_rate,
             'subtotal' => (float) $this->subtotal,
             'quality_notes' => $this->quality_notes,
         ];

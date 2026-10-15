@@ -6,28 +6,33 @@ dotenv.config();
 
 /**
  * Playwright Configuration for DairyPro E2E Testing
- * 
+ *
  * See https://playwright.dev/docs/test-configuration
  */
+
+/* CI is a boolean-ish env string: dotenv sets CI=false, and "false" is
+   truthy in JS, so compare against the literal string instead. */
+const isCI = process.env.CI === 'true';
+
 export default defineConfig({
   testDir: './tests',
-  
+
   /* Maximum time one test can run for */
   /* Increased for business owner workflows with multiple operations */
   timeout: 20 * 60 * 1000, // 20 minutes
-  
+
   /* Run tests in files in parallel */
   fullyParallel: true,
-  
+
   /* Fail the build on CI if you accidentally left test.only in the source code */
-  forbidOnly: !!process.env.CI,
-  
+  forbidOnly: isCI,
+
   /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  
+  retries: isCI ? 2 : 0,
+
   /* Configure workers for parallel execution */
   /* 2 workers: Worker 1 for Business Owner 1, Worker 2 for Business Owner 2 */
-  workers: process.env.CI ? 1 : 2,
+  workers: isCI ? 1 : 2,
   
   /* Reporter to use */
   reporter: [

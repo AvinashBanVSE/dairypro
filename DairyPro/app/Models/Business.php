@@ -33,10 +33,6 @@ class Business extends Model
         'subscription_ends_at',
         'is_active',
         'settings',
-        'gstin',
-        'gst_rate',
-        'pan',
-        'msme_number',
         'bank_name',
         'bank_account_number',
         'bank_ifsc',
@@ -54,7 +50,6 @@ class Business extends Model
         'subscription_ends_at' => 'datetime',
         'is_active' => 'boolean',
         'deleted_at' => 'datetime',
-        'gst_rate' => 'decimal:2',
         'bank_account_number' => 'encrypted',
     ];
 
@@ -278,38 +273,6 @@ class Business extends Model
             'subscription_status' => $this->subscription_status,
             'trial_days_remaining' => $this->trialDaysRemaining(),
         ];
-    }
-
-    /**
-     * Get GSTIN with fallback to legacy settings JSON.
-     */
-    public function getGstin(): ?string
-    {
-        return $this->gstin ?? $this->settings['gstin'] ?? null;
-    }
-
-    /**
-     * Get GST rate with fallback to legacy settings JSON.
-     */
-    public function getGstRate(): ?float
-    {
-        if ($this->gst_rate !== null) {
-            return (float) $this->gst_rate;
-        }
-
-        if (isset($this->settings['gst_rate']) && $this->settings['gst_rate'] !== '') {
-            return (float) $this->settings['gst_rate'];
-        }
-
-        return null;
-    }
-
-    /**
-     * Check whether the business has a registered GSTIN.
-     */
-    public function hasGstin(): bool
-    {
-        return ! empty($this->getGstin());
     }
 
     /**

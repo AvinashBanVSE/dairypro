@@ -15,12 +15,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('businesses', function (Blueprint $table) {
-            // Tax & legal information
-            $table->string('gstin', 15)->nullable()->after('phone');
-            $table->decimal('gst_rate', 5, 2)->nullable()->after('gstin');
-            $table->string('pan', 10)->nullable()->after('gst_rate');
-            $table->string('msme_number', 50)->nullable()->after('pan');
-
             // Address separation
             $table->text('registered_address')->nullable()->after('address');
             $table->text('billing_address')->nullable()->after('registered_address');
@@ -51,10 +45,6 @@ return new class extends Migration
     {
         Schema::table('businesses', function (Blueprint $table) {
             $table->dropColumn([
-                'gstin',
-                'gst_rate',
-                'pan',
-                'msme_number',
                 'registered_address',
                 'billing_address',
                 'bank_name',
@@ -88,15 +78,6 @@ return new class extends Migration
 
             $updates = [];
 
-            if (! empty($settings['gstin'])) {
-                $updates['gstin'] = $settings['gstin'];
-            }
-            if (isset($settings['gst_rate']) && $settings['gst_rate'] !== '') {
-                $updates['gst_rate'] = (float) $settings['gst_rate'];
-            }
-            if (! empty($settings['pan'])) {
-                $updates['pan'] = $settings['pan'];
-            }
             if (! empty($settings['upi_id'])) {
                 $updates['upi_id'] = $settings['upi_id'];
             }

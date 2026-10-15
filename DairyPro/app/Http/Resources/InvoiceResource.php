@@ -24,7 +24,6 @@ class InvoiceResource extends JsonResource
             'invoice_date' => $this->invoice_date,
             'due_date' => $this->due_date,
             'subtotal' => (float) $this->subtotal,
-            'tax_amount' => (float) $this->tax_amount,
             'total_amount' => (float) $this->total_amount,
             'paid_amount' => (float) $this->paid_amount,
             'balance_due' => (float) $this->balance_due,

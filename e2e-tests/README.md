@@ -15,9 +15,11 @@ e2e-tests/
 ├── utils/                          # Helper utilities
 ├── test-results/                   # Generated reports and screenshots
 ├── playwright.config.ts            # Playwright configuration
-├── run-all-tests.bat              # Automated test execution script
 └── .env                           # Environment variables
 ```
+
+> **Note:** Windows-only helper scripts (`run-all-tests.bat`, `install-test-deps.bat`,
+> `check-test-env.bat`) have been moved to the `../WindowsFiles/` folder.
 
 ---
 
@@ -36,8 +38,8 @@ Tests **MUST** be executed in this specific order:
 ### Automated Execution (Recommended)
 
 ```bash
-# Run all tests with correct sequence
-run-all-tests.bat
+# Run all tests with correct sequence (Windows)
+../WindowsFiles/run-all-tests.bat
 ```
 
 This script automatically:
@@ -163,7 +165,7 @@ Before running tests:
 ❌ **DON'T** run portal setup multiple times without cleaning database  
 ❌ **DON'T** run tests manually in wrong order
 
-✅ **DO** use `run-all-tests.bat` for automated execution  
+✅ **DO** use `../WindowsFiles/run-all-tests.bat` for automated execution  
 ✅ **DO** clean database before each full test run  
 ✅ **DO** follow the 3-step sequence (Clean → Portal → Business Owners)
 

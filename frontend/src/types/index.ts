@@ -65,11 +65,6 @@ export interface BusinessProfileData {
   registered_address?: string
   billing_address?: string
 
-  gstin?: string
-  gst_rate?: number
-  pan?: string
-  msme_number?: string
-
   bank_name?: string
   bank_ifsc?: string
   bank_account_number?: string
@@ -310,8 +305,6 @@ export interface ProductVariant {
   packaging_type?: 'pouch' | 'bottle' | 'can' | 'cup' | 'block' | 'tub' | 'carton'
   content_quantity: number    // UPDATED: What's IN one package (e.g., 1.0 for 1L)
   content_unit: string         // UPDATED: Unit of content ('liter', 'gram', etc.)
-  hsn_code?: string
-  gst_rate?: number | null
   is_active: boolean
   created_at: string
   updated_at: string

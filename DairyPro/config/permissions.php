@@ -47,5 +47,7 @@ return [
             'actions' => ['viewAny' => 'View All Goods Receipts', 'view' => 'View Goods Receipt Details', 'create' => 'Create Goods Receipt', 'update' => 'Update Goods Receipt', 'delete' => 'Delete Goods Receipt', 'process' => 'Process', 'reverse' => 'Reverse']],
         'taxonomy' => ['label' => 'Taxonomy', 'roles' => ['portal_owner', 'business_owner', 'manager'],
             'actions' => ['viewAny' => 'View All Taxonomy', 'view' => 'View Taxonomy Details', 'create' => 'Create Taxonomy', 'update' => 'Update Taxonomy', 'delete' => 'Delete Taxonomy']],
+        'business_profile' => ['label' => 'Business Profile', 'roles' => ['portal_owner', 'business_owner'],
+            'actions' => ['viewAny' => 'View Business Profile', 'view' => 'View Business Profile Details', 'update' => 'Update Business Profile']],
     ],
 ];

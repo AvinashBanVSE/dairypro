@@ -24,8 +24,6 @@ class ProductVariantResource extends JsonResource
             'packaging_type' => $this->packaging_type,
             'content_unit' => $this->content_unit,
             'content_quantity' => (float) $this->content_quantity,
-            'hsn_code' => $this->hsn_code,
-            'gst_rate' => $this->gst_rate !== null ? (float) $this->gst_rate : null,
             'is_active' => $this->is_active,
             'subcategory' => new SubcategoryResource($this->whenLoaded('subcategory')),
             'retail_price' => $this->when(isset($this->retail_price), (float) $this->retail_price),

@@ -111,10 +111,10 @@ const PortalDashboard: React.FC = () => {
           <p className="text-gray-600">Manage businesses across the DairyPro platform</p>
         </div>
         <div className="flex gap-3">
-          <Link to="/portal/settings">
+          <Link to="/portal/integrations/ola-maps">
             <Button variant="outline" className="border-gray-300 hover:bg-gray-50">
               <Settings className="w-4 h-4 mr-2" />
-              Settings
+              Ola Maps Configuration
             </Button>
           </Link>
           <Link to="/portal/businesses/create">

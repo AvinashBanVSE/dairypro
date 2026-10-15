@@ -36,7 +36,6 @@ return new class extends Migration
             $table->string('packaging_type', 255)->nullable();
             $table->decimal('content_quantity', 10, 3);
             $table->string('content_unit', 255);
-            $table->string('hsn_code', 20)->nullable();
 
             // Inventory management
             $table->integer('reorder_level')->nullable()->default(10)->comment('Minimum stock level before reorder alert');

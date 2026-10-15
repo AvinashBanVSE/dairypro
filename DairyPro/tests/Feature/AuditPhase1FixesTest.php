@@ -18,7 +18,7 @@ use Tests\TestHelpers;
 
 /**
  * Regression tests for Phase 1 audit fixes:
- * - C1: optional GST billing (applied only when business has GST details)
+ * - C1: invoices are always tax-free (no GST concepts for non-GST registered businesses)
  * - C2: invoice data source (covered via PDF template wiring)
  * - C3: cross-tenant isolation of the X-Business-Context / X-Branch-Context headers
  */
@@ -71,10 +71,34 @@ class AuditPhase1FixesTest extends TestCase
     }
 
     #[Test]
-    public function gst_not_applied_when_business_has_no_gst_details()
+    public function invoice_is_tax_free_and_matches_subtotal()
     {
-        // Business has no GST details (default) -> tax must be zero and
-        // total_amount must stay exactly equal to the subtotal (legacy behaviour).
+        // Businesses are always non-GST: tax must be zero and
+        // total_amount must stay exactly equal to the subtotal.
+        $this->createDeliveredDelivery(60.00, 2); // subtotal = 120
+
+        $response = $this->postJson('/api/v1/invoices/generate-monthly', [
+            'customer_id' => $this->customer->id,
+            'month' => '2025-06',
+        ]);
+
+        $response->assertStatus(201);
+
+        $invoice = DB::table('invoices')
+            ->where('customer_id', $this->customer->id)
+            ->where('invoice_month', '2025-06')
+            ->first();
+
+        $this->assertNotNull($invoice);
+        // Tax-free: total_amount must equal the delivered subtotal (120).
+        $this->assertEquals(120.00, (float) $invoice->total_amount);
+        $this->assertEquals(120.00, (float) $invoice->balance);
+    }
+
+    #[Test]
+    public function invoice_totals_reflect_deliveries_without_tax()
+    {
+        // Even without any GST details, totals must equal the delivered subtotal.
         $this->createDeliveredDelivery(60.00, 2); // subtotal = 120
 
         $response = $this->postJson('/api/v1/invoices/generate-monthly', [
@@ -91,43 +115,7 @@ class AuditPhase1FixesTest extends TestCase
 
         $this->assertNotNull($invoice);
         $this->assertEquals(120.00, (float) $invoice->total_amount);
-        $this->assertEquals(0.00, (float) $invoice->tax_amount);
-        $this->assertNull($invoice->gst_rate);
-    }
-
-    #[Test]
-    public function gst_applied_when_business_has_gst_details()
-    {
-        // Register GST details on the business: GSTIN + 5% rate.
-        DB::table('businesses')
-            ->where('id', $this->branch->business_id)
-            ->update([
-                'settings' => json_encode([
-                    'gstin' => '27ABCDE1234F1Z5',
-                    'gst_rate' => 5,
-                ]),
-            ]);
-
-        $this->createDeliveredDelivery(60.00, 2); // subtotal = 120
-
-        $response = $this->postJson('/api/v1/invoices/generate-monthly', [
-            'customer_id' => $this->customer->id,
-            'month' => '2025-06',
-        ]);
-
-        $response->assertStatus(201);
-
-        $invoice = DB::table('invoices')
-            ->where('customer_id', $this->customer->id)
-            ->where('invoice_month', '2025-06')
-            ->first();
-
-        $this->assertNotNull($invoice);
-        // tax = 120 * 5% = 6.00; total = 126.00
-        $this->assertEquals(6.00, (float) $invoice->tax_amount);
-        $this->assertEquals(126.00, (float) $invoice->total_amount);
-        $this->assertEquals(5.00, (float) $invoice->gst_rate);
-        $this->assertEquals(126.00, (float) $invoice->balance);
+        $this->assertEquals(120.00, (float) $invoice->balance);
     }
 
     #[Test]
@@ -192,7 +180,7 @@ class AuditPhase1FixesTest extends TestCase
     #[Test]
     public function invoice_pdf_template_renders_without_gst_and_without_placeholders()
     {
-        // Business has no GST details; ensure the rendered invoice shows the real
+        // Businesses are non-GST; ensure the rendered invoice shows the real
         // business name, a plain (tax-free) total, and no placeholder/fake data.
         $this->createDeliveredDelivery(60.00, 2); // subtotal = 120
 
@@ -216,24 +204,15 @@ class AuditPhase1FixesTest extends TestCase
         $this->assertStringNotContainsString('12ABCDE1234F1Z5', $html);
         $this->assertStringNotContainsString('yourdairy@upi', $html);
         $this->assertStringNotContainsString('1234567890', $html);
-        // GST lines only render when a rate was applied.
-        $this->assertStringNotContainsString('GST @', $html);
+        // No GST concepts may appear anywhere on a non-GST invoice.
+        $this->assertStringNotContainsString('GST', $html);
+        $this->assertStringNotContainsString('HSN', $html);
     }
 
     #[Test]
-    public function invoice_pdf_template_renders_gst_total_matching_system_balance()
+    public function invoice_pdf_template_renders_tax_free_total_matching_system_balance()
     {
-        // Register GST details on the business: GSTIN + 5% rate.
-        DB::table('businesses')
-            ->where('id', $this->branch->business_id)
-            ->update([
-                'settings' => json_encode([
-                    'gstin' => '27ABCDE1234F1Z5',
-                    'gst_rate' => 5,
-                ]),
-            ]);
-
-        $this->createDeliveredDelivery(60.00, 2); // subtotal = 120, tax = 6, total = 126
+        $this->createDeliveredDelivery(60.00, 2); // subtotal = 120, total = 120
 
         $this->postJson('/api/v1/invoices/generate-monthly', [
             'customer_id' => $this->customer->id,
@@ -247,12 +226,9 @@ class AuditPhase1FixesTest extends TestCase
 
         $html = view('pdfs.invoice-enhanced', ['invoice' => $invoice])->render();
 
-        // The PDF must show the exact amount the system tracks (invoice.balance),
-        // never the old x1.17 inflated figure.
-        $this->assertStringContainsString('GST @ 5%', $html);
-        $this->assertStringContainsString('₹6.00', $html);
-        $this->assertStringContainsString('₹126.00', $html);
+        // The PDF must show the exact amount the system tracks (invoice.balance).
+        $this->assertStringContainsString('₹120.00', $html);
+        $this->assertStringNotContainsString('GST', $html);
         $this->assertStringNotContainsString('₹147.42', $html); // 126 * 1.17 would be 147.42
-        $this->assertStringContainsString($invoice->business->settings['gstin'], $html);
     }
 }

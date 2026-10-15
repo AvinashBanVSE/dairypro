@@ -105,11 +105,7 @@ class InvoiceGeneratorService
 
             $totalAmount = 0;
 
-            // Build line items first so per-item tax can be computed.
-            $business = $customer->business;
-            $hasGstin = $business?->hasGstin() ?? false;
-            $defaultGstRate = $business?->getGstRate();
-
+            // Build line items.
             $lineItems = [];
 
             foreach ($deliveries as $delivery) {
@@ -122,7 +118,6 @@ class InvoiceGeneratorService
                 }
 
                 $amount = $delivery->getActualDeliveredAmount();
-                $tax = $this->calculateItemTax($amount, $delivery->productVariant, $hasGstin, $defaultGstRate);
 
                 $lineItems[] = [
                     'item_type' => 'delivery',
@@ -132,16 +127,12 @@ class InvoiceGeneratorService
                     'quantity' => $delivery->delivered_package_count ?? $delivery->package_quantity,
                     'unit_price' => $delivery->unit_price,
                     'amount' => $amount,
-                    'hsn_code' => $tax['hsn_code'],
-                    'gst_rate' => $tax['gst_rate'],
-                    'tax_amount' => $tax['tax_amount'],
                 ];
             }
 
             foreach ($counterSales as $sale) {
                 if ($sale->items->isEmpty()) {
                     $amount = (float) $sale->total_amount;
-                    $tax = $this->calculateItemTax($amount, null, $hasGstin, $defaultGstRate);
 
                     $lineItems[] = [
                         'item_type' => 'counter_sale',
@@ -151,9 +142,6 @@ class InvoiceGeneratorService
                         'quantity' => 1,
                         'unit_price' => $amount,
                         'amount' => $amount,
-                        'hsn_code' => $tax['hsn_code'],
-                        'gst_rate' => $tax['gst_rate'],
-                        'tax_amount' => $tax['tax_amount'],
                     ];
 
                     continue;
@@ -163,7 +151,6 @@ class InvoiceGeneratorService
                     $unitShort = $item->productVariant?->getContentUnitShort() ?? '';
                     $qty = $item->package_quantity;
                     $amount = (float) $item->total_amount;
-                    $tax = $this->calculateItemTax($amount, $item->productVariant, $hasGstin, $defaultGstRate);
 
                     $lineItems[] = [
                         'item_type' => 'counter_sale',
@@ -173,26 +160,20 @@ class InvoiceGeneratorService
                         'quantity' => $qty,
                         'unit_price' => $item->unit_price,
                         'amount' => $amount,
-                        'hsn_code' => $tax['hsn_code'],
-                        'gst_rate' => $tax['gst_rate'],
-                        'tax_amount' => $tax['tax_amount'],
                     ];
                 }
             }
 
             $subtotal = 0.00;
-            $taxAmount = 0.00;
             foreach ($lineItems as $lineItem) {
                 $subtotal += $lineItem['amount'];
-                $taxAmount += $lineItem['tax_amount'];
             }
 
             if ($subtotal <= 0) {
                 throw new InvoiceGenerationException("No billable amount for {$month}");
             }
 
-            $totalAmount = round($subtotal + $taxAmount, 2);
-            $gstRate = $taxAmount > 0 ? $defaultGstRate : null;
+            $totalAmount = round($subtotal, 2);
 
             // Generate invoice number
             $invoiceNumber = $this->generateInvoiceNumber($customer, $month);
@@ -212,8 +193,6 @@ class InvoiceGeneratorService
                 'billing_period_start' => $startDate->toDateString(),
                 'billing_period_end' => $endDate->toDateString(),
                 'total_amount' => $totalAmount,
-                'tax_amount' => $taxAmount,
-                'gst_rate' => $gstRate,
                 'paid_amount' => 0,
                 'balance' => $totalAmount,
                 'status' => 'draft',
@@ -233,9 +212,6 @@ class InvoiceGeneratorService
                     'quantity' => $lineItem['quantity'],
                     'unit_price' => $lineItem['unit_price'],
                     'amount' => $lineItem['amount'],
-                    'hsn_code' => $lineItem['hsn_code'],
-                    'gst_rate' => $lineItem['gst_rate'],
-                    'tax_amount' => $lineItem['tax_amount'],
                 ]);
             }
 
@@ -294,33 +270,6 @@ class InvoiceGeneratorService
         }
 
         return $baseDescription;
-    }
-
-    /**
-     * Calculate per-item GST tax details.
-     *
-     * Tax applies only when the business has a valid GSTIN. The product-level
-     * GST rate takes precedence; if missing, the business default rate is used.
-     */
-    private function calculateItemTax(float $amount, $productVariant, bool $hasGstin, ?float $defaultGstRate): array
-    {
-        $hsnCode = $productVariant?->hsn_code ?? null;
-        $productGstRate = isset($productVariant->gst_rate) ? (float) $productVariant->gst_rate : null;
-        $gstRate = $productGstRate ?? $defaultGstRate ?? 0.0;
-
-        if (! $hasGstin || $gstRate <= 0) {
-            return [
-                'hsn_code' => $hsnCode,
-                'gst_rate' => null,
-                'tax_amount' => 0.00,
-            ];
-        }
-
-        return [
-            'hsn_code' => $hsnCode,
-            'gst_rate' => $gstRate,
-            'tax_amount' => round($amount * $gstRate / 100, 2),
-        ];
     }
 
     /**

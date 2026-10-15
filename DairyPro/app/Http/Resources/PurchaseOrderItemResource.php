@@ -21,7 +21,6 @@ class PurchaseOrderItemResource extends JsonResource
             'product_variant' => new ProductVariantResource($this->whenLoaded('productVariant')),
             'quantity' => (float) $this->quantity,
             'unit_price' => (float) $this->unit_price,
-            'tax_rate' => (float) $this->tax_rate,
             'subtotal' => (float) $this->subtotal,
             'received_quantity' => (float) $this->received_quantity,
         ];

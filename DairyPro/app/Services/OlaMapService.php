@@ -30,10 +30,10 @@ class OlaMapService
         // Load configuration from database with fallback to config files
         $config = $this->loadConfiguration();
 
-        $this->apiKey = $config['api_key'];
-        $this->baseUrl = $config['base_url'];
-        $this->timeout = $config['timeout'];
-        $this->cacheMinutes = $config['cache_minutes'];
+        $this->apiKey = (string) $config['api_key'];
+        $this->baseUrl = (string) $config['base_url'];
+        $this->timeout = (int) $config['timeout'];
+        $this->cacheMinutes = (int) $config['cache_minutes'];
 
         if (empty($this->apiKey)) {
             Log::warning('Ola Maps API key not configured');

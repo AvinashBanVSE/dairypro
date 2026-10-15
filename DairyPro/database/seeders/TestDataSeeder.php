@@ -274,7 +274,6 @@ class TestDataSeeder extends Seeder
             'packaging_type' => 'Pouch',
             'content_unit' => 'milliliter',
             'content_quantity' => 500,
-            'hsn_code' => '0401',
             'is_active' => true,
         ]);
 
@@ -287,7 +286,6 @@ class TestDataSeeder extends Seeder
             'packaging_type' => 'Bottle',
             'content_unit' => 'liter',
             'content_quantity' => 1,
-            'hsn_code' => '0401',
             'is_active' => true,
         ]);
 
@@ -301,7 +299,6 @@ class TestDataSeeder extends Seeder
             'packaging_type' => 'Tetra Pack',
             'content_unit' => 'milliliter',
             'content_quantity' => 500,
-            'hsn_code' => '0401',
             'is_active' => true,
         ]);
 

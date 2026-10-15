@@ -24,7 +24,6 @@ class GoodsReceiptResource extends JsonResource
             'receipt_date' => $this->receipt_date,
             'status' => $this->status,
             'subtotal' => (float) $this->subtotal,
-            'tax_amount' => (float) $this->tax_amount,
             'total_amount' => (float) $this->total_amount,
             'invoice_number' => $this->invoice_number,
             'notes' => $this->notes,

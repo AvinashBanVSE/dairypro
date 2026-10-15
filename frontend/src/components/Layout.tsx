@@ -26,7 +26,7 @@ import {
   UserCircle2,
   Box,
   LineChart,
-  Settings,
+  Settings as SettingIcon,
   FileText,
   ClipboardCheck,
   Factory,
@@ -36,6 +36,7 @@ import {
   Building2,
   Shield,
   Calculator,
+  MapPin,
   Truck as TruckIcon,
   ShoppingCart as CartIcon,
 } from 'lucide-react'
@@ -49,6 +50,7 @@ interface MenuItem {
   href: string
   icon: any
   ownerOnly?: boolean
+  ownerOnlyPortal?: boolean
   managerOrOwner?: boolean
   resource?: string // Resource-based permission check
   action?: string   // Action for permission check
@@ -112,11 +114,12 @@ const navigationGroups: MenuGroup[] = [
   },
   {
     name: 'System Administration',
-    icon: Settings,
+    icon: SettingIcon,
     items: [
       { name: 'Business Profile', href: '/business-profile', icon: Building2, resource: 'business_profile', description: 'Manage business information and invoice branding' },
       { name: 'Branches', href: '/branches', icon: Building, resource: 'branch', description: 'Manage business branches' },
       { name: 'Users', href: '/users', icon: Users, resource: 'user', description: 'User accounts and permissions' },
+      { name: 'Ola Maps Integration', href: '/portal/integrations/ola-maps', icon: MapPin, ownerOnlyPortal: true, description: 'Configure Ola Maps API credentials' },
     ],
   },
 ]
@@ -272,6 +275,10 @@ export default function Layout({ children }: LayoutProps) {
     }
     
     // Priority 2: Fallback to role-based checks
+    if (item.ownerOnlyPortal) {
+      // Portal Owner only — not visible to business owners or other roles
+      return hasAnyRole(['portal_owner'])
+    }
     if (item.ownerOnly) {
       // Check for portal_owner or business_owner roles
       return hasAnyRole(['portal_owner', 'business_owner'])

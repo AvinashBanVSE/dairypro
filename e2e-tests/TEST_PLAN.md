@@ -7,17 +7,24 @@
 
 ---
 
-## 1. Current Coverage (5 existing specs)
+## 1. Current Coverage (implemented suites, 2026-10-13)
 
 | Spec File | Coverage |
 |---|---|
-| `portal-setup.spec.ts` | Portal Owner creates 2 businesses + 2 owners |
-| `business-owner-1-workflow.spec.ts` | BO1: login, 8 customers, taxonomy, 4 products, subscriptions, 4 suppliers, logout |
-| `business-owner-2-workflow.spec.ts` | BO2: same as BO1 |
-| `business-owner-1-branch-2-workflow.spec.ts` | BO1: create branch 2, switch, repeat data creation |
-| `business-owner-2-branch-2-workflow.spec.ts` | BO2: same as BO1 branch 2 |
+| `s01-health.spec.ts` | Backend health, frontend login page (headed, 2 tests) |
+| `s02-auth.spec.ts` | Login success/failure, /auth/me, logout + token revocation, profile update+revert |
+| `s03-portal-setup.spec.ts` | Portal Owner creates Anand Dairy + Gokul Dairy Farm, owners Ramesh Patil / Suresh Deshmukh, business stats + temp CRUD + system settings |
+| `s04-branch-management.spec.ts` | Branch 2 for both businesses, branch stats/update, forged-context 403, switch + switch-back |
+| `s05-taxonomy-products.spec.ts` | **All 4 branch contexts**: brands, categories, subcategories, 4 products each, retail+wholesale prices on every product |
+| `s06-customers-ledger.spec.ts` | **All 4 branch contexts**: 4 customers each, check-phone, search, ledger, adjustments, soft-delete+restore, CSV import |
+| `s07-subscriptions.spec.ts` | **All 4 branch contexts**: morning+evening subscriptions, duplicate 422, pause/resume, logs, analytics, expired, listing |
+| `s08-inventory-stock.spec.ts` | **All 4 branch contexts**: add stock 100, adjust +10/-5, movements, alerts, dashboard, report |
+| `s09-deliveries.spec.ts` | **All 4 branch contexts**: generate from subscriptions, listing, assign/reassign, auto-assign, delivered/failed/cancelled, atomic stock+ledger, PDF, stats |
+| `s10-mobile.spec.ts` | **All 4 branch contexts**: staff assigned listing + slot filter, mobile delivered/failed/cancelled + GPS, over-delivery 400, offline batch sync (partial success), staff statistics, OLA route/geocode contract checks, stock+ledger on mobile completion **(verified green 2026-10-14)** |
 
-**Gaps:** Delivery lifecycle, invoices, payments, POS, inventory, reports, purchase management, users/roles, multi-tenant isolation, mobile API, scheduled jobs.
+**Legacy specs kept for reference** (superseded by S01–S10): `portal-setup.spec.ts`, `business-owner-1-workflow.spec.ts`, `business-owner-2-workflow.spec.ts`, `business-owner-1-branch-2-workflow.spec.ts`, `business-owner-2-branch-2-workflow.spec.ts`.
+
+**Gaps (pending):** S11 POS, S12 Invoices & Payments, S13 Reports, S14 Users/Roles/Isolation, S15 Purchase Management.
 
 ---
 
@@ -161,12 +168,10 @@
 **Duration:** ~4 minutes
 **Dependencies:** S05, S06, S08
 
-### S12 — Invoices & Payments (GST)
-**Purpose:** Verify invoice generation, GST, payments.
+### S12 — Invoices & Payments
+**Purpose:** Verify invoice generation, payments.
 **Operations:**
-- Generate monthly invoice
-- GST applied (if business has GSTIN)
-- GST not applied (if no GSTIN)
+- Generate monthly invoice (tax-free)
 - Invoice PDF
 - Issue invoice
 - Partial payment
@@ -284,8 +289,8 @@ S04 (Branch Mgmt)
 **Reason:** These suites create shared state (businesses, branches) that all other suites depend on.
 
 ### Phase 2: Sequential (1 worker)
-**Suites:** S05, S06, S07, S08 (Business Owner 1, Main Branch)
-**Reason:** These suites create tenant data (taxonomy, customers, subscriptions, stock) that later suites depend on. They run sequentially because they mutate the same tenant.
+**Suites:** S05, S06, S07, S08 (**all 4 branch contexts**: both businesses × both branches)
+**Reason:** These suites create tenant data (taxonomy, customers, subscriptions, stock) that later suites depend on. They run sequentially because they mutate the same tenant; each suite internally loops across all 4 branch contexts.
 
 ### Phase 3: Parallel (2 workers, by tenant)
 **Suites:** S09–S15 (NOT YET IMPLEMENTED)
@@ -364,8 +369,8 @@ npx playwright test tests/s09-deliveries.spec.ts tests/s10-mobile.spec.ts tests/
 | Phase | Suites | Duration | Execution |
 |---|---|---|---|
 | Phase 1 | S01–S04 | ~13 minutes | Sequential |
-| Phase 2 | S05–S15 | ~55 minutes | Parallel (2 workers) |
-| **Total** | **S01–S15** | **~68 minutes** | |
+| Phase 2 | S05–S08 | ~120 minutes | Sequential (1 worker, 4 branch contexts per suite) |
+| **Total** | **S01–S08** | **~133 minutes** | |
 
 ---
 
@@ -386,11 +391,12 @@ npx playwright test tests/s09-deliveries.spec.ts tests/s10-mobile.spec.ts tests/
 ## 9. Next Steps
 
 1. **Implement S01–S04** (sequential suites) — DONE, verified 13/13 green on 2026-10-11
-2. **Implement S05–S08** (business-owner-1 data suites) — DONE; S05/S06 verified green on 2026-10-11, S07/S08 added on 2026-10-12; data made realistic (dairy domain) on 2026-10-13
-3. **Implement S09–S15** (parallel suites, parameterized by tenant) — S09–S15 pending
-4. **Update `run-all-tests.bat`** to execute the implemented suites — DONE (Phase 1: S01–S04, Phase 2: S05–S08, with `php artisan optimize:clear` between suites to reset the login rate limit — no pacing pauses needed)
-5. **Update `playwright.config.ts`** to support 2-worker parallelism — already set (`workers: 2`)
-6. **Run the full suite** and verify all tests pass — Phase 1 (S01–S04) + Phase 2 (S05–S08) verified green
+2. **Implement S05–S08** (data suites running across all 4 branch contexts — both businesses × both branches) — DONE; verified green on 2026-10-13 with realistic dairy-domain data (4 products, 4 customers, subscriptions and stock per context)
+3. **Implement S09–S10** (delivery lifecycle + mobile API) — DONE; verified green on 2026-10-14 (S10 required fixes: fresh subscriber+subscription per run to respect the `deliveries_subscription_date_slot_unique` constraint; login pacing for the 5/min throttle; meaningful OLA-map contract checks)
+4. **Implement S11–S15** (POS, invoices, reports, users/isolation, purchase management) — pending
+5. **Update `run-all-tests.bat`** to execute the implemented suites — DONE (Phase 1: S01–S04, Phase 2: S05–S08, Phase 3: S09–S10, with `php artisan optimize:clear` between suites to reset the login rate limit)
+6. **Update `playwright.config.ts`** — DONE: `CI=false` (string) is truthy in JS, so local runs accidentally retried 2× and burned the login budget; now compared as `isCI = process.env.CI === 'true'` (retries only on real CI)
+7. **Run the full suite** and verify all tests pass — Phase 1 (S01–S04) + Phase 2 (S05–S08) verified green on 2026-10-13; S10 verified green on 2026-10-14
 
 ---
 

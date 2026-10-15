@@ -24,7 +24,7 @@ return new class extends Migration
                 $table->integer('reorder_level')
                     ->nullable()
                     ->default(10)
-                    ->after('hsn_code')
+                    ->after('content_unit')
                     ->comment('Minimum stock level before reorder alert');
 
                 // Add index for inventory alerts

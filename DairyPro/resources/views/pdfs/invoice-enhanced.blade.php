@@ -543,14 +543,11 @@
         $companyAddress = $biz->getBillingAddress() ?? '';
         $companyPhone = $biz->phone ?? '';
         $companyEmail = $biz->email ?? '';
-        $gstin = $biz->getGstin();
         $upi = $biz->getUpiId();
         $bank = $biz->getBankDetails();
         $bankName = $bank['name'] ?? null;
         $bankAccount = $bank['account'] ?? null;
         $bankIfsc = $bank['ifsc'] ?? null;
-        $taxAmount = (float) $invoice->tax_amount;
-        $gstRate = $invoice->gst_rate;
         $invoiceTerms = $biz->getInvoiceTerms();
         $invoiceFooter = $biz->getInvoiceFooter() ?? '';
         $logoUrl = $biz->getLogoUrl();
@@ -573,7 +570,6 @@
                                 @if($companyEmail)Email: {{ $companyEmail }}@endif
                                 <br>
                             @endif
-                            @if($gstin)GSTIN: {{ $gstin }}@endif
                         </div>
                     </div>
                     
@@ -628,10 +624,6 @@
                             <th style="width: 32%;">Product/Item</th>
                             <th style="width: 6%;">Qty</th>
                             <th style="width: 10%;">Rate</th>
-                            @if($taxAmount > 0)
-                                <th style="width: 10%;">HSN</th>
-                                <th style="width: 8%;">GST%</th>
-                            @endif
                             <th style="width: 10%;">Amount</th>
                         </tr>
                     </thead>
@@ -673,10 +665,6 @@
                                 <td class="product-name">{{ Str::limit($item->description, 50) }}</td>
                                 <td class="text-center quantity-cell">{{ $item->quantity }}</td>
                                 <td class="text-right price-cell">₹{{ number_format($item->unit_price, 2) }}</td>
-                                @if($taxAmount > 0)
-                                    <td class="text-center">{{ $item->hsn_code ?: '-' }}</td>
-                                    <td class="text-center">{{ $item->gst_rate ? rtrim(rtrim(number_format((float) $item->gst_rate, 2), '0'), '.').'%' : '-' }}</td>
-                                @endif
                                 <td class="text-right amount-cell">₹{{ number_format($item->amount, 2) }}</td>
                             </tr>
                         @endforeach
@@ -692,28 +680,6 @@
                         <td class="summary-label">Subtotal</td>
                         <td class="summary-amount">₹{{ number_format($grandTotal, 2) }}</td>
                     </tr>
-                    @if($taxAmount > 0)
-                        @php
-                            $taxBreakdown = $invoice->invoiceItems
-                                ->filter(fn($item) => $item->tax_amount > 0)
-                                ->groupBy('gst_rate')
-                                ->map(fn($group) => $group->sum('tax_amount'));
-                        @endphp
-                        @foreach($taxBreakdown as $rate => $taxForRate)
-                            <tr>
-                                <td class="summary-label">GST @ {{ rtrim(rtrim(number_format((float) $rate, 2), '0'), '.') }}%</td>
-                                <td class="summary-amount">₹{{ number_format($taxForRate, 2) }}</td>
-                            </tr>
-                        @endforeach
-                        <tr>
-                            <td class="summary-label">Total Tax</td>
-                            <td class="summary-amount">₹{{ number_format($taxAmount, 2) }}</td>
-                        </tr>
-                        <tr>
-                            <td class="summary-label">Total (including tax)</td>
-                            <td class="summary-amount">₹{{ number_format((float) $invoice->total_amount, 2) }}</td>
-                        </tr>
-                    @endif
                     <tr class="total-row">
                         <td class="summary-label">Grand Total Payable</td>
                         <td class="summary-amount">₹{{ number_format((float) $invoice->total_amount, 2) }}</td>
@@ -786,7 +752,6 @@
                     <h4>Contact Information</h4>
                     @if($companyPhone)<p>Phone: {{ $companyPhone }}</p>@endif
                     @if($companyEmail)<p>Email: {{ $companyEmail }}</p>@endif
-                    @if($gstin)<p>GSTIN: {{ $gstin }}</p>@endif
                 </div>
                 
                 <div class="footer-section">

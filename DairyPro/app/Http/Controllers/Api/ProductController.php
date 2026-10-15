@@ -434,7 +434,6 @@ class ProductController extends Controller
      * - packaging_type: Optional, enum: pouch, bottle, can, cup, block, tub, carton
      * - content_unit: Required, enum: liter, milliliter, kilogram, gram
      * - content_quantity: Required, numeric, minimum 0.001 (supports decimals)
-     * - hsn_code: Optional, tax classification code, max 20 characters
      *
      * SKU Auto-Generation:
      * - If SKU not provided, generates from taxonomy and content:
@@ -471,8 +470,6 @@ class ProductController extends Controller
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
 
-        $businessHasGstin = $request->user()?->business?->hasGstin() ?? false;
-
         $validator = Validator::make($request->all(), [
             'subcategory_id' => 'required|uuid|exists:subcategories,id',
             'sku' => [
@@ -487,8 +484,6 @@ class ProductController extends Controller
             'packaging_type' => 'nullable|in:pouch,bottle,can,cup,block,tub,carton',
             'content_unit' => 'required|in:liter,milliliter,kilogram,gram',
             'content_quantity' => 'required|numeric|min:0.001',
-            'hsn_code' => $businessHasGstin ? 'required|string|max:20' : 'nullable|string|max:20',
-            'gst_rate' => 'nullable|numeric|min:0|max:100',
             'is_active' => 'boolean',
         ]);
 
@@ -503,8 +498,6 @@ class ProductController extends Controller
             'packaging_type',
             'content_unit',
             'content_quantity',
-            'hsn_code',
-            'gst_rate',
             'is_active',
         ]);
 
@@ -558,7 +551,6 @@ class ProductController extends Controller
      * - packaging_type: Enum: pouch, bottle, can, cup, block, tub, carton
      * - content_unit: Enum: liter, milliliter, kilogram, gram
      * - content_quantity: Numeric, minimum 0.001
-     * - hsn_code: Tax classification, max 20 characters
      * - is_active: Boolean (deactivate/reactivate product)
      *
      * Price Fields (optional, processed separately):
@@ -611,8 +603,6 @@ class ProductController extends Controller
             return $this->forbiddenResponse('You can only update products from your branch');
         }
 
-        $businessHasGstin = $request->user()?->business?->hasGstin() ?? false;
-
         $validator = Validator::make($request->all(), [
             'subcategory_id' => 'uuid|exists:subcategories,id',
             'sku' => [
@@ -628,8 +618,6 @@ class ProductController extends Controller
             'packaging_type' => 'nullable|in:pouch,bottle,can,cup,block,tub,carton',
             'content_unit' => 'in:liter,milliliter,kilogram,gram',
             'content_quantity' => 'numeric|min:0.001',
-            'hsn_code' => $businessHasGstin ? 'required|string|max:20' : 'nullable|string|max:20',
-            'gst_rate' => 'nullable|numeric|min:0|max:100',
             'is_active' => 'boolean',
             // Price fields (optional - only processed if changed)
             'retail_price' => 'nullable|numeric|min:0.01',
@@ -649,8 +637,6 @@ class ProductController extends Controller
             'packaging_type',
             'content_unit',
             'content_quantity',
-            'hsn_code',
-            'gst_rate',
             'is_active',
         ]));
 
