@@ -150,7 +150,7 @@ async function setupPageLogging(page: Page, logger: TestLogger) {
 
   page.on('request', (request) => {
     const url = request.url();
-    if (url.includes('/api/') || url.includes('localhost:8000')) {
+    if (url.includes('/api/') || url.includes('localhost:8010')) {
       logger.log('network', {
         method: request.method(),
         url: url,

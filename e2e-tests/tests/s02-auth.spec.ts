@@ -25,7 +25,7 @@ import { test, expect } from '@playwright/test';
 test.describe.configure({ mode: 'serial' });
 
 test.describe('S02 - Authentication & Session', () => {
-  const API_BASE = 'http://localhost:8000/api/v1';
+  const API_BASE = 'http://localhost:8010/api/v1';
   const PORTAL_OWNER = { phone: '7507980750', password: 'Avinash@1003' };
 
   test('Login success, /auth/me, logout, and token revocation', async ({ request }) => {

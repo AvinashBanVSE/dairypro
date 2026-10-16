@@ -21,7 +21,7 @@ import { test, expect } from '@playwright/test';
 test.describe.configure({ mode: 'serial' });
 
 test.describe('S04 - Branch Management & Context Switching', () => {
-  const API_BASE = 'http://localhost:8000/api/v1';
+  const API_BASE = 'http://localhost:8010/api/v1';
   const PORTAL_OWNER = { phone: '7507980750', password: 'Avinash@1003' };
   const OWNER_1 = { phone: '9000000001', password: 'Password@123' };
 

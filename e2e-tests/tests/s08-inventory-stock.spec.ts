@@ -55,7 +55,7 @@ const CONTEXTS = [
 ];
 
 test.describe('S08 - Inventory & Stock', () => {
-  const API_BASE = 'http://localhost:8000/api/v1';
+  const API_BASE = 'http://localhost:8010/api/v1';
 
   test('Inventory and stock are managed in all 4 branch contexts (API)', async ({ request }) => {
     test.setTimeout(600000); // 10 minutes

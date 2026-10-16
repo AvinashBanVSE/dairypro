@@ -29,7 +29,7 @@ test.describe('S01 - Environment & Health Smoke', () => {
       console.log('🔍 [S01] Checking backend health endpoint...');
       
       // Navigate to backend health endpoint
-      const response = await page.goto('http://localhost:8000/', { 
+      const response = await page.goto('http://localhost:8010/', { 
         waitUntil: 'networkidle',
         timeout: 10000 
       });

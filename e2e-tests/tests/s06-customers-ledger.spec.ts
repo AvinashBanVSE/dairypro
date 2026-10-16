@@ -92,7 +92,7 @@ const CONTEXTS = [
 ];
 
 test.describe('S06 - Customers, Ledger & CSV Import', () => {
-  const API_BASE = 'http://localhost:8000/api/v1';
+  const API_BASE = 'http://localhost:8010/api/v1';
 
   test('Customers, ledger, adjustments and CSV import are verified in all 4 branch contexts (API)', async ({ request }) => {
     test.setTimeout(600000); // 10 minutes

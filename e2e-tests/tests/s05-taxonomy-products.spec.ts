@@ -132,7 +132,7 @@ const CONTEXTS = [
 ];
 
 test.describe('S05 - Taxonomy & Products', () => {
-  const API_BASE = 'http://localhost:8000/api/v1';
+  const API_BASE = 'http://localhost:8010/api/v1';
 
   test('Taxonomy, products and prices are created in all 4 branch contexts (API)', async ({ request }) => {
     test.setTimeout(600000); // 10 minutes
