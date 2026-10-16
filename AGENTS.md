@@ -46,4 +46,5 @@ Environment is Debian 13 / sandbox. Install tooling with:
 ## Config notes
 - Ola Maps: `OLA_MAPS_API_KEY` in `.env` (config/services.php `ola_maps`). Empty key is tolerated; defaults present in config.
 - SESSION_DRIVER=database, QUEUE_CONNECTION=database, CACHE_STORE=database (tables created by migrations).
+
 - Android app requires a Google Maps API key in `DairyProApp/app/src/main/AndroidManifest.xml` (placeholder `YOUR_GOOGLE_MAPS_API_KEY`).

@@ -9,17 +9,27 @@ End-to-end testing suite for DairyPro using Playwright.
 ```
 e2e-tests/
 ├── tests/                          # Test files
-│   ├── portal-setup.spec.ts        # Portal owner creates businesses
-│   ├── business-owner-1-workflow.spec.ts
-│   └── business-owner-2-workflow.spec.ts
+│   ├── s01-health.spec.ts          # Backend health, frontend login page
+│   ├── s02-auth.spec.ts            # Login, session, logout, token revocation
+│   ├── s03-portal-setup.spec.ts    # Portal owner creates businesses
+│   ├── s04-branch-management.spec.ts
+│   ├── s05-taxonomy-products.spec.ts
+│   ├── s06-customers-ledger.spec.ts
+│   ├── s07-subscriptions.spec.ts
+│   ├── s08-inventory-stock.spec.ts
+│   ├── s09-deliveries.spec.ts      # Delivery lifecycle, PDF generation
+│   ├── s10-mobile.spec.ts          # Mobile delivery API
+│   ├── portal-setup.spec.ts        # ❌ OBSOLETE (superseded by s03-portal-setup.spec.ts)
+│   ├── business-owner-1-workflow.spec.ts   # ❌ OBSOLETE (superseded by S01-S10)
+│   ├── business-owner-2-workflow.spec.ts   # ❌ OBSOLETE (superseded by S01-S10)
+│   ├── business-owner-1-branch-2-workflow.spec.ts  # ❌ OBSOLETE (superseded by S01-S10)
+│   └── business-owner-2-branch-2-workflow.spec.ts  # ❌ OBSOLETE (superseded by S01-S10)
 ├── utils/                          # Helper utilities
 ├── test-results/                   # Generated reports and screenshots
+├── playwright-report/              # HTML test report
 ├── playwright.config.ts            # Playwright configuration
-└── .env                           # Environment variables
+└── .env.example                    # Environment variables template
 ```
-
-> **Note:** Windows-only helper scripts (`run-all-tests.bat`, `install-test-deps.bat`,
-> `check-test-env.bat`) have been moved to the `../WindowsFiles/` folder.
 
 ---
 
@@ -27,9 +37,12 @@ e2e-tests/
 
 Tests **MUST** be executed in this specific order:
 
-1. **Clean Database** → `php artisan migrate:fresh --seed`
-2. **Portal Setup** → Create businesses and business owners
-3. **Business Owner Workflows** → Run in parallel (2 workers)
+1. **Clean Database** → `cd DairyPro && php artisan optimize:clear && php artisan migrate:fresh --seed`
+2. **S01–S02** → Health smoke, auth/session (backend only)
+3. **S03** → Portal setup (creates businesses + owners)
+4. **S04–S10** → Business operations in 4 branch contexts each
+
+**Do NOT** run obsolete specs (`portal-setup.spec.ts`, `business-owner-*.spec.ts`) — they are superseded by S01–S10.
 
 ---
 
@@ -38,111 +51,114 @@ Tests **MUST** be executed in this specific order:
 ### Automated Execution (Recommended)
 
 ```bash
-# Run all tests with correct sequence (Windows)
-../WindowsFiles/run-all-tests.bat
-```
-
-This script automatically:
-- ✅ Cleans the database
-- ✅ Runs portal setup test
-- ✅ Runs business owner workflows in parallel
-- ✅ Generates reports in `test-results/` folder
-
-### Manual Execution
-
-```bash
 # Step 1: Clean database
-cd ..\DairyPro
+cd DairyPro
+php artisan optimize:clear
 php artisan migrate:fresh --seed
 
-# Step 2: Run portal setup
-cd ..\e2e-tests
-npx playwright test tests/portal-setup.spec.ts --headed
+# Step 2: Run all 10 suites sequentially
+cd ../e2e-tests
+xvfb-run -a npx playwright test --project=chromium --workers=1
 
-# Step 3: Run business owner workflows (parallel)
-npx playwright test tests/business-owner-1-workflow.spec.ts tests/business-owner-2-workflow.spec.ts --headed --workers=2
+# Or run with all 4 branch contexts (parallel workers)
+xvfb-run -a npx playwright test --project=chromium
 ```
+
+**Note:** `xvfb-run` is required for headed browser execution in headless environments (Docker/CI).
 
 ---
 
 ## 📊 Test Reports
 
-All reports and screenshots are automatically saved to: **`test-results/`**
-
-### Generated Files:
-- `test-results/BUSINESS_OWNER_1_DETAILED_REPORT.md`
-- `test-results/BUSINESS_OWNER_2_DETAILED_REPORT.md`
-- `test-results/*.png` - Error screenshots
-- `test-results/*/trace.zip` - Playwright traces for debugging
+All reports are automatically saved to:
+- **HTML Report**: `playwright-report/index.html` (open in browser)
+- **JSON**: `test-results/results.json` (machine-readable)
+- **JUnit**: `test-results/junit.xml` (CI integration)
+- **Screenshots**: `playwright-report/screenshots/`
+- **Traces**: `playwright-report/traces/`
 
 ---
 
 ## 🔧 Configuration
 
 ### Screen Size
-- **Viewport**: 1366x768
-- **Browser**: Maximized window
+- **Viewport**: 1280x720
+- **Browser**: Maximized Chrome (Chromium)
 
 ### Parallel Execution
-- **Workers**: 2 (one per business owner workflow)
-- **Timeout**: 20 minutes per test
+- **Workers**: 1 (sequential) for S01–S10
+- **Timeout**: 20 minutes per test (S09-deliveries PDF may take ~1m)
 
-### Environment Variables (`.env`)
+### Environment Variables (`.env.example`)
 
 ```bash
-# Backend/Frontend URLs
+# Base URLs (default: localhost:3000 / 8010)
 BASE_URL=http://localhost:3000
-API_URL=http://localhost:8000/api/v1
+API_URL=http://localhost:8010/api/v1
 
-# Portal Owner Credentials
+# Portal Owner Credentials (created by S03)
 PORTAL_OWNER_PHONE=7507980750
 PORTAL_OWNER_PASSWORD=Avinash@1003
 
-# Business Owner Credentials (created by portal setup)
-BUSINESS1_OWNER_PHONE=9000000001
-BUSINESS1_OWNER_PASSWORD=Password@123
-
-BUSINESS2_OWNER_PHONE=9000000002
-BUSINESS2_OWNER_PASSWORD=Password@123
+# Business Owner Credentials — generated dynamically by tests, not hardcoded
 ```
+
+**Note:** Business owner credentials are generated by tests, not configured via `.env`.
 
 ---
 
 ## 📋 Test Workflow
 
-### Portal Setup Test
-- **Purpose**: Create initial test data
-- **Creates**:
-  - 2 Businesses (E2E Test Business 1 & 2)
-  - 2 Business Owners
-  - 2 Default branches (one per business)
-- **Duration**: ~1.5 minutes
+### S01 — Health Smoke
+- **Purpose:** Verify servers are up, DB is reachable, frontend loads
+- **Operations:** Check backend health endpoint, check frontend login page renders
+- **Duration:** ~30 seconds
 
-### Business Owner 1 Workflow
-- **Operations**:
-  - Login
-  - Create 8 Customers
-  - Create 2 Brands (Electronics, Dairy)
-  - Create 4 Categories
-  - Create 4 Subcategories
-  - Create 4 Products
-  - Create 4 Suppliers
-  - Logout
-- **Duration**: ~10-15 minutes
+### S02 — Auth & Session
+- **Purpose:** Verify login, session management, token revocation
+- **Operations:** Login success/failure, `GET /auth/me`, logout + token revocation, profile update + revert
+- **Duration:** ~1 minute
 
-### Business Owner 2 Workflow
-- **Operations**: (Same as Business Owner 1 but with different data)
-  - Login
-  - Create 8 Customers
-  - Create 2 Brands (Fashion, Food)
-  - Create 4 Categories
-  - Create 4 Subcategories
-  - Create 4 Products
-  - Create 4 Suppliers
-  - Logout
-- **Duration**: ~10-15 minutes
+### S03 — Portal Setup
+- **Purpose:** Create initial test data
+- **Creates:** 2 Businesses (Anand Dairy + Gokul Dairy Farm), 2 Business Owners (Ramesh Patil + Suresh Deshmukh), 2 Default branches
+- **Duration:** ~1 minute
 
-**Note**: Business Owner 1 & 2 workflows run in **parallel** (2 separate browser windows).
+### S04 — Branch Management
+- **Purpose:** Verify branch CRUD + context switching
+- **Operations:** Create branch 2 for both businesses, update branch stats, forged-context 403, switch + switch-back
+- **Duration:** ~2 minutes
+
+### S05 — Taxonomy & Products
+- **Purpose:** Verify brand/category/subcategory/product CRUD
+- **Operations:** Create 2 brands, 4 categories, 4 subcategories, 4 products per branch, retail + wholesale prices
+- **Duration:** ~10 minutes
+
+### S06 — Customers Ledger
+- **Purpose:** Verify customer CRUD + ledger operations
+- **Operations:** 4 customers per branch, check-phone, search, ledger, adjustments, soft-delete+restore, CSV import
+- **Duration:** ~10 minutes
+
+### S07 — Subscriptions
+- **Purpose:** Verify subscription lifecycle
+- **Operations:** morning+evening subscriptions, duplicate 422, pause/resume, analytics, expired, listing
+- **Duration:** ~8 minutes
+
+### S08 — Inventory Stock
+- **Purpose:** Verify stock management
+- **Operations:** add stock 100, adjust +10/-5, movements, alerts, dashboard, report
+- **Duration:** ~5 minutes
+
+### S09 — Deliveries
+- **Purpose:** Verify complete delivery lifecycle
+- **Operations:** generate from subscriptions, listing, assign/reassign, auto-assign, delivered/failed/cancelled, atomic stock+ledger, **PDF receipt**, stats
+- **Duration:** ~1.5 minutes
+- **Note:** PDF generation requires `LARAVEL_PDF_NO_SANDBOX=true` + `LARAVEL_PDF_CHROME_PATH` in `.env`
+
+### S10 — Mobile Delivery API
+- **Purpose:** Verify mobile delivery staff workflow
+- **Operations:** staff assignment listing + slot filter, delivered/failed/cancelled + GPS, over-delivery 400, offline batch sync, staff statistics, route/geocode contract checks, stock+ledger on mobile completion
+- **Duration:** ~1.5 minutes
 
 ---
 
@@ -150,47 +166,53 @@ BUSINESS2_OWNER_PASSWORD=Password@123
 
 Before running tests:
 
-- [ ] Node.js (v18+) installed
-- [ ] Backend running: `http://localhost:8000`
-- [ ] Frontend running: `http://localhost:3000`
-- [ ] PostgreSQL database accessible
-- [ ] Dependencies installed: `npm install`
+- [ ] PHP 8.2+ installed
+- [ ] PostgreSQL running (`dairy_pro` database)
+- [ ] Node.js 18+ installed
+- [ ] Dependencies installed:
+  - Laravel: `cd DairyPro && composer install`
+  - E2E: `cd e2e-tests && npm install`
+- [ ] Servers running:
+  - Backend: `cd DairyPro && php artisan serve --host=127.0.0.1 --port=8010`
+  - Frontend: `cd frontend && npm run dev -- --host 127.0.0.1 --port 3000`
+- [ ] Xvfb installed (for headed execution in headless environments):
+  ```bash
+  apt install xvfb  # Debian/Ubuntu
+  ```
 
 ---
 
 ## 🚫 Common Mistakes to Avoid
 
-❌ **DON'T** run business owner tests without portal setup first  
-❌ **DON'T** skip database cleanup between test runs  
-❌ **DON'T** run portal setup multiple times without cleaning database  
-❌ **DON'T** run tests manually in wrong order
+❌ **DON'T** run business owner tests without portal setup first
+❌ **DON'T** skip database cleanup between test runs
+❌ **DON'T** run obsolete specs (`portal-setup.spec.ts`, `business-owner-*.spec.ts`)
+❌ **DON'T** run tests without xvfb in headless environments
+❌ **DON'T** modify application code (only test-runtime config is allowed)
 
-✅ **DO** use `../WindowsFiles/run-all-tests.bat` for automated execution  
-✅ **DO** clean database before each full test run  
-✅ **DO** follow the 3-step sequence (Clean → Portal → Business Owners)
+✅ **DO** clean database before each full test run: `php artisan migrate:fresh --seed`
+✅ **DO** use `xvfb-run -a npx playwright test` in headless environments
+✅ **DO** follow the sequential order: S01 → S02 → S03 → S04–S10
+✅ **DO** check `playwright-report/index.html` for detailed results
 
 ---
 
 ## 🐛 Troubleshooting
 
 ### Tests fail with "Login failed"
-**Solution**: Run portal setup test first to create business owners
+**Solution:** Run S03 portal setup first to create business owners
 
 ### Tests fail with "Branch not found"
-**Solution**: Ensure portal setup completed successfully
+**Solution:** Ensure S03 completed successfully
 
-### Duplicate data errors
-**Solution**: Clean database before running tests:
-```bash
-cd ..\DairyPro
-php artisan migrate:fresh --seed
-```
+### PDF generation fails with 500
+**Solution:** Verify `.env` has `LARAVEL_PDF_NO_SANDBOX=true` and `LARAVEL_PDF_CHROME_PATH=/usr/bin/chromium`
 
-### Browser doesn't open
-**Solution**: Install Playwright browsers:
-```bash
-npx playwright install
-```
+### Tests fail with "Connection refused"
+**Solution:** Verify both Laravel (`:8010`) and Vite (`:3000`) are running
+
+### Browser doesn't open in xvfb-run
+**Solution:** Ensure xvfb is installed and running: `xvfb-run -a npx playwright test`
 
 ---
 
@@ -198,29 +220,69 @@ npx playwright install
 
 ```bash
 # Install dependencies
+cd e2e-tests
 npm install
 
 # Install Playwright browsers
-npx playwright install
+npx playwright install chromium
+
+# Verify installation
+npx playwright install --help
 ```
 
 ---
 
 ## ⏱️ Estimated Execution Time
 
-| Step | Duration | Execution |
-|------|----------|-----------|
-| Database Cleanup | ~30 seconds | Sequential |
-| Portal Setup | ~1.5 minutes | Sequential |
-| Business Owner 1 | ~10-15 minutes | Parallel |
-| Business Owner 2 | ~10-15 minutes | Parallel |
-| **Total** | **~12-17 minutes** | |
+| Suite | Duration | Contexts |
+|-------|----------|----------|
+| S01 (Health) | ~30s | 1 |
+| S02 (Auth) | ~1m | 1 |
+| S03 (Portal Setup) | ~1m | 1 |
+| S04 (Branch) | ~2m | 4 |
+| S05 (Taxonomy) | ~10m | 4 |
+| S06 (Customers) | ~10m | 4 |
+| S07 (Subscriptions) | ~8m | 4 |
+| S08 (Stock) | ~5m | 4 |
+| S09 (Deliveries) | ~1.5m | 4 |
+| S10 (Mobile) | ~1.5m | 4 |
+| **Total** | **~40 minutes** | **4 branch contexts** |
 
 ---
 
 ## 📞 Support
 
 For issues or questions:
-1. Check `test-results/` folder for detailed error reports
-2. Review Playwright traces in `test-results/*/trace.zip`
+1. Check `playwright-report/index.html` for detailed HTML report
+2. Review test traces in `playwright-report/traces/`
 3. Verify all prerequisites are met
+4. Check logs: `php artisan test` (Laravel tests), `npx playwright test` (E2E)
+
+---
+
+## 🔄 Running Tests Manually (for debugging)
+
+```bash
+# Run a single test
+xvfb-run -a npx playwright test tests/s01-health.spec.ts --headed
+
+# Run with UI mode
+xvfb-run -a npx playwright test --ui
+
+# Run with debug mode
+xvfb-run -a npx playwright test --debug
+
+# Run specific test within a suite
+xvfb-run -a npx playwright test tests/s09-deliveries.spec.ts --grep "PDF"
+```
+
+---
+
+## 📝 Changelog
+
+### 2026-10-15
+- Migrated from legacy specs (`portal-setup.spec.ts`, `business-owner-*.spec.ts`) to new S01–S10 suite structure
+- Updated README.md to reflect new sequential test execution order
+- Added PDF environment configuration documentation
+- Added xvfb usage for headless environments
+- Marked obsolete specs with ❌ OBSOLETE tag
