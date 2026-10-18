@@ -168,10 +168,10 @@ class ProductController extends Controller
         }
 
         // MODE 2: Business Mode (portal/business owner, business selected, no branch)
-        // Returns all products across all branches in the business
+        // Returns aggregated summary for that business's branches (matches Payments/Deliveries/Invoices pattern)
         if (($user->hasRole('portal_owner') || $user->hasRole('business_owner'))
             && $resolver->isBusinessMode()) {
-            return $this->getBusinessProducts($request, $resolver->resolveBusinessId());
+            return $this->getPortalProductSummary($request, $resolver->resolveBusinessId());
         }
 
         // MODE 3: Branch Mode - filtered by branch
@@ -1223,10 +1223,10 @@ class ProductController extends Controller
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
 
-        // Portal owners: Return summary data unless BOTH business AND branch are selected
-        if ($user->hasRole('portal_owner')) {
+        // Portal/business owners: Return summary data unless BOTH business AND branch are selected
+        if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             // MODE 1: Portal Mode (no business selected) - show all business/branch cards
-            if (! $businessId) {
+            if ($user->hasRole('portal_owner') && ! $businessId) {
                 return $this->getTaxonomyPortalSummary($request);
             }
 

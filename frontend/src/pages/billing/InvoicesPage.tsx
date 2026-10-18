@@ -142,10 +142,12 @@ export default function InvoicesPage() {
             <Filter className="h-4 w-4" />
             Filters
           </button>
+          {!!selectedBranchId && (
           <button className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700">
             <Plus className="h-4 w-4" />
             Generate Invoice
           </button>
+          )}
         </div>
       </div>
 
@@ -219,10 +221,12 @@ export default function InvoicesPage() {
             <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No invoices found</h3>
             <p className="text-gray-600 mb-4">Get started by generating your first invoice</p>
+            {!!selectedBranchId && (
             <button className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700">
               <Plus className="h-4 w-4" />
               Generate Invoice
             </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">

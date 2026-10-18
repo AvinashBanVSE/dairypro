@@ -360,23 +360,27 @@ class PaymentController extends Controller
                 ->select([
                     'bus.id as business_id',
                     'bus.business_name',
+                    'bus.business_code',
                     'b.id as branch_id',
                     'b.name as branch_name',
+                    'b.code as branch_code',
                     \DB::raw('COUNT(p.id) as total_payments'),
-                    \DB::raw('SUM(p.amount) as total_amount'),
-                    \DB::raw('SUM(CASE WHEN p.payment_method = \'cash\' THEN p.amount ELSE 0 END) as cash_total'),
-                    \DB::raw('SUM(CASE WHEN p.payment_method = \'upi\' THEN p.amount ELSE 0 END) as upi_total'),
-                    \DB::raw('SUM(CASE WHEN p.payment_method = \'card\' THEN p.amount ELSE 0 END) as card_total'),
-                    \DB::raw('SUM(CASE WHEN p.payment_method = \'bank_transfer\' THEN p.amount ELSE 0 END) as bank_transfer_total'),
-                    \DB::raw('SUM(CASE WHEN p.payment_method = \'cheque\' THEN p.amount ELSE 0 END) as cheque_total'),
+                    \DB::raw('COALESCE(SUM(p.amount), 0) as total_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'cash\' THEN p.amount ELSE 0 END), 0) as cash_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'upi\' THEN p.amount ELSE 0 END), 0) as upi_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'card\' THEN p.amount ELSE 0 END), 0) as credit_card_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'bank_transfer\' THEN p.amount ELSE 0 END), 0) as bank_transfer_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'cheque\' THEN p.amount ELSE 0 END), 0) as check_amount'),
+                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_date = CURRENT_DATE THEN p.amount ELSE 0 END), 0) as today_amount'),
                 ]);
 
             if ($businessId) {
                 $query->whereRaw('bus.id::text = ?', [$businessId]);
             }
 
-            $summary = $query->groupBy('bus.id', 'bus.business_name', 'b.id', 'b.name')
+            $summary = $query->groupBy('bus.id', 'bus.business_name', 'bus.business_code', 'b.id', 'b.name', 'b.code')
                 ->orderBy('bus.business_name')
+                ->orderBy('b.name')
                 ->get();
 
             return $this->successResponse([
@@ -387,11 +391,12 @@ class PaymentController extends Controller
                 'grand_total' => [
                     'total_payments' => $summary->sum('total_payments'),
                     'total_amount' => $summary->sum('total_amount'),
-                    'cash_total' => $summary->sum('cash_total'),
-                    'upi_total' => $summary->sum('upi_total'),
-                    'card_total' => $summary->sum('card_total'),
-                    'bank_transfer_total' => $summary->sum('bank_transfer_total'),
-                    'cheque_total' => $summary->sum('cheque_total'),
+                    'cash_amount' => $summary->sum('cash_amount'),
+                    'upi_amount' => $summary->sum('upi_amount'),
+                    'credit_card_amount' => $summary->sum('credit_card_amount'),
+                    'bank_transfer_amount' => $summary->sum('bank_transfer_amount'),
+                    'check_amount' => $summary->sum('check_amount'),
+                    'today_amount' => $summary->sum('today_amount'),
                 ],
             ], 'Portal-level payment summary');
         } catch (\Exception $e) {

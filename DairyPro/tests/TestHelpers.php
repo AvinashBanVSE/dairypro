@@ -231,7 +231,7 @@ trait TestHelpers
                 'thu' => true,
                 'fri' => true,
                 'sat' => true,
-                'sun' => false,
+                'sun' => true,
             ],
             'excluded_dates' => [],
             'start_date' => Carbon::today()->toDateString(),

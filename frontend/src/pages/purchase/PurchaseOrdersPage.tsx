@@ -118,6 +118,7 @@ const PurchaseOrdersPage: React.FC = () => {
           <h1 className="text-3xl font-bold text-gray-900">Purchase Orders</h1>
           <p className="text-gray-600">Manage your purchase orders and track their status</p>
         </div>
+        {!!selectedBranchId && (
         <Link
           to="/purchase/orders/new"
           className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
@@ -125,6 +126,7 @@ const PurchaseOrdersPage: React.FC = () => {
           <Plus className="h-4 w-4 mr-2" />
           New Purchase Order
         </Link>
+        )}
       </div>
 
       {/* Filters */}

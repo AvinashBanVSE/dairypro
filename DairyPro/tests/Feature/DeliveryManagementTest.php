@@ -11,6 +11,7 @@ use App\Services\Delivery\DeliveryGeneratorService;
 use App\Services\Inventory\StockMovementService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
 
@@ -50,6 +51,13 @@ class DeliveryManagementTest extends TestCase
         $this->createPrice($this->product, $this->user, [
             'effective_from' => now()->toDateString(),
         ]);
+
+        // Some delivery schedule tests generate deliveries for historical dates (June 2025).
+        // Add a backdated price so getPriceForDate() finds a price for those dates.
+        $this->createPrice($this->product, $this->user, [
+            'effective_from' => '2025-01-01',
+        ]);
+
         $this->createInventory($this->branch, $this->product, 100.0);
     }
 

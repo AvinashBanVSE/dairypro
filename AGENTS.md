@@ -43,6 +43,93 @@ Environment is Debian 13 / sandbox. Install tooling with:
 - e2e: `npx playwright test` from `e2e-tests/`. Order: clean DB → `portal-setup.spec.ts` → business-owner workflows in parallel (2 workers).
 - Frontend build: `npm run build` (runs `tsc && vite build`). Verified passing (2600 modules).
 
+## E2E Testing Guide
+
+### Rate Limit Configuration (Server-Side)
+- **Location**: `routes/api.php` (throttle middleware)
+- **Cache Driver**: `CACHE_STORE=database` (counter stored in `cache` table)
+- **Login Rate Limit**: 5 attempts/minute (brute force protection)
+- **Protected Routes**: 10 attempts/minute
+- **Write Operations**: 15-30 attempts/minute
+- **Impact**: Clearing `php artisan optimize:clear` resets rate limit counters
+
+### Test Execution Order (CRITICAL)
+**MUST run in this exact sequence:**
+
+1. **Pre-Test Setup:**
+   ```bash
+   cd DairyPro
+   php artisan optimize:clear        # Clears rate limit counters, config cache, etc.
+   php artisan migrate:fresh --seed   # Fresh DB, drops all tables, runs all migrations, seeds portal owner (7507980750)
+   ```
+
+2. **S01–S02 (Backend Smoke):**
+   - `tests/s01-health.spec.ts`: Backend health endpoint + frontend login page
+   - `tests/s02-auth.spec.ts`: Login/logout/session management
+   - *No database cleanup needed between these two*
+
+3. **S03 (Portal Setup):**
+   - `tests/s03-portal-setup.spec.ts`: Creates businesses + owners
+   - *Result*: Portal owner (7507980750), Business 1/2 owners (9000000001, 9000000002), 2 businesses, 4 branches
+
+4. **S04–S10 (Business Operations):**
+   - `tests/s04-branch-management.spec.ts`: Branch CRUD + context switching
+   - `tests/s05-taxonomy-products.spec.ts`: Products + prices across 4 branches
+   - `tests/s06-customers-ledger.spec.ts`: Customers + CSV import
+   - `tests/s07-subscriptions.spec.ts`: Subscriptions + analytics
+   - `tests/s08-inventory-stock.spec.ts`: Stock movements + alerts
+   - `tests/s09-deliveries.spec.ts`: Deliveries + PDF receipts
+   - `tests/s10-mobile.spec.ts`: Mobile sync + route endpoints
+   - *Each test runs in 4 branch contexts (Main + Branch 2 for both businesses)*
+
+5. **Post-Test Cleanup (Optional):**
+   ```bash
+   cd DairyPro
+   php artisan optimize:clear        # Clears rate limit counters
+   # OR if specific tests failed and you want to restart:
+   php artisan migrate:fresh --seed
+   ```
+
+### Browser Testing Procedure (Manual Verification)
+**Login URLs:**
+- **Backend API**: `http://127.0.0.1:8010/` (health endpoint)
+- **Frontend Login**: `http://localhost:3000/login`
+
+**Credentials:**
+- **Portal Owner**: `7507980750` / `Avinash@1003`
+- **Business Owner 1**: `9000000001` / `Password@123`
+- **Business Owner 2**: `9000000002` / `Password@123`
+
+**Verification Steps:**
+1. Open browser to `http://localhost:3000/login`
+2. Enter Portal Owner credentials
+3. Verify login success + mode indicator (Portal Mode / Business Mode)
+4. Navigate to each page:
+   - **Invoices**: Verify summary component renders with correct totals
+   - **Subscriptions**: Verify subscription list + analytics
+   - **Deliveries**: Verify delivery list + PDF receipts
+   - **Inventory**: Verify stock movements + alerts
+   - **Payments**: Verify payment summary with correct keys (cash_amount, upi_amount, credit_card_amount, bank_transfer_amount, check_amount, today_amount)
+5. Check that no "NaN" or undefined values appear in totals
+
+### Common Issues & Solutions
+
+**Issue 1: Rate Limit Exceeded (429)**
+- **Cause**: Too many login attempts in rapid succession
+- **Solution**: Run `php artisan optimize:clear` before tests
+
+**Issue 2: "Run S03 first" error**
+- **Cause**: Businesses/owners not created
+- **Solution**: Run S03-portal-setup.spec.ts before S04-S10
+
+**Issue 3: Branch creation fails with "code already taken"**
+- **Cause**: Branch with same code already exists in database
+- **Solution**: `php artisan migrate:fresh --seed` to reset
+
+**Issue 4: Frontend doesn't render summaries**
+- **Cause**: Mode check at wrong level (`?.mode` instead of `?.data?.mode`)
+- **Solution**: Verify frontend fixes are applied (DeliveriesPage, InventoryPage, PaymentsPage)
+
 ## Config notes
 - Ola Maps: `OLA_MAPS_API_KEY` in `.env` (config/services.php `ola_maps`). Empty key is tolerated; defaults present in config.
 - SESSION_DRIVER=database, QUEUE_CONNECTION=database, CACHE_STORE=database (tables created by migrations).

@@ -25,8 +25,11 @@ export default function TaxonomyPageNew() {
   const requiresBusinessContext = isBusinessOwner
   const hasBusinessContext = requiresBusinessContext ? !!selectedBusinessId : true
   
-  // Check if we should show summary view (portal owner without branch selected)
-  const shouldShowSummary = isPortalOwner && !selectedBranchId
+  // Check if we should show summary view (portal/business owner without branch selected)
+  const shouldShowSummary = (isPortalOwner || isBusinessOwner) && !selectedBranchId
+
+  // Create/edit/delete actions require Branch Mode - read-only in Portal/Business Mode
+  const hasBranchContext = !!selectedBranchId
   
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set())
@@ -416,7 +419,7 @@ export default function TaxonomyPageNew() {
               </div>
               
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                {node.type !== 'subcategory' && (
+                {hasBranchContext && node.type !== 'subcategory' && (
                   <button
                     onClick={() => setCreatingNode({ 
                       type: node.type === 'brand' ? 'category' : 'subcategory', 
@@ -432,6 +435,7 @@ export default function TaxonomyPageNew() {
                     }`} />
                   </button>
                 )}
+                {hasBranchContext && (
                 <button
                   onClick={() => startEdit(node.type, node.data.id, node.data.name)}
                   className="p-2 rounded hover:bg-gray-200"
@@ -439,7 +443,8 @@ export default function TaxonomyPageNew() {
                 >
                   <Edit2 className="h-4 w-4 text-gray-600" />
                 </button>
-                {isCategory && (
+                )}
+                {hasBranchContext && isCategory && (
                   <button
                     onClick={() => setManagingBrandsForCategory({ id: node.data.id, name: node.data.name })}
                     className="p-2 rounded hover:bg-green-100"
@@ -448,6 +453,7 @@ export default function TaxonomyPageNew() {
                     <Building2 className="h-4 w-4 text-green-600" />
                   </button>
                 )}
+                {hasBranchContext && (
                 <button
                   onClick={() => confirmDelete(node.type, node.data.id, node.data.name)}
                   className="p-2 rounded hover:bg-red-100"
@@ -460,6 +466,7 @@ export default function TaxonomyPageNew() {
                     <Trash2 className="h-4 w-4 text-red-600" />
                   )}
                 </button>
+                )}
               </div>
             </>
           )}
@@ -541,6 +548,7 @@ export default function TaxonomyPageNew() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {hasBranchContext && (
           <button
             onClick={() => setCreatingNode({ type: 'brand' })}
             className="btn-primary btn-md flex items-center gap-2"
@@ -548,6 +556,8 @@ export default function TaxonomyPageNew() {
             <Plus className="h-4 w-4" />
             Add Brand
           </button>
+          )}
+          {hasBranchContext && (
           <button
             onClick={openCategoryCreation}
             className="btn-secondary btn-md flex items-center gap-2 bg-green-50 hover:bg-green-100 text-green-700 border-green-200"
@@ -555,6 +565,8 @@ export default function TaxonomyPageNew() {
             <Plus className="h-4 w-4" />
             Add Category
           </button>
+          )}
+          {hasBranchContext && (
           <button
             onClick={openSubcategoryCreation}
             className="btn-secondary btn-md flex items-center gap-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200"
@@ -562,6 +574,7 @@ export default function TaxonomyPageNew() {
             <Plus className="h-4 w-4" />
             Add Subcategory
           </button>
+          )}
         </div>
       </div>
 

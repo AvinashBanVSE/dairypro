@@ -92,7 +92,7 @@ export default function SubscriptionsPage() {
   // - MODE 2: Portal owner with business selected but NO branch selected (business mode)
   // Only show subscription list when BOTH business AND branch are selected (MODE 3: branch mode)
   const shouldShowSummary = useAuthStore((state) => 
-    state.isPortalOwner && !state.selectedBranchId
+    (state.isPortalOwner || state.isBusinessOwner) && !state.selectedBranchId
   )
   
   // If should show summary (MODE 1 or MODE 2), render the portal summary component (after all hooks)
@@ -336,6 +336,7 @@ export default function SubscriptionsPage() {
             <Filter className="h-5 w-5" />
             {showFilters ? 'Hide Filters' : 'Show Filters'}
           </button>
+          {!!selectedBranchId && (
           <button
             onClick={() => {
               setEditingSubscription(undefined)
@@ -346,6 +347,7 @@ export default function SubscriptionsPage() {
             <Plus className="h-5 w-5" />
             New Subscription
           </button>
+          )}
         </div>
       </div>
 

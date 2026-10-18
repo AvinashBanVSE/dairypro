@@ -132,22 +132,6 @@ export default function InventoryPage() {
     setSearchTerm('')
   }
 
-  // Check for context required warning BEFORE extracting inventory list
-  const contextData = inventoryData as any
-  if (contextData?.mode === 'context_required') {
-    return (
-      <ContextRequiredWarning
-        message={contextData.message || ''}
-        reason={contextData.reason}
-        availableBranches={contextData.available_branches}
-        onBranchSelect={(branchId, businessId) => {
-          setBusinessContext(businessId)
-          setBranchContext(branchId)
-        }}
-      />
-    )
-  }
-
   // Calculate stats (ensure numeric package counts)
   // Safely extract inventory list - handle both array and nested data structures
   const inventoryList = Array.isArray(inventoryData?.data) 
@@ -168,7 +152,7 @@ export default function InventoryPage() {
   const goodStockCount = inventoryList.filter(i => toQty(i.package_count) >= 100).length || 0
   const criticalAlerts = [...outOfStockItems, ...lowStockItems]
 
-  // Stock alert notifications
+  // Stock alert notifications - must run before any early return to preserve hook order
   useEffect(() => {
     if (!hasShownAlert && criticalAlerts.length > 0 && inventoryList.length > 0) {
       const alertMessage = `⚠️ ${outOfStockCount} out of stock, ${lowStockCount} low stock items!`
@@ -179,6 +163,22 @@ export default function InventoryPage() {
       setHasShownAlert(true)
     }
   }, [criticalAlerts.length, outOfStockCount, lowStockCount, hasShownAlert, inventoryList.length])
+
+  // Check for context required warning AFTER all hooks are called (preserves hook order)
+  const contextData = inventoryData as any
+  if (contextData?.data?.mode === 'context_required') {
+    return (
+      <ContextRequiredWarning
+        message={contextData.data.message || ''}
+        reason={contextData.data.reason}
+        availableBranches={contextData.data.available_branches}
+        onBranchSelect={(branchId, businessId) => {
+          setBusinessContext(businessId)
+          setBranchContext(branchId)
+        }}
+      />
+    )
+  }
 
   return (
     <div className="space-y-6">

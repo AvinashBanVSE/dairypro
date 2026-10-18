@@ -41,7 +41,8 @@ export default function DeliveriesPage() {
   const hasBusinessContext = isBusinessOwner ? !!selectedBusinessId : true
   
   // Check if user can create/assign deliveries (only portal_owner, business_owner, manager)
-  const canManageDeliveries = hasAnyRole(['portal_owner', 'business_owner', 'manager'])
+  // Actions are only available in Branch Mode (branch selected) - read-only in Portal/Business Mode
+  const canManageDeliveries = hasAnyRole(['portal_owner', 'business_owner', 'manager']) && !!selectedBranchId
   const [searchTerm, setSearchTerm] = useState('')
   const [showGenerateDialog, setShowGenerateDialog] = useState(false)
   const [generateDate, setGenerateDate] = useState(getTodayLocal())
@@ -153,7 +154,7 @@ export default function DeliveriesPage() {
   const shouldShowSummary = (isPortalOwner || isBusinessOwner) && !selectedBranchId
 
   // If in summary mode, show portal summary component
-  if (shouldShowSummary && (deliveries as any)?.mode === 'portal_summary') {
+  if (shouldShowSummary && (deliveries as any)?.data?.mode === 'portal_summary') {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between mb-6">
@@ -165,7 +166,7 @@ export default function DeliveriesPage() {
             <p className="text-gray-600 mt-2">Platform-wide delivery status</p>
           </div>
         </div>
-        <PortalDeliverySummary data={deliveries as any} />
+        <PortalDeliverySummary data={(deliveries as any).data} />
       </div>
     )
   }

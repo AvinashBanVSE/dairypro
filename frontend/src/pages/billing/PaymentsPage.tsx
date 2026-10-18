@@ -21,7 +21,7 @@ import { Payment } from '@/types'
 import { getTodayLocal } from '@/utils/dateUtils'
 
 export default function PaymentsPage() {
-  const { selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
+  const { selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole } = useAuthStore()
   const [filters, setFilters] = useState({
     search: '',
     customer_id: '',
@@ -31,6 +31,8 @@ export default function PaymentsPage() {
     page: 1
   })
   const [showFilters, setShowFilters] = useState(false)
+  // Actions require Branch Mode (branch selected) - read-only in Portal/Business Mode
+  const canRecordPayment = !!selectedBranchId && hasAnyRole(['portal_owner', 'business_owner', 'manager', 'accountant'])
   const [showPaymentForm, setShowPaymentForm] = useState(false)
 
   const queryClient = useQueryClient()
@@ -77,7 +79,7 @@ export default function PaymentsPage() {
   const shouldShowSummary = (isPortalOwner || isBusinessOwner) && !selectedBranchId
 
   // If in summary mode, show portal summary component
-  if (shouldShowSummary && (paymentsData as any)?.mode === 'portal_summary') {
+  if (shouldShowSummary && (paymentsData as any)?.data?.mode === 'portal_summary') {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between mb-6">
@@ -89,7 +91,7 @@ export default function PaymentsPage() {
             <p className="text-gray-600 mt-2">Platform-wide payment summary</p>
           </div>
         </div>
-        <PortalPaymentSummary data={paymentsData as any} />
+        <PortalPaymentSummary data={(paymentsData as any).data} />
       </div>
     )
   }
@@ -110,6 +112,7 @@ export default function PaymentsPage() {
             <Filter className="h-4 w-4" />
             Filters
           </button>
+          {canRecordPayment && (
           <button
             onClick={() => setShowPaymentForm(true)}
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
@@ -117,6 +120,7 @@ export default function PaymentsPage() {
             <Plus className="h-4 w-4" />
             Record Payment
           </button>
+          )}
         </div>
       </div>
 
@@ -236,6 +240,7 @@ export default function PaymentsPage() {
             <CreditCard className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">No payments found</h3>
             <p className="text-gray-600 mb-4">Get started by recording your first payment</p>
+            {canRecordPayment && (
             <button
               onClick={() => setShowPaymentForm(true)}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
@@ -243,6 +248,7 @@ export default function PaymentsPage() {
               <Plus className="h-4 w-4" />
               Record Payment
             </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">

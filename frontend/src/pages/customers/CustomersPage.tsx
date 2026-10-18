@@ -115,9 +115,9 @@ export default function CustomersPage() {
   // Check if we should show summary cards instead of customer list
   // Show summary when:
   // - MODE 1: Portal owner with NO business selected (portal mode)
-  // - MODE 2: Portal owner with business selected but NO branch selected (business mode)
+  // - MODE 2: Portal/business owner with business selected but NO branch selected (business mode)
   // Only show customer list when BOTH business AND branch are selected (MODE 3: branch mode)
-  const shouldShowSummary = isPortalOwner && !selectedBranchId
+  const shouldShowSummary = (isPortalOwner || isBusinessOwner) && !selectedBranchId
 
   // Calculate stats from the main customers data (for display)
   // const customers = customersData?.data?.data || []
@@ -438,8 +438,9 @@ export default function CustomersPage() {
   }
 
   // Render portal summary if should show summary (MODE 1 or MODE 2) (after all hooks)
-  if (shouldShowSummary && (customersData as any)?.mode === 'portal_summary') {
-    return <PortalCustomerSummary data={customersData as any} />
+  // Backend returns { mode: 'portal_summary', data: [...], grand_total: {...} } in envelope
+  if (shouldShowSummary && (customersData as any)?.data?.mode === 'portal_summary') {
+    return <PortalCustomerSummary data={(customersData as any).data} />
   }
 
   return (
@@ -1015,6 +1016,7 @@ export default function CustomersPage() {
                             >
                               <History className="h-4 w-4" />
                             </button>
+                            {hasBranchContext && (
                             <button
                               onClick={() => handleEdit(customer)}
                               className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
@@ -1022,6 +1024,8 @@ export default function CustomersPage() {
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
+                            )}
+                            {hasBranchContext && (
                             <button
                               onClick={() => handleDelete(customer.id)}
                               disabled={deletingId === customer.id}
@@ -1034,6 +1038,7 @@ export default function CustomersPage() {
                                 <Trash2 className="h-4 w-4" />
                               )}
                             </button>
+                            )}
                           </>
                         )}
                       </div>

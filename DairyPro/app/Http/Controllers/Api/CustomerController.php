@@ -174,9 +174,20 @@ class CustomerController extends Controller
         $businessId = $request->attributes->get('portal_business_context');
         $branchId = $request->attributes->get('portal_branch_context');
 
-        // Portal owners: Show actual customer list in all modes (Portal, Business, Branch)
-        // This aligns with Products page behavior - showing ALL data in Portal Mode
+        // MODE 1: Portal Mode (portal owner, no business selected)
+        // Returns aggregated summary, not individual customers
+        if ($user->hasRole('portal_owner') && ! $businessId) {
+            return $this->getPortalSummary($request);
+        }
 
+        // MODE 2: Business Mode (portal/business owner, business selected, no branch)
+        // Returns summary for that business's branches
+        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner'))
+            && $businessId && ! $branchId) {
+            return $this->getPortalSummary($request, $businessId);
+        }
+
+        // MODE 3: Branch Mode or regular staff - show customer list
         // Include soft-deleted customers if requested (owner only)
         if ($request->boolean('only_trashed')) {
             // Show ONLY deleted customers
@@ -220,27 +231,9 @@ class CustomerController extends Controller
             }
         }
 
-        // Apply branch context filtering
-        $businessId = $request->attributes->get('portal_business_context');
-        $branchId = $request->attributes->get('portal_branch_context');
-
-        // MODE 1: Portal Owner, no business selected - show all
-        if ($user->hasRole('portal_owner') && ! $businessId) {
-            // No filter - show all customers
-        }
-        // MODE 2: Business Mode - business selected, all branches in that business
-        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
-            $query->whereHas('branch', function ($q) use ($businessId) {
-                $q->where('business_id', $businessId);
-            });
-        }
         // MODE 3: Branch Mode or regular staff - specific branch
-        else {
-            $branchIdToUse = $this->getBranchId($request);
-            $query->where('branch_id', $branchIdToUse);
-        }
-
-        $customers = $query->withCount('subscriptions')
+        $customers = $query->where('branch_id', $this->getBranchId($request))
+            ->withCount('subscriptions')
             ->orderBy('name')
             ->paginate($request->get('per_page', 20));
 

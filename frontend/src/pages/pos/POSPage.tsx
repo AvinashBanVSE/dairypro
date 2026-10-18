@@ -110,6 +110,16 @@ export default function POSPage() {
     retry: false,
   })
 
+  // Fetch POS context - detects when branch selection is required.
+  // POS is branch-specific: /pos returns { mode: 'context_required', available_branches } when
+  // a portal/business owner has no branch selected. The /products endpoint never returns that mode.
+  const { data: posContextData } = useQuery({
+    queryKey: ['pos-context', selectedBusinessId, selectedBranchId],
+    queryFn: () => apiService.get<any>('/pos', { per_page: 1 }),
+    enabled: hasBusinessContext,
+    retry: false,
+  })
+
   // Fetch selected customer details (subscriptions + current_balance)
   const { data: selectedCustomerDetails } = useQuery({
     queryKey: ['customer-details', selectedCustomer?.id, selectedBusinessId, selectedBranchId],
@@ -506,14 +516,14 @@ export default function POSPage() {
     createSaleMutation.mutate(saleData)
   }
 
-  // Check for context required warning
-  const contextData = productsData as any
-  if (contextData?.mode === 'context_required') {
+  // Check for context required warning - /pos returns { mode: 'context_required' } when branch not selected
+  const contextData = posContextData as any
+  if (contextData?.data?.mode === 'context_required') {
     return (
       <ContextRequiredWarning
-        message={contextData.message || ''}
-        reason={contextData.reason}
-        availableBranches={contextData.available_branches}
+        message={contextData.data.message || ''}
+        reason={contextData.data.reason}
+        availableBranches={contextData.data.available_branches}
         onBranchSelect={(branchId, businessId) => {
           setBusinessContext(businessId)
           setBranchContext(branchId)

@@ -1237,6 +1237,7 @@ export default function ProductsPage() {
                           >
                             <Eye className="h-4 w-4" />
                           </button>
+                          {hasBranchContext && (
                           <button
                             onClick={() => handleEdit(product)}
                             className="text-primary-600 hover:text-primary-900"
@@ -1244,6 +1245,7 @@ export default function ProductsPage() {
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
+                          )}
                           {canViewHistory && (
                             <button
                               onClick={() => handleViewChangeHistory(product)}

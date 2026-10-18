@@ -402,14 +402,13 @@ class SubscriptionController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
+        $businessId = $request->attributes->get('portal_business_context');
+        $branchId = $request->attributes->get('portal_branch_context');
 
-        // Portal owners: Return summary data unless BOTH business AND branch are selected
-        if ($user->hasRole('portal_owner')) {
-            $businessId = $request->attributes->get('portal_business_context');
-            $branchId = $request->attributes->get('portal_branch_context');
-
+        // Portal/business owners: Return summary data unless BOTH business AND branch are selected
+        if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
             // MODE 1: Portal Mode (no business selected) - show all business/branch cards
-            if (! $businessId) {
+            if ($user->hasRole('portal_owner') && ! $businessId) {
                 return $this->getPortalSummary($request);
             }
 
@@ -424,24 +423,9 @@ class SubscriptionController extends Controller
         $query = Subscription::query()
             ->with(['customer', 'productVariant']);
 
-        // Apply branch context filtering
-        $businessId = $request->attributes->get('portal_business_context');
-        $branchId = $request->attributes->get('portal_branch_context');
-
-        // MODE 1: Portal Mode - no business selected
-        // Already handled above with getPortalSummary()
-
-        // MODE 2: Business Mode - business selected, all branches in that business
-        if (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
-            $query->whereHas('branch', function ($q) use ($businessId) {
-                $q->where('business_id', $businessId);
-            });
-        }
         // MODE 3: Branch Mode or regular staff - specific branch
-        else {
-            $branchIdToUse = $this->getBranchId($request);
-            $query->where('branch_id', $branchIdToUse);
-        }
+        // (MODE 1 & MODE 2 already returned summary above)
+        $query->where('branch_id', $this->getBranchId($request));
 
         // Filter by status if requested
         if ($request->has('status')) {

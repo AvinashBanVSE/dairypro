@@ -225,6 +225,24 @@ const GoodsReceiptFormPage: React.FC = () => {
 
   const isLoading = createMutation.isPending || updateMutation.isPending;
 
+  // Goods receipts are branch-specific - require a selected branch
+  if (!selectedBranchId) {
+    return (
+      <div className="space-y-6">
+        <div className="bg-white rounded-xl border border-gray-200 p-8 text-center">
+          <h2 className="text-lg font-semibold text-gray-900 mb-2">Branch Selection Required</h2>
+          <p className="text-gray-600 mb-4">Please select a branch to create or edit a goods receipt.</p>
+          <button
+            onClick={() => navigate('/purchase/receipts')}
+            className="btn-secondary btn-md"
+          >
+            Back to Goods Receipts
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
