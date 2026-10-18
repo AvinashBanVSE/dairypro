@@ -24,6 +24,8 @@ import { Delivery } from '@/types'
 import toast from 'react-hot-toast'
 import { useAuthStore } from '@/store/authStore'
 import AssignmentModal from '@/components/delivery/AssignmentModal'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function DeliveryDetailsPage() {
   const { id } = useParams<{ id: string }>()
@@ -304,7 +306,7 @@ export default function DeliveryDetailsPage() {
             <div className="space-y-4">
               <div>
                 <label className="text-sm font-medium text-gray-500">Delivery Date</label>
-                <p className="text-gray-900">{new Date(deliveryData.delivery_date).toLocaleDateString()}</p>
+                <p className="text-gray-900">{formatIndianDate(deliveryData.delivery_date)}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-500">Delivery Slot</label>

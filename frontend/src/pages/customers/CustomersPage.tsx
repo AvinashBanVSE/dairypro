@@ -40,6 +40,8 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import PortalCustomerSummary from './PortalCustomerSummary'
+import { formatIndianDate, formatLongDate } from '@/lib/dateUtils'
+
 
 export default function CustomersPage() {
   const qc = useQueryClient()
@@ -925,7 +927,7 @@ export default function CustomersPage() {
                         {customer.customer_type}
                       </span>
                       <div className="text-xs text-gray-500 mt-1">
-                        Joined: {new Date(customer.join_date).toLocaleDateString('en-IN')}
+                        Joined: {formatIndianDate(customer.join_date)}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -1316,11 +1318,7 @@ export default function CustomersPage() {
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-gray-400" />
                       <p className="text-sm font-medium text-gray-900">
-                        {new Date(viewingCustomer.join_date).toLocaleDateString('en-IN', { 
-                          day: 'numeric', 
-                          month: 'long', 
-                          year: 'numeric' 
-                        })}
+                        {formatLongDate(viewingCustomer.join_date)}
                       </p>
                     </div>
                   </div>
@@ -1333,13 +1331,13 @@ export default function CustomersPage() {
                   <div>
                     <p className="text-xs text-gray-500 mb-1">Account Created</p>
                     <p className="text-sm text-gray-900">
-                      {new Date(viewingCustomer.created_at).toLocaleDateString('en-IN')}
+                      {formatIndianDate(viewingCustomer.created_at)}
                     </p>
                   </div>
                   <div>
                     <p className="text-xs text-gray-500 mb-1">Last Updated</p>
                     <p className="text-sm text-gray-900">
-                      {new Date(viewingCustomer.updated_at).toLocaleDateString('en-IN')}
+                      {formatIndianDate(viewingCustomer.updated_at)}
                     </p>
                   </div>
                 </div>
@@ -1598,11 +1596,7 @@ export default function CustomersPage() {
                           <td className="px-3 py-2 align-top">
                             <div className="text-xs">
                               <div className="font-medium text-gray-900" title={entry.created_at}>
-                                {new Date(entry.created_at).toLocaleDateString('en-US', { 
-                                  month: 'short', 
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
+                                {formatIndianDate(entry.created_at)}
                               </div>
                               <div className="text-gray-500">
                                 {new Date(entry.created_at).toLocaleTimeString('en-US', { 

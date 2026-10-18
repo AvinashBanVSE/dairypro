@@ -3,7 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { ArrowLeft, Loader, Plus, Trash2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Loader, Plus, Trash2, AlertCircle } from 'lucide-react'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface GoodsReceipt {
   id: string;
@@ -235,7 +238,7 @@ const RawMaterialProcessingFormPage: React.FC = () => {
                 <option value="">Select a goods receipt</option>
                 {goodsReceiptsData?.map((gr: GoodsReceipt) => (
                   <option key={gr.id} value={gr.id}>
-                    {gr.receipt_number} - {gr.supplier?.name || 'Unknown'} ({new Date(gr.receipt_date).toLocaleDateString()})
+                    {gr.receipt_number} - {gr.supplier?.name || 'Unknown'} ({formatIndianDate(gr.receipt_date)})
                   </option>
                 ))}
               </select>

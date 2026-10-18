@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { X, Clock, User, AlertCircle } from 'lucide-react'
 import apiService from '@/services/api'
 import { Subscription } from '@/types'
+import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
+
 
 interface SubscriptionLog {
   id: string
@@ -190,7 +192,7 @@ export default function SubscriptionHistoryDialog({ subscription, onClose }: Pro
                               {formatAction(log.action)}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {new Date(log.created_at).toLocaleDateString()}
+                              {formatIndianDate(log.created_at)}
                             </span>
                           </div>
                           <p className="text-sm text-gray-600 truncate">
@@ -221,7 +223,7 @@ export default function SubscriptionHistoryDialog({ subscription, onClose }: Pro
                       {formatAction(selectedLog.action)}
                     </h3>
                     <p className="text-sm text-gray-600">
-                      {new Date(selectedLog.created_at).toLocaleString()}
+                      {formatForDisplay(selectedLog.created_at)}
                     </p>
                   </div>
                 </div>

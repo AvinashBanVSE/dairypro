@@ -11,6 +11,8 @@ import toast from 'react-hot-toast'
 import { Plus, Trash2, Package, IndianRupee, Building2, FolderOpen, Layers, ShoppingCart, Loader2, Edit2, X, Search, Filter, Power, PowerOff, Eye, ChevronLeft, ChevronRight, History, User, ArrowRight, AlertCircle, RotateCcw } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { PortalProductSummary } from '@/components/portal/PortalProductSummary'
+import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
+
 
 const variantSchema = yup.object({
   sku: yup.string().trim().max(100).nullable(),
@@ -1571,13 +1573,13 @@ export default function ProductsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Created At</label>
                       <p className="text-sm text-gray-600">
-                        {new Date(viewingProduct.created_at).toLocaleString()}
+                        {formatForDisplay(viewingProduct.created_at)}
                       </p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Updated At</label>
                       <p className="text-sm text-gray-600">
-                        {new Date(viewingProduct.updated_at).toLocaleString()}
+                        {formatForDisplay(viewingProduct.updated_at)}
                       </p>
                     </div>
                   </div>
@@ -1668,10 +1670,10 @@ export default function ProductsPage() {
                       {priceHistoryData?.map((price, index) => (
                         <tr key={index}>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {new Date(price.effective_from).toLocaleDateString()}
+                            {formatIndianDate(price.effective_from)}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {price.effective_to ? new Date(price.effective_to).toLocaleDateString() : '-'}
+                            {price.effective_to ? formatIndianDate(price.effective_to) : '-'}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                             ₹{typeof price.price === 'number' ? price.price.toFixed(2) : parseFloat(price.price).toFixed(2)}
@@ -1795,11 +1797,7 @@ export default function ProductsPage() {
                           <td className="px-3 py-2 align-top">
                             <div className="text-xs">
                               <div className="font-medium text-gray-900" title={entry.created_at}>
-                                {new Date(entry.created_at).toLocaleDateString('en-US', { 
-                                  month: 'short', 
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
+                                {formatIndianDate(entry.created_at)}
                               </div>
                               <div className="text-gray-500">
                                 {new Date(entry.created_at).toLocaleTimeString('en-US', { 

@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Printer } from 'lucide-react';
-import apiService from '@/services/api';
+import apiService from '@/services/api'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface LedgerEntry {
   id: string;
@@ -150,7 +153,7 @@ const SupplierLedgerPage: React.FC = () => {
           <p>Supplier Code: {ledger.supplier.supplier_code}</p>
           {(fromDate || toDate) && (
             <p className="mt-2">
-              Period: {fromDate ? new Date(fromDate).toLocaleDateString() : 'Start'} to {toDate ? new Date(toDate).toLocaleDateString() : 'End'}
+              Period: {fromDate ? formatIndianDate(fromDate) : 'Start'} to {toDate ? formatIndianDate(toDate) : 'End'}
             </p>
           )}
         </div>
@@ -236,7 +239,7 @@ const SupplierLedgerPage: React.FC = () => {
                 ledger.entries.map((entry) => (
                   <tr key={entry.id} className="hover:bg-gray-50 print:hover:bg-white">
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 print:px-2 print:py-1">
-                      {new Date(entry.date).toLocaleDateString()}
+                      {formatIndianDate(entry.date)}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900 print:px-2 print:py-1">
                       <div>

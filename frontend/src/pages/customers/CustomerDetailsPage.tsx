@@ -31,6 +31,8 @@ import SubscriptionFormDialog from '../subscriptions/SubscriptionFormDialog'
 import PauseSubscriptionDialog from '../subscriptions/PauseSubscriptionDialog'
 import SubscriptionHistoryDialog from '../subscriptions/SubscriptionHistoryDialog'
 import SubscriptionDetailsDialog from '../subscriptions/SubscriptionDetailsDialog'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function CustomerDetailsPage() {
   const { id } = useParams<{ id: string }>()
@@ -381,7 +383,7 @@ export default function CustomerDetailsPage() {
               <div>
                 <p className="text-sm text-gray-500">Join Date</p>
                 <p className="font-medium text-gray-900">
-                  {new Date(customer.join_date).toLocaleDateString()}
+                  {formatIndianDate(customer.join_date)}
                 </p>
               </div>
             </div>
@@ -488,7 +490,7 @@ export default function CustomerDetailsPage() {
                   <tbody className="bg-white divide-y divide-gray-200">
                     {filteredEntries.map((e, idx) => (
                       <tr key={e.id || idx} className="hover:bg-gray-50">
-                        <td className="px-4 py-2 text-sm text-gray-900">{e.transaction_date}</td>
+                        <td className="px-4 py-2 text-sm text-gray-900">{formatIndianDate(e.transaction_date)}</td>
                         <td className="px-4 py-2 text-sm text-gray-900 capitalize">{getTxnTypePill((e as any).transaction_type)}</td>
                         <td className="px-4 py-2 text-sm text-gray-900">{e.reference_type || '-'}</td>
                         <td className="px-4 py-2 text-sm text-gray-900">{e.description}</td>
@@ -601,7 +603,7 @@ export default function CustomerDetailsPage() {
                           <span className="font-medium">Billing:</span> {subscription.billing_type}
                         </div>
                         <div>
-                          <span className="font-medium">Start:</span> {new Date(subscription.start_date).toLocaleDateString()}
+                          <span className="font-medium">Start:</span> {formatIndianDate(subscription.start_date)}
                         </div>
                       </div>
                     </div>

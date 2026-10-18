@@ -12,7 +12,10 @@ import {
 import { Link } from 'react-router-dom';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import toast from 'react-hot-toast';
+import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface SupplierMonthlyStatement {
   id: string;
@@ -232,7 +235,7 @@ const SupplierMonthlyStatementsPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">
-                      {new Date(statement.period_start).toLocaleDateString()} - {new Date(statement.period_end).toLocaleDateString()}
+                      {formatIndianDate(statement.period_start)} - {formatIndianDate(statement.period_end)}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">

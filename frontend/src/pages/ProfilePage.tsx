@@ -3,6 +3,8 @@ import { useAuthStore } from '@/store/authStore'
 import { User, Building, Shield, Calendar, Save, Eye, EyeOff, Lock, UserCheck, Settings, Crown, Building2, Calculator, Truck, ShoppingCart } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 interface ProfileFormData {
   name: string
@@ -417,7 +419,7 @@ export default function ProfilePage() {
                   <p className="text-sm font-medium text-gray-900">Member Since</p>
                   <p className="text-sm text-gray-600">
                     {user?.created_at 
-                      ? new Date(user.created_at).toLocaleDateString()
+                      ? formatIndianDate(user.created_at)
                       : 'Unknown'
                     }
                   </p>

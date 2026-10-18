@@ -5,6 +5,8 @@ import apiService from '@/services/api'
 import { Delivery, AssignmentFormData } from '@/types'
 import StaffSelection from './StaffSelection'
 import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 interface AssignmentModalProps {
   delivery: Delivery
@@ -101,7 +103,7 @@ export default function AssignmentModal({
                 <Calendar className="h-4 w-4 text-gray-400 mr-2" />
                 <span className="text-gray-600">Date:</span>
                 <span className="ml-2 font-medium">
-                  {new Date(delivery.delivery_date).toLocaleDateString()}
+                  {formatIndianDate(delivery.delivery_date)}
                 </span>
               </div>
               <div className="flex items-center">

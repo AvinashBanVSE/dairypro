@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
 
 // Utility function to merge Tailwind classes
 export function cn(...inputs: ClassValue[]) {
@@ -17,22 +18,12 @@ export function formatCurrency(amount: number): string {
 
 // Format date
 export function formatDate(date: string | Date): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(date))
+  return formatIndianDate(date)
 }
 
 // Format datetime
 export function formatDateTime(date: string | Date): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(date))
+  return formatForDisplay(date)
 }
 
 // Debounce function

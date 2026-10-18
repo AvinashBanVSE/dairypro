@@ -36,6 +36,8 @@ import {
 import toast from 'react-hot-toast'
 
 
+
+import { formatForDisplay } from '@/lib/dateUtils'
 export default function ReportsPage() {
   const { user, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
   
@@ -162,7 +164,7 @@ export default function ReportsPage() {
 
   // Export to CSV functionality
   const exportToCSV = () => {
-    const csvContent = `Report Generated: ${new Date().toLocaleString('en-IN')}\n\n` +
+    const csvContent = `Report Generated: ${formatForDisplay(new Date())}\n\n` +
       `Sales Summary\n` +
       `Today,Week,Month,Growth\n` +
       `${stats.sales.today},${stats.sales.week},${stats.sales.month},${stats.sales.growth}%\n\n` +

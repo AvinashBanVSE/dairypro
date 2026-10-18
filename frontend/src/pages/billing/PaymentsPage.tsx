@@ -19,6 +19,8 @@ import apiService from '@/services/api'
 import { formatCurrency } from '@/utils'
 import { Payment } from '@/types'
 import { getTodayLocal } from '@/utils/dateUtils'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function PaymentsPage() {
   const { selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole } = useAuthStore()
@@ -314,7 +316,7 @@ export default function PaymentsPage() {
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-gray-400" />
                         <span className="text-sm text-gray-900">
-                          {new Date(payment.payment_date).toLocaleDateString()}
+                          {formatIndianDate(payment.payment_date)}
                         </span>
                       </div>
                     </td>

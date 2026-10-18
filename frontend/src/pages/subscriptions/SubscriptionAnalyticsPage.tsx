@@ -14,7 +14,10 @@ import {
 } from 'lucide-react'
 import apiService from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 // import { Subscription } from '@/types'
+
 
 interface SubscriptionAnalytics {
   total_active_subscriptions: number
@@ -114,7 +117,7 @@ export default function SubscriptionAnalyticsPage() {
         </div>
         <div className="flex items-center space-x-2 text-sm text-gray-500">
           <Calendar className="w-4 h-4" />
-          <span>Last updated: {new Date().toLocaleDateString()}</span>
+          <span>Last updated: {formatIndianDate(new Date())}</span>
         </div>
       </div>
 

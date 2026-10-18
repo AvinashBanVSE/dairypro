@@ -1,7 +1,9 @@
 import { X, Calendar, Clock, Package, User, Phone } from 'lucide-react'
 import { Subscription } from '@/types'
-import { format } from 'date-fns'
-// import { formatQuantity } from '@/utils/formatQuantity' // Removed - using direct display
+import { formatLongDate } from '@/lib/dateUtils'
+
+// import { formatQuantity } from '@/utils/formatQuantity' 
+// Removed - using direct display
 
 interface Props {
   subscription: Subscription
@@ -201,7 +203,7 @@ export default function SubscriptionDetailsDialog({ subscription, onClose }: Pro
                   <label className="text-sm font-medium text-gray-500">Start Date</label>
                   <p className="text-gray-900 flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
-                    {format(new Date(subscription.start_date), 'MMM dd, yyyy')}
+                    {formatLongDate(subscription.start_date)}
                   </p>
                 </div>
                 {subscription.end_date && (
@@ -209,7 +211,7 @@ export default function SubscriptionDetailsDialog({ subscription, onClose }: Pro
                     <label className="text-sm font-medium text-gray-500">End Date</label>
                     <p className="text-gray-900 flex items-center gap-1">
                       <Calendar className="w-4 h-4" />
-                      {format(new Date(subscription.end_date), 'MMM dd, yyyy')}
+                      {formatLongDate(subscription.end_date)}
                     </p>
                   </div>
                 )}
@@ -232,7 +234,7 @@ export default function SubscriptionDetailsDialog({ subscription, onClose }: Pro
                     <label className="text-sm font-medium text-gray-500">Pause Start Date</label>
                     <p className="text-gray-900 flex items-center gap-1">
                       <Calendar className="w-4 h-4" />
-                      {subscription.pause_start_date && format(new Date(subscription.pause_start_date), 'MMM dd, yyyy')}
+                      {subscription.pause_start_date && formatLongDate(subscription.pause_start_date)}
                     </p>
                   </div>
                   {subscription.pause_end_date && (
@@ -240,7 +242,7 @@ export default function SubscriptionDetailsDialog({ subscription, onClose }: Pro
                       <label className="text-sm font-medium text-gray-500">Pause End Date</label>
                       <p className="text-gray-900 flex items-center gap-1">
                         <Calendar className="w-4 h-4" />
-                        {format(new Date(subscription.pause_end_date), 'MMM dd, yyyy')}
+                        {formatLongDate(subscription.pause_end_date)}
                       </p>
                     </div>
                   )}
@@ -279,7 +281,7 @@ export default function SubscriptionDetailsDialog({ subscription, onClose }: Pro
                 <div className="flex flex-wrap gap-2">
                   {parsedExcludedDates.map((date: string, index: number) => (
                     <span key={index} className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm">
-                      {format(new Date(date), 'MMM dd, yyyy')}
+                      {formatLongDate(date)}
                     </span>
                   ))}
                 </div>

@@ -25,6 +25,8 @@ import {
   AlertCircle
 } from 'lucide-react'
 
+
+import { formatForDisplay } from '@/lib/dateUtils'
 interface CartItem {
   product_variant: ProductVariant
   quantity: number
@@ -402,7 +404,7 @@ export default function POSPage() {
         <div class="header">
           <h1>Dairy Pro</h1>
           <p>Receipt</p>
-          <p>Date: ${new Date(saleData.created_at).toLocaleString('en-IN')}</p>
+          <p>Date: ${formatForDisplay(saleData.created_at)}</p>
         </div>
         
         ${saleData.customer ? `
@@ -1157,7 +1159,7 @@ export default function POSPage() {
                 {recentSales?.data?.data?.map((sale) => (
                   <tr key={sale.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {new Date(sale.created_at).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {formatForDisplay(sale.created_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{sale.customer?.name || 'Walk-in'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{sale.items?.length || 0} items</td>

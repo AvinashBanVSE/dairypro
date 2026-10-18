@@ -13,7 +13,10 @@ import {
   XCircle,
   Clock
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
  
 interface GoodsReceipt {
   id: string;
@@ -204,7 +207,7 @@ const GoodsReceiptsPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">
-                      {new Date(receipt.receipt_date).toLocaleDateString()}
+                      {formatIndianDate(receipt.receipt_date)}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

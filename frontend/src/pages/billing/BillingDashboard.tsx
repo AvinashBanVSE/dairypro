@@ -13,6 +13,8 @@ import apiService from '@/services/api'
 import { formatCurrency } from '@/utils'
 import { Invoice, Payment } from '@/types'
 import { useAuthStore } from '@/store/authStore'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function BillingDashboard() {
   const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
@@ -276,7 +278,7 @@ export default function BillingDashboard() {
                   </div>
                   <div className="text-right">
                     <p className="font-medium text-gray-900">{formatCurrency(payment.amount)}</p>
-                    <p className="text-sm text-gray-600">{payment.payment_date}</p>
+                    <p className="text-sm text-gray-600">{formatIndianDate(payment.payment_date)}</p>
                   </div>
                 </div>
               ))}

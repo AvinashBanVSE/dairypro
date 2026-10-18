@@ -18,6 +18,8 @@ import {
 import apiService from '@/services/api'
 import { formatCurrency } from '@/utils'
 import { useAuthStore } from '@/store/authStore'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function OutstandingPage() {
   const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
@@ -311,7 +313,7 @@ export default function OutstandingPage() {
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-gray-400" />
                         <span className="text-sm text-gray-900">
-                          {customer.last_payment_date ? new Date(customer.last_payment_date).toLocaleDateString() : 'Never'}
+                          {customer.last_payment_date ? formatIndianDate(customer.last_payment_date) : 'Never'}
                         </span>
                       </div>
                     </td>

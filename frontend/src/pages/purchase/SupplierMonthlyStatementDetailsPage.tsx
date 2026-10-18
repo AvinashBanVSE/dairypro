@@ -15,7 +15,10 @@ import {
   AlertCircle
 } from 'lucide-react';
 import apiService from '@/services/api';
-import toast from 'react-hot-toast';
+import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface Transaction {
   id: string;
@@ -331,7 +334,7 @@ const SupplierMonthlyStatementDetailsPage: React.FC = () => {
               {transactions.map((transaction: Transaction) => (
                 <tr key={transaction.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {new Date(transaction.date).toLocaleDateString()}
+                    {formatIndianDate(transaction.date)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
@@ -354,7 +357,7 @@ const SupplierMonthlyStatementDetailsPage: React.FC = () => {
                       )}
                       {transaction.payment_date && transaction.payment_date !== transaction.date && (
                         <div className="text-xs text-gray-500 mt-1">
-                          Payment Date: {new Date(transaction.payment_date).toLocaleDateString()}
+                          Payment Date: {formatIndianDate(transaction.payment_date)}
                         </div>
                       )}
                     </div>

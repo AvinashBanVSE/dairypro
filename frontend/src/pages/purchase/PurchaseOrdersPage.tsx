@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ApiResponse, PaginatedResponse } from '@/types';
+import { formatIndianDate } from '@/lib/dateUtils'
 
 import { 
   Plus, 
@@ -16,7 +17,8 @@ import {
   Clock,
   Package
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom'
+;
 
 const PurchaseOrdersPage: React.FC = () => {
   const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore();
@@ -213,11 +215,11 @@ const PurchaseOrdersPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">
-                      {new Date(order.order_date).toLocaleDateString()}
+                      {formatIndianDate(order.order_date)}
                     </div>
                     {order.expected_delivery_date && (
                       <div className="text-sm text-gray-500">
-                        Expected: {new Date(order.expected_delivery_date).toLocaleDateString()}
+                        Expected: {formatIndianDate(order.expected_delivery_date)}
                       </div>
                     )}
                   </td>

@@ -8,6 +8,7 @@ import { UserFormData, UserEditFormData } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 import { PermissionManagement } from '@/components/PermissionManagement'
 import toast from 'react-hot-toast'
+import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
 
 // Define User interface locally to avoid import issues
 interface User {
@@ -82,6 +83,7 @@ import {
   History,
   Circle
 } from 'lucide-react'
+
 
 const userSchema = yup.object({
   name: yup.string().required('Name is required').max(255),
@@ -186,7 +188,7 @@ const getLastLoginText = (user: User) => {
   const daysAgo = Math.floor(hoursAgo / 24)
   if (daysAgo < 7) return `${daysAgo} day${daysAgo !== 1 ? 's' : ''} ago`
   
-  return lastLogin.toLocaleDateString()
+  return formatIndianDate(lastLogin)
 }
 
 // Export functions
@@ -199,7 +201,7 @@ const exportToCSV = (users: User[]) => {
     user.branch?.name || 'N/A',
     user.roles?.map(r => r.role).join(', ') || 'N/A',
     user.is_active ? 'Active' : 'Inactive',
-    user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never'
+    user.last_login_at ? formatForDisplay(user.last_login_at) : 'Never'
   ])
   
   const csvContent = [
@@ -555,7 +557,7 @@ export default function UsersPage() {
       const date = new Date()
       date.setDate(date.getDate() - (6 - i))
       return {
-        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        date: formatIndianDate(date),
         count: Math.floor(Math.random() * 3) // Mock data
       }
     })
@@ -1439,7 +1441,7 @@ export default function UsersPage() {
                       {user.last_login_at && (
                         <div className="flex items-center text-sm text-gray-600">
                           <Clock className="h-4 w-4 mr-2 text-gray-400" />
-                          <span>Last login: {new Date(user.last_login_at).toLocaleDateString()}</span>
+                          <span>Last login: {formatIndianDate(user.last_login_at)}</span>
                         </div>
                       )}
                     </div>
@@ -1460,7 +1462,7 @@ export default function UsersPage() {
                     <div className="grid grid-cols-2 gap-2 mb-3">
                       <div className="bg-gray-50 rounded-lg p-2 text-center">
                         <div className="text-sm font-semibold text-gray-800">
-                          {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
+                          {user.created_at ? formatIndianDate(user.created_at) : 'N/A'}
                         </div>
                         <div className="text-xs text-gray-500">Joined</div>
                       </div>
@@ -1610,7 +1612,7 @@ export default function UsersPage() {
                         </div>
                         {user.last_login_at && (
                           <div className="text-xs text-gray-500 mt-1">
-                            Last login: {new Date(user.last_login_at).toLocaleDateString()}
+                            Last login: {formatIndianDate(user.last_login_at)}
                           </div>
                         )}
                       </td>
@@ -2001,14 +2003,14 @@ export default function UsersPage() {
                     <label className="block text-sm font-medium text-gray-700 mb-2">Account Created</label>
                     <p className="text-sm text-gray-900 bg-gray-50 rounded-lg p-3 flex items-center gap-2">
                       <Clock className="h-4 w-4 text-gray-400" />
-                      {new Date(viewingUser.created_at).toLocaleString()}
+                      {formatForDisplay(viewingUser.created_at)}
                     </p>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Last Updated</label>
                     <p className="text-sm text-gray-900 bg-gray-50 rounded-lg p-3 flex items-center gap-2">
                       <Clock className="h-4 w-4 text-gray-400" />
-                      {new Date(viewingUser.updated_at).toLocaleString()}
+                      {formatForDisplay(viewingUser.updated_at)}
                     </p>
                   </div>
                   {viewingUser.last_login_at && (
@@ -2016,7 +2018,7 @@ export default function UsersPage() {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Last Login</label>
                       <p className="text-sm text-gray-900 bg-gray-50 rounded-lg p-3 flex items-center gap-2">
                         <Activity className="h-4 w-4 text-gray-400" />
-                        {new Date(viewingUser.last_login_at).toLocaleString()}
+                        {formatForDisplay(viewingUser.last_login_at)}
                       </p>
                     </div>
                   )}

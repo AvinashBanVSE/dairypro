@@ -6,6 +6,8 @@ import { LedgerEntry } from '@/types'
 import { ArrowLeft, Calendar, Search, FileDown, Printer } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { formatCurrency } from '@/utils'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function CustomerLedgerPage() {
   const { id } = useParams<{ id: string }>()
@@ -65,7 +67,7 @@ export default function CustomerLedgerPage() {
     if (!win) return
     const rows = filtered.map(e => `
       <tr>
-        <td>${e.transaction_date}</td>
+        <td>${formatIndianDate(e.transaction_date)}</td>
         <td>${e.transaction_type}</td>
         <td>${e.reference_type || ''}</td>
         <td>${e.description || ''}</td>
@@ -148,7 +150,7 @@ export default function CustomerLedgerPage() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filtered.map((e, idx) => (
                     <tr key={e.id || idx} className="hover:bg-gray-50">
-                      <td className="px-4 py-2 text-sm text-gray-900">{e.transaction_date}</td>
+                      <td className="px-4 py-2 text-sm text-gray-900">{formatIndianDate(e.transaction_date)}</td>
                       <td className="px-4 py-2 text-sm text-gray-900 capitalize">{e.transaction_type}</td>
                       <td className="px-4 py-2 text-sm text-gray-900">{e.reference_type || '-'}</td>
                       <td className="px-4 py-2 text-sm text-gray-900">{e.description}</td>

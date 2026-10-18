@@ -22,7 +22,10 @@ import {
   CheckCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import apiService from '@/services/api';
+import apiService from '@/services/api'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface Supplier {
   id: string;
@@ -317,7 +320,7 @@ const SupplierDetailsPage: React.FC = () => {
                     <tbody className="bg-white divide-y divide-gray-200">
                       {(purchaseHistory.history || []).map((item: any, index: number) => (
                         <tr key={index} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{item.date}</td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{formatIndianDate(item.date)}</td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                               item.type === 'purchase_order' ? 'bg-blue-100 text-blue-800' :
@@ -659,7 +662,7 @@ const SupplierDetailsPage: React.FC = () => {
                 <div className="ml-2">
                   <p className="text-xs text-gray-500">Created</p>
                   <p className="text-sm text-gray-900">
-                    {new Date(supplier.created_at).toLocaleDateString()}
+                    {formatIndianDate(supplier.created_at)}
                   </p>
                 </div>
               </div>
@@ -668,7 +671,7 @@ const SupplierDetailsPage: React.FC = () => {
                 <div className="ml-2">
                   <p className="text-xs text-gray-500">Last Updated</p>
                   <p className="text-sm text-gray-900">
-                    {new Date(supplier.updated_at).toLocaleDateString()}
+                    {formatIndianDate(supplier.updated_at)}
                   </p>
                 </div>
               </div>

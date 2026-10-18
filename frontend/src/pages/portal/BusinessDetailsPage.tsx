@@ -8,6 +8,8 @@ import { useAuthStore } from '@/store/authStore'
 import { Business } from '@/types'
 import apiService from '@/services/api'
 import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 const BusinessDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -56,11 +58,7 @@ const BusinessDetailsPage: React.FC = () => {
 
   const formatDate = (dateString?: string) => {
     if (!dateString) return 'N/A'
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    })
+    return formatIndianDate(dateString)
   }
 
   if (!isPortalOwner) {

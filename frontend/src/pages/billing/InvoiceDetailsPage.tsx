@@ -18,6 +18,8 @@ import apiService from '@/services/api'
 import { formatCurrency } from '@/utils'
 import { Invoice, InvoiceItem } from '@/types'
 import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function InvoiceDetailsPage() {
   const { id } = useParams<{ id: string }>()
@@ -193,7 +195,7 @@ export default function InvoiceDetailsPage() {
               <div>
                 <p className="text-sm text-gray-600">Billing Period</p>
                 <p className="font-medium text-gray-900">
-                  {new Date(invoice.billing_period_start).toLocaleDateString()} - {new Date(invoice.billing_period_end).toLocaleDateString()}
+                  {formatIndianDate(invoice.billing_period_start)} - {formatIndianDate(invoice.billing_period_end)}
                 </p>
               </div>
             </div>
@@ -222,7 +224,7 @@ export default function InvoiceDetailsPage() {
               <div className="flex justify-between items-center">
                 <span className="text-gray-600">Due Date</span>
                 <span className="font-medium text-gray-900">
-                  {new Date(invoice.due_date).toLocaleDateString()}
+                  {formatIndianDate(invoice.due_date)}
                 </span>
               </div>
             )}
@@ -296,7 +298,7 @@ export default function InvoiceDetailsPage() {
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4 text-gray-400" />
                         <span className="text-sm text-gray-900">
-                          {new Date(item.item_date).toLocaleDateString()}
+                          {formatIndianDate(item.item_date)}
                         </span>
                       </div>
                     </td>

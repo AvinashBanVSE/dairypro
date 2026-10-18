@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Shield, Check, X, AlertCircle, Plus, Trash2, Ban } from 'lucide-react';
 import apiService from '@/services/api';
-import toast from 'react-hot-toast';
+import toast from 'react-hot-toast'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface User {
   id: string;
@@ -287,7 +290,7 @@ export const PermissionManagement: React.FC<PermissionManagementProps> = ({ user
                               Granted by {granted.granted_by?.name || 'System'}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {new Date(granted.created_at).toLocaleDateString()}
+                              {formatIndianDate(granted.created_at)}
                             </span>
                           </div>
                         )}

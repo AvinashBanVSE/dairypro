@@ -9,7 +9,10 @@ import {
   Trash2,
   Beaker
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom'
+import { formatIndianDate } from '@/lib/dateUtils'
+
+;
 
 interface ProcessingOutput {
   id: string;
@@ -223,7 +226,7 @@ const RawMaterialProcessingPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="text-sm text-gray-900">
-                      {new Date(processing.processing_date).toLocaleDateString()}
+                      {formatIndianDate(processing.processing_date)}
                     </div>
                     <div className="text-xs text-gray-500">
                       by {processing.processedBy?.name || 'Unknown'}

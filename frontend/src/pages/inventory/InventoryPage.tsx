@@ -23,6 +23,8 @@ import {
   Bell,
   BellRing
 } from 'lucide-react'
+import { formatForDisplay } from '@/lib/dateUtils'
+
 
 interface StockAdjustmentForm {
   product_variant_id: string
@@ -596,13 +598,7 @@ export default function InventoryPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                        {new Date(item.last_updated_at).toLocaleDateString('en-IN', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
+                        {formatForDisplay(item.last_updated_at)}
                       </td>
                     </tr>
                   )

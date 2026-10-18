@@ -22,6 +22,8 @@ import {
 import apiService from '@/services/api'
 import { formatCurrency } from '@/utils'
 import { Invoice } from '@/types'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 
 export default function InvoicesPage() {
   const { selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
@@ -282,11 +284,11 @@ export default function InvoicesPage() {
                         <Calendar className="h-4 w-4 text-gray-400" />
                         <div>
                           <p className="text-sm text-gray-900">
-                            {new Date(invoice.billing_period_start).toLocaleDateString()}
+                            {formatIndianDate(invoice.billing_period_start)}
                           </p>
                           <p className="text-xs text-gray-500">to</p>
                           <p className="text-sm text-gray-900">
-                            {new Date(invoice.billing_period_end).toLocaleDateString()}
+                            {formatIndianDate(invoice.billing_period_end)}
                           </p>
                         </div>
                       </div>
@@ -309,7 +311,7 @@ export default function InvoicesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <p className="text-sm text-gray-900">
-                        {invoice.due_date ? new Date(invoice.due_date).toLocaleDateString() : '-'}
+                        {invoice.due_date ? formatIndianDate(invoice.due_date) : '-'}
                       </p>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">

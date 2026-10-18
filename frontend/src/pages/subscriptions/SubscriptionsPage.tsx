@@ -26,6 +26,8 @@ import {
 } from 'lucide-react'
 import apiService from '@/services/api'
 import { Subscription, PaginatedResponse } from '@/types'
+import { formatIndianDate } from '@/lib/dateUtils'
+
 // import { formatQuantity } from '@/utils/formatQuantity' // Removed - using direct display
 import toast from 'react-hot-toast'
 import SubscriptionFormDialog from './SubscriptionFormDialog'
@@ -35,6 +37,7 @@ import SubscriptionDetailsDialog from './SubscriptionDetailsDialog'
 import PortalSubscriptionSummary from './PortalSubscriptionSummary'
 import { Link } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
+
 
 export default function SubscriptionsPage() {
   const queryClient = useQueryClient()
@@ -745,8 +748,8 @@ export default function SubscriptionsPage() {
                           {subscription.is_paused && subscription.pause_start_date && (
                             <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
                               <p className="text-sm text-yellow-800">
-                                <strong>Paused:</strong> {new Date(subscription.pause_start_date).toLocaleDateString()}
-                                {subscription.pause_end_date && ` - ${new Date(subscription.pause_end_date).toLocaleDateString()}`}
+                                <strong>Paused:</strong> {formatIndianDate(subscription.pause_start_date)}
+                                {subscription.pause_end_date && ` - ${formatIndianDate(subscription.pause_end_date)}`}
                               </p>
                             </div>
                           )}
