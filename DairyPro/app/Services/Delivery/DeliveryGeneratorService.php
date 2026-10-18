@@ -106,8 +106,13 @@ class DeliveryGeneratorService
                 $pauseStart = $subscription->pause_start_date;
                 $pauseEnd = $subscription->pause_end_date;
 
+                // Normalize to date strings so Carbon 'date' casts don't cause
+                // the pause start day itself to compare as "before" the pause.
+                $pauseStartStr = $pauseStart ? $pauseStart->toDateString() : null;
+                $pauseEndStr = $pauseEnd ? $pauseEnd->toDateString() : null;
+
                 // If paused indefinitely (no end date) or date falls within pause period
-                if (! $pauseEnd || ($dateString >= $pauseStart && $dateString <= $pauseEnd)) {
+                if (! $pauseEnd || ($dateString >= $pauseStartStr && $dateString <= $pauseEndStr)) {
                     continue;
                 }
             }

@@ -129,12 +129,16 @@ class Subscription extends Model
         }
 
         $today = now()->toDateString();
+        $startDate = $this->start_date ? $this->start_date->toDateString() : null;
+        $endDate = $this->end_date ? $this->end_date->toDateString() : null;
 
-        if ($this->start_date > $today) {
+        // Normalize to date strings before comparing so 'date' casts (Carbon)
+        // don't produce false "future" results on the boundary date itself.
+        if ($startDate && $startDate > $today) {
             return false;
         }
 
-        if ($this->end_date && $this->end_date < $today) {
+        if ($endDate && $endDate < $today) {
             return false;
         }
 
@@ -151,12 +155,16 @@ class Subscription extends Model
         }
 
         $today = now()->toDateString();
+        $startDate = $this->start_date ? $this->start_date->toDateString() : null;
+        $endDate = $this->end_date ? $this->end_date->toDateString() : null;
 
-        if ($this->start_date > $today) {
+        // Same date-string normalization as isCurrentlyActive() to avoid
+        // Carbon 'date' casts making the boundary date look like the future.
+        if ($startDate && $startDate > $today) {
             return false;
         }
 
-        if ($this->end_date && $this->end_date < $today) {
+        if ($endDate && $endDate < $today) {
             return false;
         }
 
