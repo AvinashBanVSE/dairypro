@@ -24,7 +24,7 @@
 ## 1. Project Understanding
 
 **Stack (confirmed):**
-- **Laravel 12** backend at `DairyPro/` (PHP `^8.2`) — `composer.json`.
+- **Laravel 12** backend at `backend/` (PHP `^8.2`) — `composer.json`.
 - React + Vite frontend at `frontend/`; Android app at `DairyProApp/`; E2E tests at `e2e-tests/`.
 - Multi-tenant hierarchy: **Portal Owner → Business → Branch**.
 - Authentication: Laravel Sanctum token (`laravel/sanctum: ^4.0`).
@@ -54,7 +54,7 @@
   start "DairyPro Frontend" cmd /k "cd /d F:\DairyPro\frontend && npm run dev"
   ```
   Paths match the current project location.
-- **NEW:** There is **no `.env` file** in `DairyPro/` (only `.env.example` and `.env.testing`). Without it, commands such as `php artisan serve` will not run fully configured until a `.env` is created from `.env.example`.
+- **NEW:** There is **no `.env` file** in `backend/` (only `.env.example` and `.env.testing`). Without it, commands such as `php artisan serve` will not run fully configured until a `.env` is created from `.env.example`.
 
 ### 2.2 The 11 scheduled jobs
 All scheduling lives in `routes/console.php` (wired through `bootstrap/app.php`); there is **no** `app/Console/Kernel.php` (Laravel 11+ style).

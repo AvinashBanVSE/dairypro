@@ -64,7 +64,7 @@ REM -------------------- Initialize log file --------------------
 REM -------------------- STEP 1: Clean Database --------------------
 echo [1/11] Cleaning database... (php artisan migrate:fresh --seed)
 echo.
-cd ..\DairyPro
+cd ..\backend
 php artisan migrate:fresh --seed > "%STEP_TMP%" 2>&1
 set "STEP_EC=%ERRORLEVEL%"
 type "%STEP_TMP%"
@@ -122,7 +122,7 @@ REM the throttle, so no wall-clock pause is needed between suites.
 REM ---------------------------------------------------------------------------
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -150,7 +150,7 @@ REM Reset the login rate-limit counter again (S03 used 2 logins).
 REM ---------------------------------------------------------------------------
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -178,7 +178,7 @@ REM Reset the login rate-limit counter again (S04 used 3 logins; S05-S08 need 4)
 REM ---------------------------------------------------------------------------
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -204,7 +204,7 @@ if not "%STEP_EC%"=="0" (
 REM Reset the login rate-limit counter again (S05 used 4 logins; S06 uses 4 more).
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -248,7 +248,7 @@ if not "%STEP_EC%"=="0" (
 REM Reset the login rate-limit counter again (S06 used 4 logins; S07 uses 4 more).
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -274,7 +274,7 @@ if not "%STEP_EC%"=="0" (
 REM Reset the login rate-limit counter again (S08 used 4 logins; S09 uses 4 more).
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.
@@ -300,7 +300,7 @@ if not "%STEP_EC%"=="0" (
 REM Reset the login rate-limit counter again (S09 used 4 logins; S10 uses 8).
 echo.
 echo [RESET] Clearing login rate-limit counter (php artisan optimize:clear)...
-cd ..\DairyPro
+cd ..\backend
 php artisan optimize:clear >nul 2>&1
 cd ..\e2e-tests
 echo.

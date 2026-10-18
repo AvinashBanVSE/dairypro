@@ -6,7 +6,7 @@ Multi-tenant dairy management system. Contains a Laravel backend, React frontend
 
 | Path | What it is | Stack |
 |---|---|---|
-| `DairyPro/` | Backend API + admin portal | Laravel 12, PHP 8.2+, PostgreSQL |
+| `backend/` | Backend API + admin portal | Laravel 12, PHP 8.2+, PostgreSQL |
 | `frontend/` | Web frontend | React 18, TypeScript, Vite 7, Tailwind, TanStack Query |
 | `DairyProApp/` | Android app | Kotlin, Jetpack Compose, Hilt, Room, Retrofit |
 | `e2e-tests/` | Browser tests | Playwright |
@@ -25,7 +25,7 @@ Environment is Debian 13 / sandbox. Install tooling with:
 - `phpunit.xml` points tests at `dairy_pro_test`.
 
 ### Boot order (after clone)
-1. `cd DairyPro && composer install`
+1. `cd backend && composer install`
 2. `cp .env.example .env` (adjust `APP_NAME=DairyPro`, `APP_URL=http://127.0.0.1:8000`; DB creds already match local setup)
 3. `php artisan key:generate`
 4. `php artisan migrate --force` (dev) and `php artisan migrate --force --env=testing` (test DB)
@@ -58,7 +58,7 @@ Environment is Debian 13 / sandbox. Install tooling with:
 
 1. **Pre-Test Setup:**
    ```bash
-   cd DairyPro
+   cd backend
    php artisan optimize:clear        # Clears rate limit counters, config cache, etc.
    php artisan migrate:fresh --seed   # Fresh DB, drops all tables, runs all migrations, seeds portal owner (7507980750)
    ```
@@ -84,7 +84,7 @@ Environment is Debian 13 / sandbox. Install tooling with:
 
 5. **Post-Test Cleanup (Optional):**
    ```bash
-   cd DairyPro
+   cd backend
    php artisan optimize:clear        # Clears rate limit counters
    # OR if specific tests failed and you want to restart:
    php artisan migrate:fresh --seed

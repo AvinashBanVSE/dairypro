@@ -110,7 +110,7 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   // Commented out auto-start - start services manually instead:
-  // Terminal 1: cd DairyPro && php artisan serve
+  // Terminal 1: cd backend && php artisan serve
   // Terminal 2: cd frontend && npm run dev
   // webServer: [
   //   {
@@ -123,7 +123,7 @@ export default defineConfig({
   //     }
   //   },
   //   {
-  //     command: 'cd ../DairyPro && php artisan serve',
+  //     command: 'cd ../backend && php artisan serve',
   //     url: 'http://localhost:8000',
   //     reuseExistingServer: !process.env.CI,
   //     timeout: 120 * 1000,

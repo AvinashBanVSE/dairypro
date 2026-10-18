@@ -325,7 +325,7 @@ S04 (Branch Mgmt)
 
 ### Database Cleanup
 ```bash
-cd DairyPro
+cd backend
 php artisan migrate:fresh --seed
 ```
 

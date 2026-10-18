@@ -37,7 +37,7 @@ e2e-tests/
 
 Tests **MUST** be executed in this specific order:
 
-1. **Clean Database** → `cd DairyPro && php artisan optimize:clear && php artisan migrate:fresh --seed`
+1. **Clean Database** → `cd backend && php artisan optimize:clear && php artisan migrate:fresh --seed`
 2. **S01–S02** → Health smoke, auth/session (backend only)
 3. **S03** → Portal setup (creates businesses + owners)
 4. **S04–S10** → Business operations in 4 branch contexts each
@@ -52,7 +52,7 @@ Tests **MUST** be executed in this specific order:
 
 ```bash
 # Step 1: Clean database
-cd DairyPro
+cd backend
 php artisan optimize:clear
 php artisan migrate:fresh --seed
 
@@ -170,10 +170,10 @@ Before running tests:
 - [ ] PostgreSQL running (`dairy_pro` database)
 - [ ] Node.js 18+ installed
 - [ ] Dependencies installed:
-  - Laravel: `cd DairyPro && composer install`
+  - Laravel: `cd backend && composer install`
   - E2E: `cd e2e-tests && npm install`
 - [ ] Servers running:
-  - Backend: `cd DairyPro && php artisan serve --host=127.0.0.1 --port=8010`
+  - Backend: `cd backend && php artisan serve --host=127.0.0.1 --port=8010`
   - Frontend: `cd frontend && npm run dev -- --host 127.0.0.1 --port 3000`
 - [ ] Xvfb installed (for headed execution in headless environments):
   ```bash

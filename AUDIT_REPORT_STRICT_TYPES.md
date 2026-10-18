@@ -2,7 +2,7 @@
 
 > **Date:** 2026-10-11
 > **Status:** ⚠️ Audit findings — **RESOLVED AND VERIFIED** (265/265 tests pass)
-> **Scope:** whole `DairyPro/` Laravel app (309 non-vendor PHP files)
+> **Scope:** whole `backend/` Laravel app (309 non-vendor PHP files)
 > **Method:** mechanical scan (PowerShell) + `php -l` lint + targeted grep patterns + manual read of high-risk files (money/quantity services, controllers, models, enums, middleware, seeders, tests).
 > **Note:** 5 parallel background audit agents were attempted but all failed with an infrastructure error (litellm "Received Model Group=qwen3.8-max"); the audit was therefore completed inline by the main agent.
 

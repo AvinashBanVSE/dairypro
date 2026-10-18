@@ -422,17 +422,17 @@ Update `resources/views/pdfs/invoice-enhanced.blade.php` to:
 
 | File | Purpose |
 |---|---|
-| `DairyPro/app/Models/Business.php` | Business model and relations |
-| `DairyPro/database/migrations/2025_10_16_000001_create_businesses_table.php` | Schema |
-| `DairyPro/app/Http/Controllers/Api/PortalBusinessController.php` | CRUD endpoints |
-| `DairyPro/app/Services/Accounting/InvoiceGeneratorService.php` | GST logic |
-| `DairyPro/resources/views/pdfs/invoice-enhanced.blade.php` | Invoice PDF template |
-| `DairyPro/config/invoice.php` | Invoice defaults |
+| `backend/app/Models/Business.php` | Business model and relations |
+| `backend/database/migrations/2025_10_16_000001_create_businesses_table.php` | Schema |
+| `backend/app/Http/Controllers/Api/PortalBusinessController.php` | CRUD endpoints |
+| `backend/app/Services/Accounting/InvoiceGeneratorService.php` | GST logic |
+| `backend/resources/views/pdfs/invoice-enhanced.blade.php` | Invoice PDF template |
+| `backend/config/invoice.php` | Invoice defaults |
 | `frontend/src/pages/portal/BusinessCreatePage.tsx` | Frontend create UI |
 | `frontend/src/pages/portal/BusinessEditPage.tsx` | Frontend edit UI |
 | `frontend/src/pages/portal/BusinessDetailsPage.tsx` | Frontend details UI |
 | `frontend/src/types/index.ts` | TypeScript types |
-| `DairyPro/tests/Feature/AuditPhase1FixesTest.php` | GST regression tests |
+| `backend/tests/Feature/AuditPhase1FixesTest.php` | GST regression tests |
 
 ---
 

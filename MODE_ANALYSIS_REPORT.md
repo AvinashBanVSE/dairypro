@@ -377,7 +377,7 @@ if (!isPortalOwner && !isBusinessOwner) {
 
 ### 6.1 PortalOwnerContextScope
 
-**File:** `DairyPro/app/Models/Scopes/PortalOwnerContextScope.php`
+**File:** `backend/app/Models/Scopes/PortalOwnerContextScope.php`
 
 **Logic:**
 1. If user is not Portal Owner or Business Owner, return early (no filtering)
@@ -395,7 +395,7 @@ if (!isPortalOwner && !isBusinessOwner) {
 
 ### 6.2 EnforceBusinessBinding Middleware
 
-**File:** `DairyPro/app/Http/Middleware/EnforceBusinessBinding.php`
+**File:** `backend/app/Http/Middleware/EnforceBusinessBinding.php`
 
 **Logic:**
 1. Portal Owner: Set `user_business_id = null`, `is_portal_owner = true`
@@ -408,7 +408,7 @@ if (!isPortalOwner && !isBusinessOwner) {
 
 ### 6.3 EnforceBranchBinding Middleware
 
-**File:** `DairyPro/app/Http/Middleware/EnforceBranchBinding.php`
+**File:** `backend/app/Http/Middleware/EnforceBranchBinding.php`
 
 **Logic:**
 1. Portal Owner and Business Owner: Bypass branch validation
@@ -421,7 +421,7 @@ if (!isPortalOwner && !isBusinessOwner) {
 
 ### 6.4 DashboardController
 
-**File:** `DairyPro/app/Http/Controllers/Api/DashboardController.php`
+**File:** `backend/app/Http/Controllers/Api/DashboardController.php`
 
 **Logic:**
 1. Portal Mode: Return platform-wide statistics
