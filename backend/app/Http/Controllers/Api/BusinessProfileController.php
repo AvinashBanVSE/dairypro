@@ -35,7 +35,14 @@ class BusinessProfileController extends Controller
         $business = $this->resolveBusiness($request);
 
         if (! $business) {
-            return $this->notFoundResponse('Business not found');
+            $isPortal = $this->isPortalOwner($request->user());
+
+            return $this->errorResponse(
+                $isPortal
+                    ? 'No business is selected. Choose a business from the switcher to view its profile.'
+                    : 'Business not found.',
+                404
+            );
         }
 
         return $this->successResponse(
@@ -52,7 +59,14 @@ class BusinessProfileController extends Controller
         $business = $this->resolveBusiness($request);
 
         if (! $business) {
-            return $this->notFoundResponse('Business not found');
+            $isPortal = $this->isPortalOwner($request->user());
+
+            return $this->errorResponse(
+                $isPortal
+                    ? 'No business is selected. Choose a business from the switcher to view its profile.'
+                    : 'Business not found.',
+                404
+            );
         }
 
         $validator = Validator::make($request->all(), $this->validationRules());
@@ -148,11 +162,30 @@ class BusinessProfileController extends Controller
             return null;
         }
 
-        if ($request->has('business_id') && $this->isPortalOwner($user)) {
-            return Business::find($request->input('business_id'));
+        // Portal owners: honour explicit business context (query param, then context).
+        if ($this->isPortalOwner($user)) {
+            $businessId = $request->input('business_id')
+                ?? $request->attributes->get('portal_business_context');
+
+            if ($businessId && $this->isValidUuid($businessId)) {
+                return Business::find($businessId);
+            }
+
+            // Portal owner with no business context selected.
+            return null;
         }
 
         return $user->business;
+    }
+
+    /**
+     * Validate that a value is a well-formed UUID before querying.
+     * Prevents Postgres 22P02 exceptions from malformed identifiers.
+     */
+    private function isValidUuid(?string $value): bool
+    {
+        return is_string($value)
+            && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) === 1;
     }
 
     /**

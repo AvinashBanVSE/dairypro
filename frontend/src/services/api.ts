@@ -70,7 +70,8 @@ class ApiService {
 
         // Don't show errors for disabled queries or expected failures
         const isExpectedError = url.includes('/deliveries/stats/summary') || 
-                               url.includes('/subscriptions/') && url.includes('/resume')
+                               url.includes('/subscriptions/') && url.includes('/resume') ||
+                               url === '/business-profile' && error.response?.status === 404
 
         // Don't show toast errors for expected API failures, or for blob
         // (PDF) downloads — pages show contextual messages for those.

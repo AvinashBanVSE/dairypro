@@ -31,6 +31,15 @@ use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+// API root: friendly JSON introspection instead of a bare 404.
+Route::get('/', function () {
+    return response()->json([
+        'success' => true,
+        'message' => 'DairyPro API is running',
+        'api_base' => '/api/v1',
+    ]);
+});
+
 // Version 1 API routes
 Route::prefix('v1')->group(function () {
 

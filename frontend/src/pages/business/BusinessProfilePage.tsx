@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { AlertCircle, Building2, Upload, Trash2 } from 'lucide-react'
+import { Building2, Upload, Trash2, Info } from 'lucide-react'
 import { BusinessProfileData } from '@/types'
 import apiService from '@/services/api'
+import { useAuthStore } from '@/store/authStore'
 import toast from 'react-hot-toast'
 
 const BusinessProfilePage: React.FC = () => {
@@ -18,11 +19,13 @@ const BusinessProfilePage: React.FC = () => {
   const logoInputRef = useRef<HTMLInputElement>(null)
   const signatureInputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    fetchProfile()
-  }, [])
+  const { isPortalOwner, isBusinessOwner, selectedBusinessId } = useAuthStore()
 
-  const fetchProfile = async () => {
+  // Portal owners and business owners must have a business in scope to view a
+  // business profile. Regular users are always scoped to their own business.
+  const hasBusinessContext = (isPortalOwner || isBusinessOwner) ? !!selectedBusinessId : true
+
+  const fetchProfile = useCallback(async () => {
     try {
       setLoading(true)
       const response = await apiService.getBusinessProfile()
@@ -30,16 +33,29 @@ const BusinessProfilePage: React.FC = () => {
         const data = response.data as BusinessProfileData
         setProfile(data)
         setFormData(data)
-      } else {
-        toast.error(response.message || 'Failed to load business profile')
       }
-    } catch (error) {
-      console.error('Error fetching business profile:', error)
-      toast.error('Failed to load business profile')
+    } catch (error: any) {
+      // A 404 here means "no business in scope" (e.g. portal owner with no
+      // business selected). That is an expected, informational state — it is
+      // rendered in-page rather than surfaced as an error toast.
+      if (error?.response?.status !== 404) {
+        toast.error('Failed to load business profile')
+      }
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!hasBusinessContext) {
+      // No business selected: render the guidance panel, do not call the API.
+      setProfile(null)
+      setLoading(false)
+      return
+    }
+    setProfile(null)
+    fetchProfile()
+  }, [selectedBusinessId, hasBusinessContext, fetchProfile])
 
   const handleChange = (field: keyof BusinessProfileData, value: string | number | undefined) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -110,6 +126,30 @@ const BusinessProfilePage: React.FC = () => {
     }
   }
 
+  if (!hasBusinessContext) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-8 text-center">
+          <Building2 className="w-12 h-12 text-blue-600 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">No business selected</h2>
+          <p className="text-gray-600 mb-6">
+            A business profile belongs to a single business. Choose a business using the
+            business switcher in the top bar to view and edit its details.
+          </p>
+          <div className="bg-white rounded-lg border border-blue-200 p-4 text-left text-sm text-gray-600">
+            <div className="flex items-start gap-2">
+              <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+              <p>
+                Tip: this page shows registration, tax, bank and branding details that are
+                printed on invoices. It is not available in platform-wide view.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -120,11 +160,17 @@ const BusinessProfilePage: React.FC = () => {
 
   if (!profile) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-center">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Profile Not Found</h2>
-          <p className="text-gray-600">Unable to load business profile.</p>
+      <div className="max-w-3xl mx-auto">
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-8 text-center">
+          <Info className="w-12 h-12 text-blue-600 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">No business profile found</h2>
+          <p className="text-gray-600 mb-2">
+            The selected business does not have a profile set up yet.
+          </p>
+          <p className="text-gray-600">
+            Pick another business with the business switcher in the top bar, or create this
+            business from the portal.
+          </p>
         </div>
       </div>
     )
