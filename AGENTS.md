@@ -38,6 +38,10 @@ Environment is Debian 13 / sandbox. Install tooling with:
 - Backend: `php artisan serve --host=127.0.0.1 --port=8080` — NOTE: port **8000 is occupied by the Agent Canvas static server** in this sandbox; use 8080 or another free port. `WindowsFiles/start-servers.bat` (Windows) uses 8000.
 - Frontend: `npm run dev -- --host 127.0.0.1 --port 5173`
 
+## Automation services
+- Automation backend API: `https://192.168.1.235/api/automation/v1` — **standard HTTPS (port 443), NO `:18080` port suffix**. Auth: header `X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY`. (OpenAPI docs at `/api/automation/docs`.)
+- Git-sync automation config page: `https://192.168.1.235/canvas/automations/git-sync`.
+
 ## Tests
 - Laravel: `php artisan test` (Pest/PHPUnit). Test DB is `dairy_pro_test`.
 - e2e: `npx playwright test` from `e2e-tests/`. Order: clean DB → `portal-setup.spec.ts` → business-owner workflows in parallel (2 workers).
