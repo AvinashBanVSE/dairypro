@@ -9,10 +9,9 @@ import {
   Trash2,
   Beaker
 } from 'lucide-react';
-import { Link } from 'react-router-dom'
-import { formatIndianDate } from '@/lib/dateUtils'
+import { Link } from 'react-router-dom';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
 
 interface ProcessingOutput {
   id: string;

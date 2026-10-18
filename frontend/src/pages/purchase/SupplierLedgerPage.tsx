@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Printer } from 'lucide-react';
-import apiService from '@/services/api'
-import { formatIndianDate } from '@/lib/dateUtils'
+import apiService from '@/services/api';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
 
 interface LedgerEntry {
   id: string;

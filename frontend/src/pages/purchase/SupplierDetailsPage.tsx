@@ -22,10 +22,8 @@ import {
   CheckCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import apiService from '@/services/api'
-import { formatIndianDate } from '@/lib/dateUtils'
-
-;
+import apiService from '@/services/api';
+import { formatIndianDate } from '@/lib/dateUtils';
 
 interface Supplier {
   id: string;

@@ -3,10 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import { ArrowLeft, Loader, Plus, Trash2, AlertCircle } from 'lucide-react'
-import { formatIndianDate } from '@/lib/dateUtils'
+import { ArrowLeft, Loader, Plus, Trash2, AlertCircle } from 'lucide-react';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
 
 interface GoodsReceipt {
   id: string;

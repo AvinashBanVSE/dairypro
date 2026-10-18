@@ -13,10 +13,9 @@ import {
   XCircle,
   Clock
 } from 'lucide-react';
-import { Link } from 'react-router-dom'
-import { formatIndianDate } from '@/lib/dateUtils'
+import { Link } from 'react-router-dom';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
  
 interface GoodsReceipt {
   id: string;

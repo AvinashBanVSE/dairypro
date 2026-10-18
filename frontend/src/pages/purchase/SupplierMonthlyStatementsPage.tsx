@@ -12,10 +12,9 @@ import {
 import { Link } from 'react-router-dom';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
-import toast from 'react-hot-toast'
-import { formatIndianDate } from '@/lib/dateUtils'
+import toast from 'react-hot-toast';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
 
 interface SupplierMonthlyStatement {
   id: string;

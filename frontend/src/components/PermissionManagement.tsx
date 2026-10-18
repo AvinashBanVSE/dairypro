@@ -2,10 +2,9 @@ import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Shield, Check, X, AlertCircle, Plus, Trash2, Ban } from 'lucide-react';
 import apiService from '@/services/api';
-import toast from 'react-hot-toast'
-import { formatIndianDate } from '@/lib/dateUtils'
+import toast from 'react-hot-toast';
+import { formatIndianDate } from '@/lib/dateUtils';
 
-;
 
 interface User {
   id: string;
