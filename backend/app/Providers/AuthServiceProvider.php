@@ -10,10 +10,13 @@ use App\Models\Category;
 use App\Models\CounterSale;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\GoodsReceipt;
 use App\Models\Inventory;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ProductVariant;
+use App\Models\PurchaseOrder;
+use App\Models\RawMaterialProcessing;
 use App\Models\Subcategory;
 use App\Models\Subscription;
 use App\Models\Supplier;
@@ -24,10 +27,13 @@ use App\Policies\BranchPolicy;
 use App\Policies\CounterSalePolicy;
 use App\Policies\CustomerPolicy;
 use App\Policies\DeliveryPolicy;
+use App\Policies\GoodsReceiptPolicy;
 use App\Policies\InventoryPolicy;
 use App\Policies\InvoicePolicy;
 use App\Policies\PaymentPolicy;
 use App\Policies\ProductVariantPolicy;
+use App\Policies\PurchaseOrderPolicy;
+use App\Policies\RawMaterialProcessingPolicy;
 use App\Policies\SubscriptionPolicy;
 use App\Policies\SupplierMonthlyPaymentPolicy;
 use App\Policies\SupplierMonthlyStatementPolicy;
@@ -58,6 +64,9 @@ class AuthServiceProvider extends ServiceProvider
         Payment::class => PaymentPolicy::class,
         SupplierMonthlyStatement::class => SupplierMonthlyStatementPolicy::class,
         SupplierMonthlyPayment::class => SupplierMonthlyPaymentPolicy::class,
+        PurchaseOrder::class => PurchaseOrderPolicy::class,
+        GoodsReceipt::class => GoodsReceiptPolicy::class,
+        RawMaterialProcessing::class => RawMaterialProcessingPolicy::class,
         // TaxonomyPolicy spans Brand/Category/Subcategory; each model must be
         // registered explicitly so $this->authorize('createBrand', Brand::class)
         // style calls resolve to the policy.

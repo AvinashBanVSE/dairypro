@@ -49,10 +49,13 @@ class RawMaterialProcessingService
                 ]);
 
                 // Add finished product to inventory
+                // Convert output_quantity (content) to package count using variant's content_quantity
+                $packageCount = (int) ceil($outputData['output_quantity'] / $outputData['conversion_rate']);
+
                 $this->stockService->addStock(
                     $data['branch_id'],
                     $outputData['product_variant_id'],
-                    $outputData['output_quantity'],
+                    $packageCount,
                     'processing',
                     'Raw material processing: '.$processing->raw_material_type,
                     'raw_material_processing',
