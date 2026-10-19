@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Helpers\DateHelper;
 use App\Models\Branch;
 use App\Models\Brand;
 use App\Models\Business;
@@ -51,7 +52,7 @@ trait TestHelpers
             'code' => 'TB'.rand(100, 999),
             'address' => 'Test Address',
             'phone' => '9876543210',
-            'timezone' => 'Asia/Kolkata',
+            'timezone' => DateHelper::TIMEZONE,
             'is_active' => true,
             'business_id' => $businessId,
         ], $attributes));

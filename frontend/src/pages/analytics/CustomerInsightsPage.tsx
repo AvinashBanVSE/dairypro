@@ -12,6 +12,7 @@ import {
   UserCheck,
   Clock
 } from 'lucide-react'
+import { formatCurrency } from '@/utils'
 import {
   BarChart,
   Bar,
@@ -106,15 +107,6 @@ export default function CustomerInsightsPage() {
     monthly_customer_trends: []
   } as CustomerInsights
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
-  }
-
   const getTrendIcon = (growth: number) => {
     if (growth > 0) return <ArrowUp className="w-4 h-4 text-green-600" />
     if (growth < 0) return <ArrowDown className="w-4 h-4 text-red-600" />
@@ -201,7 +193,7 @@ export default function CustomerInsightsPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-600">Revenue</span>
-                  <span className="font-medium">{formatCurrency(segment.revenue)}</span>
+                  <span className="font-medium">{formatCurrency(segment.revenue, 0)}</span>
                 </div>
               </div>
             </div>
@@ -315,7 +307,7 @@ export default function CustomerInsightsPage() {
                 <span className="text-gray-600 text-sm">{pattern.pattern}</span>
                 <div className="text-right">
                   <div className="font-medium">{pattern.count}</div>
-                  <div className="text-xs text-gray-500">{formatCurrency(pattern.average_value)} avg</div>
+                  <div className="text-xs text-gray-500">{formatCurrency(pattern.average_value, 0)} avg</div>
                 </div>
               </div>
             )) || (
@@ -346,7 +338,7 @@ export default function CustomerInsightsPage() {
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Total Revenue</span>
               <span className="font-medium">
-                {formatCurrency(data?.customer_segments?.reduce((sum, segment) => sum + segment.revenue, 0) || 0)}
+                {formatCurrency(data?.customer_segments?.reduce((sum, segment) => sum + segment.revenue, 0) || 0, 0)}
               </span>
             </div>
           </div>

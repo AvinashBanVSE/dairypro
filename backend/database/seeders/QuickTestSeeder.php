@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Helpers\DateHelper;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ class QuickTestSeeder extends Seeder
                 'code' => 'TEST-MAIN',
                 'phone' => '9999901001',
                 'address' => 'Main Road, City',
-                'timezone' => 'Asia/Kolkata',
+                'timezone' => DateHelper::TIMEZONE,
                 'is_active' => true,
                 'created_at' => now(), 'updated_at' => now(),
             ], 'id');
@@ -69,7 +70,7 @@ class QuickTestSeeder extends Seeder
                 'code' => 'TEST-EAST',
                 'phone' => '9999901002',
                 'address' => 'East Road, City',
-                'timezone' => 'Asia/Kolkata',
+                'timezone' => DateHelper::TIMEZONE,
                 'is_active' => true,
                 'created_at' => now(), 'updated_at' => now(),
             ], 'id');

@@ -12,12 +12,12 @@ import {
   // ArrowDown,
   // Minus
 } from 'lucide-react'
+import { formatCurrency } from '@/utils'
 import apiService from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
 import { formatIndianDate } from '@/lib/dateUtils'
 
 // import { Subscription } from '@/types'
-
 
 interface SubscriptionAnalytics {
   total_active_subscriptions: number
@@ -86,15 +86,6 @@ export default function SubscriptionAnalyticsPage() {
     )
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
-  }
-
   // const getTrendIcon = (current: number, previous: number) => {
   //   if (current > previous) return <ArrowUp className="w-4 h-4 text-green-600" />
   //   if (current < previous) return <ArrowDown className="w-4 h-4 text-red-600" />
@@ -147,7 +138,7 @@ export default function SubscriptionAnalyticsPage() {
             <div>
               <p className="text-sm font-medium text-gray-600">Total Revenue Projection</p>
               <p className="text-2xl font-bold text-gray-900">
-                {formatCurrency(analyticsData?.total_revenue_projection || 0)}
+                {formatCurrency(analyticsData?.total_revenue_projection || 0, 0)}
               </p>
             </div>
             <div className="p-3 bg-green-100 rounded-lg">
@@ -155,7 +146,7 @@ export default function SubscriptionAnalyticsPage() {
             </div>
           </div>
           <div className="mt-4 flex items-center text-sm">
-            <span className="text-gray-500">Monthly: {formatCurrency(analyticsData?.monthly_revenue_projection || 0)}</span>
+            <span className="text-gray-500">Monthly: {formatCurrency(analyticsData?.monthly_revenue_projection || 0, 0)}</span>
           </div>
         </div>
 
@@ -220,7 +211,7 @@ export default function SubscriptionAnalyticsPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-medium text-gray-900">{formatCurrency(product.revenue_projection)}</p>
+                  <p className="font-medium text-gray-900">{formatCurrency(product.revenue_projection, 0)}</p>
                   <p className="text-sm text-gray-500">revenue</p>
                 </div>
               </div>
@@ -276,7 +267,7 @@ export default function SubscriptionAnalyticsPage() {
                   <span className="font-medium text-gray-900">Retail Customers</span>
                 </div>
                 <span className="font-bold text-green-600">
-                  {formatCurrency(analyticsData?.customer_breakdown?.retail_revenue || 0)}
+                  {formatCurrency(analyticsData?.customer_breakdown?.retail_revenue || 0, 0)}
                 </span>
               </div>
               <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
@@ -285,7 +276,7 @@ export default function SubscriptionAnalyticsPage() {
                   <span className="font-medium text-gray-900">Wholesale Customers</span>
                 </div>
                 <span className="font-bold text-blue-600">
-                  {formatCurrency(analyticsData?.customer_breakdown?.wholesale_revenue || 0)}
+                  {formatCurrency(analyticsData?.customer_breakdown?.wholesale_revenue || 0, 0)}
                 </span>
               </div>
             </div>
@@ -295,7 +286,7 @@ export default function SubscriptionAnalyticsPage() {
             <div className="p-4 bg-gray-50 rounded-lg">
               <div className="text-center">
                 <p className="text-3xl font-bold text-gray-900">
-                  {formatCurrency(analyticsData?.monthly_revenue_projection || 0)}
+                  {formatCurrency(analyticsData?.monthly_revenue_projection || 0, 0)}
                 </p>
                 <p className="text-sm text-gray-500 mt-1">Expected monthly revenue</p>
               </div>
@@ -319,7 +310,7 @@ export default function SubscriptionAnalyticsPage() {
                   <p className="text-sm text-gray-500">{trend.active_count} active subscriptions</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-gray-900">{formatCurrency(trend.revenue)}</p>
+                  <p className="font-bold text-gray-900">{formatCurrency(trend.revenue, 0)}</p>
                   <p className="text-sm text-gray-500">revenue</p>
                 </div>
               </div>

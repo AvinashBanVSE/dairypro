@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Helpers\DateHelper;
 use App\Models\Branch;
 use App\Models\Business;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,7 +23,7 @@ class BranchFactory extends Factory
             'phone' => $this->faker->numerify('9#########'),
             'latitude' => null,
             'longitude' => null,
-            'timezone' => 'Asia/Kolkata',
+            'timezone' => DateHelper::TIMEZONE,
             'is_active' => true,
         ];
     }

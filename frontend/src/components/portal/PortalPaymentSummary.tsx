@@ -1,6 +1,7 @@
 import React from 'react';
 import { CreditCard, Building2, Store, Banknote } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { formatCurrency } from '@/utils'
 
 interface BranchData {
   business_id: string;
@@ -41,14 +42,6 @@ interface PortalPaymentSummaryProps {
 export const PortalPaymentSummary: React.FC<PortalPaymentSummaryProps> = ({ data }) => {
   const { setBusinessContext, setBranchContext } = useAuthStore();
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
-
   const businessGroups = data.data.reduce((acc, branch) => {
     if (!acc[branch.business_id]) {
       acc[branch.business_id] = {
@@ -82,11 +75,11 @@ export const PortalPaymentSummary: React.FC<PortalPaymentSummaryProps> = ({ data
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Total Collected</p>
-            <p className="text-3xl font-bold text-green-600">{formatCurrency(data.grand_total.total_amount)}</p>
+            <p className="text-3xl font-bold text-green-600">{formatCurrency(data.grand_total.total_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Today's Collection</p>
-            <p className="text-3xl font-bold text-blue-600">{formatCurrency(data.grand_total.today_amount)}</p>
+            <p className="text-3xl font-bold text-blue-600">{formatCurrency(data.grand_total.today_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Total Payments</p>
@@ -97,23 +90,23 @@ export const PortalPaymentSummary: React.FC<PortalPaymentSummaryProps> = ({ data
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-white rounded-lg p-3 shadow-sm text-center">
             <p className="text-xs text-gray-600">Cash</p>
-            <p className="text-lg font-bold text-green-600">{formatCurrency(data.grand_total.cash_amount)}</p>
+            <p className="text-lg font-bold text-green-600">{formatCurrency(data.grand_total.cash_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-3 shadow-sm text-center">
             <p className="text-xs text-gray-600">Bank Transfer</p>
-            <p className="text-lg font-bold text-blue-600">{formatCurrency(data.grand_total.bank_transfer_amount)}</p>
+            <p className="text-lg font-bold text-blue-600">{formatCurrency(data.grand_total.bank_transfer_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-3 shadow-sm text-center">
             <p className="text-xs text-gray-600">UPI</p>
-            <p className="text-lg font-bold text-purple-600">{formatCurrency(data.grand_total.upi_amount)}</p>
+            <p className="text-lg font-bold text-purple-600">{formatCurrency(data.grand_total.upi_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-3 shadow-sm text-center">
             <p className="text-xs text-gray-600">Card</p>
-            <p className="text-lg font-bold text-indigo-600">{formatCurrency(data.grand_total.credit_card_amount)}</p>
+            <p className="text-lg font-bold text-indigo-600">{formatCurrency(data.grand_total.credit_card_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-3 shadow-sm text-center">
             <p className="text-xs text-gray-600">Check</p>
-            <p className="text-lg font-bold text-gray-600">{formatCurrency(data.grand_total.check_amount)}</p>
+            <p className="text-lg font-bold text-gray-600">{formatCurrency(data.grand_total.check_amount, 0)}</p>
           </div>
         </div>
       </div>
@@ -148,9 +141,9 @@ export const PortalPaymentSummary: React.FC<PortalPaymentSummaryProps> = ({ data
                     <div className="text-right">
                       <div className="flex items-center gap-1">
                         <Banknote className="w-4 h-4 text-green-600" />
-                        <span className="font-semibold text-green-600">{formatCurrency(branch.total_amount)}</span>
+                        <span className="font-semibold text-green-600">{formatCurrency(branch.total_amount, 0)}</span>
                       </div>
-                      <p className="text-xs text-gray-500">Today: {formatCurrency(branch.today_amount)}</p>
+                      <p className="text-xs text-gray-500">Today: {formatCurrency(branch.today_amount, 0)}</p>
                     </div>
                   </div>
                 </button>

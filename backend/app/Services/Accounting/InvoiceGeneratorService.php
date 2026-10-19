@@ -248,7 +248,9 @@ class InvoiceGeneratorService
             $sequence = intval($lastNumber) + 1;
         }
 
-        return "INV-{$year}-{$monthNum}-".str_pad((string) $sequence, 3, '0', STR_PAD_LEFT);
+        $padding = config('invoice.numbering.padding', 3);
+
+        return "INV-{$year}-{$monthNum}-".str_pad((string) $sequence, $padding, '0', STR_PAD_LEFT);
     }
 
     /**

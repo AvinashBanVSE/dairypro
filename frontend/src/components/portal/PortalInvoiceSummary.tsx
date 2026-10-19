@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Building2, Store, ArrowRight, DollarSign } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { formatCurrency } from '@/utils'
 
 interface BranchData {
   business_id: string;
@@ -45,14 +46,6 @@ interface PortalInvoiceSummaryProps {
 export const PortalInvoiceSummary: React.FC<PortalInvoiceSummaryProps> = ({ data }) => {
   const { setBusinessContext, setBranchContext } = useAuthStore();
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
-
   const businessGroups = data.data.reduce((acc, branch) => {
     if (!acc[branch.business_id]) {
       acc[branch.business_id] = {
@@ -91,15 +84,15 @@ export const PortalInvoiceSummary: React.FC<PortalInvoiceSummaryProps> = ({ data
           </div>
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Total Amount</p>
-            <p className="text-2xl font-bold text-blue-600">{formatCurrency(data.grand_total.total_amount)}</p>
+            <p className="text-2xl font-bold text-blue-600">{formatCurrency(data.grand_total.total_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Paid</p>
-            <p className="text-2xl font-bold text-green-600">{formatCurrency(data.grand_total.paid_amount)}</p>
+            <p className="text-2xl font-bold text-green-600">{formatCurrency(data.grand_total.paid_amount, 0)}</p>
           </div>
           <div className="bg-white rounded-lg p-4 shadow-sm">
             <p className="text-sm text-gray-600 mb-1">Outstanding</p>
-            <p className="text-2xl font-bold text-red-600">{formatCurrency(data.grand_total.outstanding_amount)}</p>
+            <p className="text-2xl font-bold text-red-600">{formatCurrency(data.grand_total.outstanding_amount, 0)}</p>
           </div>
         </div>
 
@@ -149,8 +142,8 @@ export const PortalInvoiceSummary: React.FC<PortalInvoiceSummaryProps> = ({ data
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-bold text-gray-900">{formatCurrency(businessTotal)}</p>
-                    <p className="text-sm text-red-600">Outstanding: {formatCurrency(businessOutstanding)}</p>
+                    <p className="text-lg font-bold text-gray-900">{formatCurrency(businessTotal, 0)}</p>
+                    <p className="text-sm text-red-600">Outstanding: {formatCurrency(businessOutstanding, 0)}</p>
                   </div>
                 </div>
               </div>
@@ -174,9 +167,9 @@ export const PortalInvoiceSummary: React.FC<PortalInvoiceSummaryProps> = ({ data
                       <div className="text-right">
                         <div className="flex items-center gap-2 text-sm text-gray-600">
                           <DollarSign className="w-4 h-4" />
-                          <span>{formatCurrency(branch.total_amount)}</span>
+                          <span>{formatCurrency(branch.total_amount, 0)}</span>
                         </div>
-                        <p className="text-xs text-red-600">Due: {formatCurrency(branch.outstanding_amount)}</p>
+                        <p className="text-xs text-red-600">Due: {formatCurrency(branch.outstanding_amount, 0)}</p>
                       </div>
                       <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600" />
                     </div>

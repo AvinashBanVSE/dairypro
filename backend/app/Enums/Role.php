@@ -17,7 +17,4 @@ final class Role
     public const DELIVERY_STAFF = 'delivery_staff';
 
     public const COUNTER_STAFF = 'counter_staff';
-
-    // Deprecated - use BUSINESS_OWNER instead
-    public const OWNER = 'business_owner';
 }

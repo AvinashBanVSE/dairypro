@@ -1,11 +1,12 @@
 import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
 
 // Format currency
-export function formatCurrency(amount: number): string {
+export function formatCurrency(amount: number, fractionDigits = 2): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    minimumFractionDigits: 2,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
   }).format(amount)
 }
 

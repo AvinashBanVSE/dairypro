@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Helpers\DateHelper;
 use App\Jobs\PopulateBranchDataJob;
 use App\Models\Branch;
 use App\Models\Business;
@@ -313,7 +314,7 @@ class SetupMultiTenantTestData extends Command
                     'code' => $branchData['code'],
                     'address' => $branchData['address'],
                     'phone' => $branchData['phone'],
-                    'timezone' => 'Asia/Kolkata',
+                    'timezone' => DateHelper::TIMEZONE,
                     'is_active' => true,
                 ]);
 

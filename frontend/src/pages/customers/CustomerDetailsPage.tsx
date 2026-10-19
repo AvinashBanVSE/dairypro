@@ -24,6 +24,7 @@ import {
   Trash2 as TrashIcon,
   FileDown
 } from 'lucide-react'
+import { formatCurrency } from '@/utils'
 import apiService from '@/services/api'
 import { Customer, Subscription, PaginatedResponse, LedgerEntry } from '@/types'
 import toast from 'react-hot-toast'
@@ -32,7 +33,6 @@ import PauseSubscriptionDialog from '../subscriptions/PauseSubscriptionDialog'
 import SubscriptionHistoryDialog from '../subscriptions/SubscriptionHistoryDialog'
 import SubscriptionDetailsDialog from '../subscriptions/SubscriptionDetailsDialog'
 import { formatIndianDate } from '@/lib/dateUtils'
-
 
 export default function CustomerDetailsPage() {
   const { id } = useParams<{ id: string }>()
@@ -272,15 +272,6 @@ export default function CustomerDetailsPage() {
     return selectedDays.join(', ')
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
-  }
-
   if (customerLoading) {
     return (
       <div className="p-6">
@@ -375,7 +366,7 @@ export default function CustomerDetailsPage() {
               <IndianRupee className="w-5 h-5 text-gray-400" />
               <div>
                 <p className="text-sm text-gray-500">Current Balance</p>
-                <p className="font-medium text-gray-900">{formatCurrency(currentBalance)}</p>
+                <p className="font-medium text-gray-900">{formatCurrency(currentBalance, 0)}</p>
               </div>
             </div>
             <div className="flex items-center space-x-3">

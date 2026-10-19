@@ -12,6 +12,7 @@ import {
   Minus,
   Loader2
 } from 'lucide-react'
+import { formatCurrency } from '@/utils'
 import { 
   BarChart, 
   Bar, 
@@ -92,15 +93,6 @@ export default function ProductPerformancePage() {
     delivery_slot_performance: { morning: 0, evening: 0 },
     billing_type_performance: { prepaid: 0, postpaid: 0, pay_per_parcel: 0 }
   } as ProductPerformance
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(amount)
-  }
 
   const getTrendIcon = (growth: number) => {
     if (growth > 0) return <ArrowUp className="w-4 h-4 text-green-600" />
@@ -183,7 +175,7 @@ export default function ProductPerformancePage() {
               </div>
               <div className="flex items-center space-x-6">
                 <div className="text-right">
-                  <p className="font-medium text-gray-900">{formatCurrency(product.revenue_projection)}</p>
+                  <p className="font-medium text-gray-900">{formatCurrency(product.revenue_projection, 0)}</p>
                   <p className="text-sm text-gray-500">revenue</p>
                 </div>
                 <div className="flex items-center space-x-2">
