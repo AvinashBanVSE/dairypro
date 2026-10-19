@@ -267,11 +267,6 @@ class ApiService {
     return this.get('/users/delivery-staff', { params })
   }
 
-  async getStaffDeliveryLoad(date: string, branchId?: string) {
-    const params = { date, ...(branchId && { branch_id: branchId }) }
-    return this.get('/deliveries/staff-load', { params })
-  }
-
   async generateDeliveries(date: string, slot: 'morning' | 'evening' | 'both' = 'both', branchId?: string) {
     const payload: any = { date, slot }
     if (branchId) {

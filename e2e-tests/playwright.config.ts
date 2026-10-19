@@ -17,6 +17,17 @@ const isCI = process.env.CI === 'true';
 export default defineConfig({
   testDir: './tests',
 
+  // The legacy suites are superseded by S01-S10 (see README) and share the
+  // same owner phone numbers, which collide under parallel execution. Exclude
+  // them from the default run so `npx playwright test` only runs current specs.
+  testIgnore: [
+    '**/portal-setup.spec.ts',
+    '**/business-owner-1-workflow.spec.ts',
+    '**/business-owner-2-workflow.spec.ts',
+    '**/business-owner-1-branch-2-workflow.spec.ts',
+    '**/business-owner-2-branch-2-workflow.spec.ts',
+  ],
+
   /* Maximum time one test can run for */
   /* Increased for business owner workflows with multiple operations */
   timeout: 20 * 60 * 1000, // 20 minutes

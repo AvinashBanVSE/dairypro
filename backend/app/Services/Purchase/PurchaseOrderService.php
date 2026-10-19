@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Purchase;
 
+use App\Enums\PurchaseOrderStatus;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -32,7 +33,7 @@ class PurchaseOrderService
                 'order_number' => $orderNumber,
                 'order_date' => $data['order_date'],
                 'expected_delivery_date' => $data['expected_delivery_date'] ?? null,
-                'status' => 'draft',
+                'status' => PurchaseOrderStatus::DRAFT,
                 'total_amount' => 0, // Will be calculated from items
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $data['created_by'],

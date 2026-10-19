@@ -352,12 +352,21 @@ class PaymentController extends Controller
     private function getPortalPaymentSummary(Request $request, ?string $businessId = null)
     {
         try {
+            // Build one CASE column per payment method from the single source
+            // of truth (PaymentMethod::all + summaryKey), so adding a method
+            // only touches the enum.
+            $methodColumns = collect(PaymentMethod::all())
+                ->map(fn (string $code) => \DB::raw(
+                    "COALESCE(SUM(CASE WHEN p.payment_method = '{$code}' THEN p.amount ELSE 0 END), 0) as ".PaymentMethod::summaryKey($code)
+                ))
+                ->all();
+
             $query = \DB::table('branches as b')
                 ->join('businesses as bus', 'b.business_id', '=', 'bus.id')
                 ->leftJoin('payments as p', function ($join) {
                     $join->on('b.id', '=', 'p.branch_id');
                 })
-                ->select([
+                ->select(array_merge([
                     'bus.id as business_id',
                     'bus.business_name',
                     'bus.business_code',
@@ -366,13 +375,9 @@ class PaymentController extends Controller
                     'b.code as branch_code',
                     \DB::raw('COUNT(p.id) as total_payments'),
                     \DB::raw('COALESCE(SUM(p.amount), 0) as total_amount'),
-                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'cash\' THEN p.amount ELSE 0 END), 0) as cash_amount'),
-                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'upi\' THEN p.amount ELSE 0 END), 0) as upi_amount'),
-                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'card\' THEN p.amount ELSE 0 END), 0) as credit_card_amount'),
-                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'bank_transfer\' THEN p.amount ELSE 0 END), 0) as bank_transfer_amount'),
-                    \DB::raw('COALESCE(SUM(CASE WHEN p.payment_method = \'cheque\' THEN p.amount ELSE 0 END), 0) as check_amount'),
+                ], $methodColumns, [
                     \DB::raw('COALESCE(SUM(CASE WHEN p.payment_date = CURRENT_DATE THEN p.amount ELSE 0 END), 0) as today_amount'),
-                ]);
+                ]));
 
             if ($businessId) {
                 $query->whereRaw('bus.id::text = ?', [$businessId]);
@@ -383,21 +388,22 @@ class PaymentController extends Controller
                 ->orderBy('b.name')
                 ->get();
 
+            $grandTotal = [
+                'total_payments' => $summary->sum('total_payments'),
+                'total_amount' => $summary->sum('total_amount'),
+            ];
+            foreach (PaymentMethod::all() as $code) {
+                $key = PaymentMethod::summaryKey($code);
+                $grandTotal[$key] = $summary->sum($key);
+            }
+            $grandTotal['today_amount'] = $summary->sum('today_amount');
+
             return $this->successResponse([
                 'mode' => 'portal_summary',
                 'data' => $summary,
                 'total_businesses' => $summary->groupBy('business_id')->count(),
                 'total_branches' => $summary->count(),
-                'grand_total' => [
-                    'total_payments' => $summary->sum('total_payments'),
-                    'total_amount' => $summary->sum('total_amount'),
-                    'cash_amount' => $summary->sum('cash_amount'),
-                    'upi_amount' => $summary->sum('upi_amount'),
-                    'credit_card_amount' => $summary->sum('credit_card_amount'),
-                    'bank_transfer_amount' => $summary->sum('bank_transfer_amount'),
-                    'check_amount' => $summary->sum('check_amount'),
-                    'today_amount' => $summary->sum('today_amount'),
-                ],
+                'grand_total' => $grandTotal,
             ], 'Portal-level payment summary');
         } catch (\Exception $e) {
             return $this->errorResponse('Failed to retrieve payment summary', 500);

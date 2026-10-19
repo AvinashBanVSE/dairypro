@@ -1,6 +1,7 @@
 import { Building2, TrendingUp, Users, CheckCircle, XCircle, ShoppingBag, IndianRupee, Wallet, TrendingDown } from 'lucide-react'
 import { useAuthStore } from '@/store/authStore'
 import { useQueryClient } from '@tanstack/react-query'
+import { formatCurrency } from '@/utils'
 import toast from 'react-hot-toast'
 
 interface BusinessBranchSummary {
@@ -73,14 +74,6 @@ export default function PortalCustomerSummary({ data }: PortalCustomerSummaryPro
   // Determine if we're in Business Mode (single business selected) or Portal Mode (no business selected)
   const isBusinessMode = selectedBusinessId && data.data.length > 0
   const businessName = isBusinessMode ? data.data[0].business_name : null
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(amount)
-  }
 
   return (
     <div className="space-y-6">

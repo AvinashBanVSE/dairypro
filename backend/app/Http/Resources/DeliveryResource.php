@@ -25,14 +25,8 @@ class DeliveryResource extends JsonResource
             $totalContentQuantity = $this->package_quantity * $this->productVariant->content_quantity;
             $contentUnit = $this->productVariant->content_unit;
 
-            // Get short unit format
-            $contentUnitShort = match ($contentUnit) {
-                'liter' => 'L',
-                'milliliter' => 'ML',
-                'kilogram' => 'KG',
-                'gram' => 'G',
-                default => strtoupper($contentUnit),
-            };
+            // Get short unit format from the single source of truth on the model
+            $contentUnitShort = $this->productVariant->getContentUnitShort();
         }
 
         return [

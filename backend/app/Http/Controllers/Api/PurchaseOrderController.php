@@ -320,7 +320,7 @@ class PurchaseOrderController extends Controller
         ]);
 
         // Generate PDF using Spatie Laravel PDF
-        $pdf = \Spatie\LaravelPdf\Facades\Pdf::view('pdf.purchase-order', [
+        $pdf = \Spatie\LaravelPdf\Facades\Pdf::view('pdfs.purchase-order', [
             'purchaseOrder' => $purchaseOrder,
         ])
             ->format('a4')

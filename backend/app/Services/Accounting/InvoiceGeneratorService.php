@@ -195,7 +195,7 @@ class InvoiceGeneratorService
                 'total_amount' => $totalAmount,
                 'paid_amount' => 0,
                 'balance' => $totalAmount,
-                'status' => 'draft',
+                'status' => InvoiceStatus::DRAFT,
                 'due_date' => $dueDate->toDateString(),
             ]);
 

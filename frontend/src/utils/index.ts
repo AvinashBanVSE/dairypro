@@ -1,11 +1,4 @@
-import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
 import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
-
-// Utility function to merge Tailwind classes
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
 
 // Format currency
 export function formatCurrency(amount: number): string {

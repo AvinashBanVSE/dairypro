@@ -241,7 +241,7 @@ class PopulateBranchDataJob implements ShouldQueue
     protected function createSubscriptions(Branch $branch, \Illuminate\Support\Collection $customers, \Illuminate\Support\Collection $products): \Illuminate\Support\Collection
     {
         $subscriptions = collect();
-        $deliverySchedules = ['daily', 'alternate_days', 'weekly_once', 'weekly_twice', 'weekly_thrice'];
+        $deliverySchedules = ['daily', 'alternate', 'weekly_once', 'weekly_twice', 'weekly_thrice'];
         $deliverySlots = ['morning', 'evening'];
 
         // Create one subscription per customer

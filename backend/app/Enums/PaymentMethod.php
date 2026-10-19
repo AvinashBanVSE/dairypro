@@ -37,4 +37,23 @@ final class PaymentMethod
     {
         return 'in:'.implode(',', self::all());
     }
+
+    /**
+     * Get the summary-report column key for a payment method.
+     *
+     * Storage codes ('card', 'cheque') intentionally differ from the merchant/UI
+     * summary keys ('credit_card_amount', 'check_amount'); this is the single
+     * place that mapping lives.
+     */
+    public static function summaryKey(string $code): string
+    {
+        return match ($code) {
+            self::CASH => 'cash_amount',
+            self::UPI => 'upi_amount',
+            self::CARD => 'credit_card_amount',
+            self::CHEQUE => 'check_amount',
+            self::BANK_TRANSFER => 'bank_transfer_amount',
+            default => $code.'_amount',
+        };
+    }
 }

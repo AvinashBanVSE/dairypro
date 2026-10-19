@@ -7,6 +7,7 @@ import apiService from '@/services/api'
 import { Customer, CustomerFormData, PaginatedResponse } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 import { formatDateLocal } from '@/utils/dateUtils'
+import { formatCurrency } from '@/utils'
 import toast from 'react-hot-toast'
 import { 
   Users, 
@@ -412,15 +413,6 @@ export default function CustomersPage() {
 
   const handleBulkDeactivate = () => {
     bulkDeactivateMutation.mutate(selectedCustomers)
-  }
-
-  // Format currency
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2
-    }).format(amount)
   }
 
   // Get balance color
