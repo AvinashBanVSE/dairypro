@@ -22,22 +22,25 @@ class ApiService {
     // Request interceptor to add auth token and context headers
     this.api.interceptors.request.use(
       (config) => {
-        const { token, selectedBusinessId, selectedBranchId, isPortalOwner } = useAuthStore.getState()
-        
+        const { token, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, user } = useAuthStore.getState()
+
         if (token) {
           config.headers.Authorization = `Bearer ${token}`
         }
-        
-        // Add context headers for portal owners and business owners
-        if (isPortalOwner || useAuthStore.getState().isBusinessOwner) {
+
+        // Add context headers for portal owners, business owners, and branch staff (manager/accountant/counter_staff/delivery_staff)
+        // Non-owners are inherently branch-bound via user.branch_id; we pass it via X-Branch-Context header
+        if (isPortalOwner || isBusinessOwner || (user && user.branch_id)) {
           if (selectedBusinessId) {
             config.headers['X-Business-Context'] = selectedBusinessId
           }
-          if (selectedBranchId) {
-            config.headers['X-Branch-Context'] = selectedBranchId
+          // For non-owners, use their inherent branch_id; for owners, require explicit branch selection
+          const branchId = isPortalOwner || isBusinessOwner ? selectedBranchId : user?.branch_id
+          if (branchId) {
+            config.headers['X-Branch-Context'] = branchId
           }
         }
-        
+
         return config
       },
       (error) => Promise.reject(error)
