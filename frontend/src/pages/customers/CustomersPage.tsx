@@ -46,7 +46,7 @@ import { formatIndianDate, formatLongDate } from '@/lib/dateUtils'
 
 export default function CustomersPage() {
   const qc = useQueryClient()
-  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole } = useAuthStore()
+  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole, canActInBranch } = useAuthStore()
   const isOwner = hasAnyRole(['portal_owner', 'business_owner'])
   
   // Portal owners can view all customers in Portal Mode (no business selected)
@@ -54,7 +54,7 @@ export default function CustomersPage() {
   const hasBusinessContext = isBusinessOwner ? !!selectedBusinessId : true
   
   // All creation actions require branch context
-  const hasBranchContext = !!selectedBranchId
+  const hasBranchContext = canActInBranch()
   
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)

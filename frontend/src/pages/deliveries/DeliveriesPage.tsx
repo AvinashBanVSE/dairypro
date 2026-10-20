@@ -31,7 +31,7 @@ import BulkAssignmentModal from '@/components/delivery/BulkAssignmentModal'
 
 export default function DeliveriesPage() {
   const queryClient = useQueryClient()
-  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole } = useAuthStore()
+  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole, canActInBranch } = useAuthStore()
   const [filters, setFilters] = useState<DeliveryFilters>({
     date: getTodayLocal(),
   })
@@ -42,7 +42,7 @@ export default function DeliveriesPage() {
   
   // Check if user can create/assign deliveries (only portal_owner, business_owner, manager)
   // Actions are only available in Branch Mode (branch selected) - read-only in Portal/Business Mode
-  const canManageDeliveries = hasAnyRole(['portal_owner', 'business_owner', 'manager']) && !!selectedBranchId
+  const canManageDeliveries = hasAnyRole(['portal_owner', 'business_owner', 'manager']) && canActInBranch()
   const [searchTerm, setSearchTerm] = useState('')
   const [showGenerateDialog, setShowGenerateDialog] = useState(false)
   const [generateDate, setGenerateDate] = useState(getTodayLocal())

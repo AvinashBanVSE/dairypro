@@ -57,14 +57,14 @@ interface Product extends ProductVariant {
 
 export default function ProductsPage() {
   const queryClient = useQueryClient()
-  const { user: currentUser, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
+  const { user: currentUser, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, canActInBranch } = useAuthStore()
   
   // Portal owners can view all products in Portal Mode (no business selected)
   // Business owners always need business context
   const hasBusinessContext = isBusinessOwner ? !!selectedBusinessId : true
   
   // All creation actions require branch context
-  const hasBranchContext = !!selectedBranchId
+  const hasBranchContext = canActInBranch()
   
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)

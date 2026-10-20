@@ -35,11 +35,15 @@ interface StockAdjustmentForm {
 
 export default function InventoryPage() {
   const qc = useQueryClient()
-  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, setBusinessContext, setBranchContext } = useAuthStore()
+  const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, setBusinessContext, setBranchContext, canActInBranch } = useAuthStore()
   
   // Portal owners and business owners need business context
   const requiresBusinessContext = isPortalOwner || isBusinessOwner
   const hasBusinessContext = requiresBusinessContext ? !!selectedBusinessId : true
+  
+  // Stock add/adjust actions require branch context (Branch Mode for owners;
+  // non-owner roles are inherently bound to their own branch)
+  const hasBranchContext = canActInBranch()
   
   const [showAdjustmentForm, setShowAdjustmentForm] = useState(false)
   const [adjustmentType, setAdjustmentType] = useState<'add' | 'remove'>('add')
@@ -208,7 +212,13 @@ export default function InventoryPage() {
           )}
           <button
             onClick={() => setShowAdjustmentForm(!showAdjustmentForm)}
-            className={`btn-primary btn-lg flex items-center gap-2 ${showAdjustmentForm ? 'bg-gray-500 hover:bg-gray-600' : ''}`}
+            disabled={!hasBranchContext}
+            title={!hasBranchContext ? 'Please select a branch to adjust stock' : ''}
+            className={`btn-primary btn-lg flex items-center gap-2 ${showAdjustmentForm ? 'bg-gray-500 hover:bg-gray-600' : ''} ${
+              !hasBranchContext
+                ? 'bg-gray-300 hover:bg-gray-300 text-gray-500 cursor-not-allowed opacity-60'
+                : ''
+            }`}
           >
             {showAdjustmentForm ? <X className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
             {showAdjustmentForm ? 'Cancel' : 'Adjust Stock'}

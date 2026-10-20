@@ -227,9 +227,9 @@ export default function BranchDashboard() {
             {isBusinessOwner && (
               <span className="ml-3 text-sm font-normal text-gray-500">
                 {currentMode === 'branch' ? (
-                  <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Branch Mode</span>
+                  <span className="bg-green-100 text-green-800 px-2 py-1 rounded-full">Branch Mode</span>
                 ) : currentMode === 'business' ? (
-                  <span className="bg-green-100 text-green-800 px-2 py-1 rounded-full">Business Mode</span>
+                  <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Business Mode</span>
                 ) : null}
               </span>
             )}

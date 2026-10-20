@@ -32,13 +32,14 @@ interface Supplier {
 }
 
 const SuppliersPage: React.FC = () => {
-  const { selectedBusinessId, selectedBranchId, isPortalOwner } = useAuthStore();
+  const { selectedBusinessId, selectedBranchId, isPortalOwner, canActInBranch } = useAuthStore();
   
   // Check if in Portal Mode (Portal Owner with no business selected)
   const isPortalMode = isPortalOwner && !selectedBusinessId;
   
-  // We only need to know if a branch is selected for the Add Supplier button
-  const hasBranchContext = !!selectedBranchId;
+  // Add Supplier button requires branch context (owner must be in Branch Mode;
+  // non-owner roles are inherently bound to their own branch)
+  const hasBranchContext = canActInBranch();
   
   const [searchTerm, setSearchTerm] = useState('');
   const [supplierType, setSupplierType] = useState<string>('all');

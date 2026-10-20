@@ -41,7 +41,7 @@ import { useAuthStore } from '@/store/authStore'
 
 export default function SubscriptionsPage() {
   const queryClient = useQueryClient()
-  const { selectedBusinessId, selectedBranchId, isBusinessOwner } = useAuthStore()
+  const { selectedBusinessId, selectedBranchId, isBusinessOwner, canActInBranch } = useAuthStore()
   const [page, setPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterCustomerId] = useState<string>('')
@@ -339,7 +339,7 @@ export default function SubscriptionsPage() {
             <Filter className="h-5 w-5" />
             {showFilters ? 'Hide Filters' : 'Show Filters'}
           </button>
-          {!!selectedBranchId && (
+          {canActInBranch() && (
           <button
             onClick={() => {
               setEditingSubscription(undefined)

@@ -22,6 +22,8 @@ interface AuthStore extends AuthState {
   setBusinessContext: (businessId: string | null) => void
   setBranchContext: (branchId: string | null) => void
   clearContext: () => void
+  // Branch-scoped actions availability
+  canActInBranch: () => boolean
   // User Permissions & Resources
   userPermissions: Array<{resource: string, action: string, permission: string}>
   accessibleResources: Record<string, string>
@@ -264,6 +266,18 @@ export const useAuthStore = create<AuthStore>()(
       canAccessResource: (resource: string) => {
         const accessibleResources = get().accessibleResources
         return resource in accessibleResources
+      },
+
+      // Branch-scoped actions are available when:
+      // - Portal/business owners explicitly selected a branch (Branch Mode), OR
+      // - Non-owner roles are inherently bound to their own branch (user.branch_id)
+      //   — backend resolves their branch automatically via user.branch_id.
+      canActInBranch: () => {
+        const state = get()
+        if (state.isPortalOwner || state.isBusinessOwner) {
+          return !!state.selectedBranchId
+        }
+        return !!state.user?.branch_id
       },
 
       // Portal Owner Context Methods

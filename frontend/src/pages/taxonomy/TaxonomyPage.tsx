@@ -19,7 +19,7 @@ interface TreeNode {
 
 export default function TaxonomyPageNew() {
   const qc = useQueryClient()
-  const { user, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
+  const { user, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, canActInBranch } = useAuthStore()
   
   // Only business owners need business context - portal owners can view all taxonomy
   const requiresBusinessContext = isBusinessOwner
@@ -29,7 +29,7 @@ export default function TaxonomyPageNew() {
   const shouldShowSummary = (isPortalOwner || isBusinessOwner) && !selectedBranchId
 
   // Create/edit/delete actions require Branch Mode - read-only in Portal/Business Mode
-  const hasBranchContext = !!selectedBranchId
+  const hasBranchContext = canActInBranch()
   
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set())

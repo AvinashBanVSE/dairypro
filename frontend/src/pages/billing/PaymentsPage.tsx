@@ -23,7 +23,7 @@ import { formatIndianDate } from '@/lib/dateUtils'
 
 
 export default function PaymentsPage() {
-  const { selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole } = useAuthStore()
+  const { selectedBranchId, isPortalOwner, isBusinessOwner, hasAnyRole, canActInBranch } = useAuthStore()
   const [filters, setFilters] = useState({
     search: '',
     customer_id: '',
@@ -34,7 +34,7 @@ export default function PaymentsPage() {
   })
   const [showFilters, setShowFilters] = useState(false)
   // Actions require Branch Mode (branch selected) - read-only in Portal/Business Mode
-  const canRecordPayment = !!selectedBranchId && hasAnyRole(['portal_owner', 'business_owner', 'manager', 'accountant'])
+  const canRecordPayment = canActInBranch() && hasAnyRole(['portal_owner', 'business_owner', 'manager', 'accountant'])
   const [showPaymentForm, setShowPaymentForm] = useState(false)
 
   const queryClient = useQueryClient()
