@@ -1309,11 +1309,28 @@ export default function UsersPage() {
                   onMouseEnter={() => setHoveredUserId(user.id)}
                   onMouseLeave={() => setHoveredUserId(null)}
                 >
-                  {/* Quick Stats Tooltip - Appears on Hover (but not when quick actions menu is open) */}
+                  {/* Quick Stats Tooltip - Appears on Hover (but not when quick actions menu is open)
+                      Positioned top-right so it never covers the user's avatar/name/branch; pointer-events-none
+                      so it never blocks the Quick Actions (⋯) button. The tooltip itself carries the user's
+                      contact details, so nothing about the user is hidden while hovering. */}
                   {hoveredUserId === user.id && quickActionsUserId !== user.id && (
-                    <div className="absolute top-0 left-0 mt-2 ml-2 z-10 bg-gray-900 text-white text-xs rounded-lg shadow-2xl p-3 w-64 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute top-2 right-2 z-10 pointer-events-none bg-gray-900/95 text-white text-xs rounded-lg shadow-2xl p-3 w-56 animate-in fade-in slide-in-from-top-2 duration-200">
                       <div className="font-semibold mb-2 pb-2 border-b border-gray-700">Quick Stats</div>
                       <div className="space-y-2">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-gray-400">Branch:</span>
+                          <span className="font-medium truncate">{user.branch?.name || '—'}</span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-gray-400">Phone:</span>
+                          <span className="font-medium">{user.phone}</span>
+                        </div>
+                        {user.email && (
+                          <div className="flex justify-between gap-3">
+                            <span className="text-gray-400">Email:</span>
+                            <span className="font-medium truncate">{user.email}</span>
+                          </div>
+                        )}
                         <div className="flex justify-between">
                           <span className="text-gray-400">Account Age:</span>
                           <span className="font-medium">{getUserAccountAge(user)} days</span>
