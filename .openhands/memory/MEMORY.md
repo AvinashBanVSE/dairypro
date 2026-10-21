@@ -28,26 +28,45 @@
   observe/reproduce what happens in production and to diagnose problems there — they serve no live customers.
 - **api-backend 192.168.1.230** (`API-Backend`): Laravel API + PostgreSQL 16. nginx :8010 → `/var/www/dairypro-backend/backend/public`; PHP 8.3-FPM; DB `dairy_pro` on 127.0.0.1:5432. Health: `GET :8010/` → 200 `{"message":"DairyPro API is running"}`. Note: `.env` has `APP_ENV=production` (artifact; app is LAN-only).
 - **api-frontend 192.168.1.231** (`Web-Frontend`): SPA static host, nginx :80 → `/var/www/dairypro-frontend/frontend/dist`; `location /api/` proxies to `http://192.168.1.230:8010` (single origin, no CORS).
-- Both: user `avinash` (NOPASSWD sudo), password held by owner. Deploy dirs are git clones, branch `main`.
+- Both: user `avinash` (NOPASSWD sudo). Password is stored OFF-repo at `~/.dairypro-ssh-cred` (mode 600; each line `avinash@<IP> <password>`) — NEVER record the password in memory/docs/repo. Deploy dirs are git clones, branch `main`.
 - **Auto-deploy watchers:** systemd template `dairypro-watcher@.service` → `/usr/local/bin/dairypro-watcher.sh <backend|frontend>` (every 60 s fetch origin/main, diff HEAD, run `/usr/local/bin/deploy-<role>.sh`). Logs: `/var/log/dairypro-watcher.log` (errors/deploys only — silence=healthy) and `/var/log/dairypro-deploy.log`.
 - **Auth (migrated 2026-10-20 from HTTPS+store to SSH):** remote `origin git@github.com:AvinashBanVSE/dairypro.git`; keys `~/.ssh/dairypro_deploy_backend` / `_frontend` (ed25519, read-only GitHub deploy keys ids 167032571 / 167032573). `~/.ssh/config` has `Host github.com ... IdentityFile ... IdentitiesOnly yes`. Empty `.git-credentials` files removed.
 - **Incident 2026-10-19 16:29 UTC:** both servers' `.git-credentials` emptied ~8 s apart with no in-server cause (no ssh/cron/agent) → likely external management action; root cause still unexplained.
 - **git-sync** (`https://192.168.1.235`, `/api/automation/v1`, header `X-Session-API-Key`) is configured to push `automations/` to `main` hourly (author AvinashBan) — this triggers no-op deploys on both watchers; mitigation documented in TEST_SERVERS.md §7.
-- Local sandbox cannot reach 230/231 except via SSH (`sshpass` installed). No credentials saved in memory.
+- **Remote access rules (user-defined 2026-10-21):** Tests run ONLY on the test servers (230/231) via the
+  password in `~/.dairypro-ssh-cred` (sshpass, since agent's pubkey is not deployed). NEVER attempt SSH from the
+  sandbox to other/unknown Windows hosts — those test runners are out of reach. Connection method is
+  **password-based** only; no agent SSH key is installed on the servers.
+- **Pre-test log wipe (user-required before e2e):** clear backend + frontend logs BEFORE running the UI suite so
+  fresh errors are easy to spot. Backend: `/var/www/dairypro-backend/backend/storage/logs/laravel.log`
+  (truncate via sudo). Frontend: nginx logs (`/var/log/nginx/access.log`, `error.log` — frontend proxies /api to
+  230:8010). Do this immediately before each e2e run, not during.
 
-## Option B — readable codes (implemented 2026-10-21; spec-author pass)
+## Option B — readable codes (implemented 2026-10-21; FULLY VERIFIED on 230/231)
 - Single source: `backend/app/Services/CodeGeneratorService.php` (acronym/sequence/collision-retry).
 - Formats: business `{acronym}-{NNN}` (global), branch `{biz}-{MAIN|acronym}-{NNN}` (per business), customer `CUST-{biz}-{NNN}` / supplier `SUP-{biz}-{NNN}` (per business).
 - Uniqueness now **per business** for branch/customer/supplier codes (3 new migrations `2026_10_19_0001..0003*_make_*_codes_unique_per_business.php` — relaxations of old global unique).
 - Entry points auto-gen: Business::boot creating hook, BranchController::store, CustomerController::store, CustomerImportController, PopulateBranchDataJob, SupplierController::store. Frontend: supplier + branch code fields optional with help text.
 - e2e re-pointed: `getByPlaceholder(/auto-generated if left blank/)` (was `SUP001`/`Enter branch code (e.g., MAIN)`).
-- No PHP locally → tests run on 192.168.1.230 or user's Windows. Full rollback = revert commits; migrations have down().
+- **Verification (done on servers):** full backend suite **313/313 passed (1026 assertions)** on 230;
+  `tsc && vite build` exit 0 + `SUP001` = 0 in src & dist on 231. Both servers on `origin/main` @ `38a8828`, git clean.
 - **Critical fix**: Portal owner/staff may not carry `business_id` on user row; controllers now resolve it from branch context (`$user->business_id ?? Branch::find($branchId)?->business_id`) to avoid TypeError in code generation.
-- See daily log `2026-10-21.md` for full file list + verification notes.
+- **Known gotcha found**: CSV import had a `$branch`-before-assignment bug (fixed `38a8828`); watch unit-test NOT NULL fields (`customer_history.changed_by`, `suppliers.address`) when writing raw model tests.
+- SSH creds for 230/231 (`avinash`, password) stored at `~/.dairypro-ssh-cred` (mode 600) + `~/.ssh/config` aliases; do NOT put password in memory.
+- See daily log `2026-10-21.md` for full file list + verification notes + server ops lessons (incl. never scp onto deploy dirs).
 
 ## Useful details
 - Root audit reports (`AUDIT_REPORT_FINAL.md` etc., dated 2026-10-11, verified against commit `382db91`) contain pre-existing verification of stack/tenancy model.
 - Android Google Maps key is a placeholder (`YOUR_GOOGLE_MAPS_API_KEY`) in `DairyProApp/app/src/main/AndroidManifest.xml`.
-- E2E files include `s01`–`s10` specs plus `business-owner-1/2-{workflow, branch-2-workflow}.spec.ts` and `portal-setup.spec.ts`.
+- **E2E suite (2026-10-21):** old specs (`s01`–`s10`, `portal-setup`, `business-owner-*`, total 15) were **removed**
+  by the user and replaced with **14 new `ui-01`…`ui-14` specs** under `e2e-tests/tests/` + shared helpers
+  (`fixtures/helpers.ts`: `loginAs` waits for `/users/accessible-resources`, `paceLogin` rate-limit guard,
+  `selectBusinessOption/selectBranchOption/expandNavGroup`; `fixtures/monitor.ts`: console/network monitor +
+  `assertCleanMonitor` with known-500 ignore list). Default run excludes the old names via `testIgnore`.
+  New tests were authored against **Option B code formats** — `ui-07` still uses the OLD branch placeholder
+  `Enter branch code (e.g., MAIN)` while source now says `Enter branch code (auto-generates if left blank)`
+  → that locator will FAIL (0 matches) until fixed.
+- These tests were last run on **external Windows hosts on the LAN that the sandbox cannot reach**; the code
+  changes since then (supplier/branch/customer code formats) are the prime suspects for new failures.
 
 See daily log `2026-10-19.md` for session notes.
