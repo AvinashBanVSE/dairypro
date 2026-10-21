@@ -8,8 +8,10 @@ use App\Models\Branch;
 use App\Models\Business;
 use App\Models\Customer;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Services\CodeGeneratorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 use Tests\TestHelpers;
@@ -124,6 +126,8 @@ class CodeGeneratorServiceTest extends TestCase
     {
         $biz = $this->makeBusiness('AD-001');
         $branch = $this->createBranch(['business_id' => $biz->id]);
+        // CustomerObserver writes to customer_history.changed_by (NOT NULL) → provide an actor
+        Auth::setUser($this->createUser($branch));
 
         $c1 = $this->service->customerCode($biz);
         Customer::create([
@@ -172,6 +176,7 @@ class CodeGeneratorServiceTest extends TestCase
             'phone' => '9000000099',
             'supplier_type' => 'farmer',
             'payment_terms' => 'cash',
+            'address' => 'Test Address',
         ]);
 
         $code = $this->service->supplierCode($biz);
@@ -183,6 +188,8 @@ class CodeGeneratorServiceTest extends TestCase
     public function customer_code_skips_existing_rows_after_manual_override()
     {
         $biz = $this->makeBusiness('AD-001');
+        // CustomerObserver writes to customer_history.changed_by (NOT NULL) → provide an actor
+        Auth::setUser($this->createUser($this->createBranch(['business_id' => $biz->id])));
 
         Customer::create([
             'business_id' => $biz->id,
