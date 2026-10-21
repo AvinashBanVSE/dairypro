@@ -214,12 +214,13 @@ class CustomerImportController extends Controller
                     continue;
                 }
 
+                // Create customer (branch resolved first — the row's branch in this business)
+                $branch = $branches[$rowData['branch_code']];
+
                 // Generate customer code (CUST-{business_code}-{seq}, consistent with API)
                 $business = \App\Models\Business::find($branch['business_id']);
                 $customerCode = app(\App\Services\CodeGeneratorService::class)->customerCode($business);
 
-                // Create customer
-                $branch = $branches[$rowData['branch_code']];
                 Customer::create([
                     'business_id' => $branch['business_id'],
                     'branch_id' => $branch['id'],
