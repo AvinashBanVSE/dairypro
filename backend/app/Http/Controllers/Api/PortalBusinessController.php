@@ -12,7 +12,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class PortalBusinessController extends Controller
@@ -93,7 +92,9 @@ class PortalBusinessController extends Controller
 
         $business = Business::create([
             'business_name' => $request->business_name,
-            'business_code' => $request->business_code ?: 'BUS'.strtoupper(Str::random(6)),
+            // Leave business_code empty when absent: the Business model boot hook
+            // auto-generates a readable code (acronym + sequence) via CodeGeneratorService.
+            'business_code' => $request->business_code,
             'contact_person' => $request->contact_person,
             'email' => $request->email,
             'phone' => $request->phone,
@@ -105,11 +106,11 @@ class PortalBusinessController extends Controller
             'is_active' => true,
         ]);
 
-        // Create a default branch for the business
+        // Create a default branch for the business (readable, collision-safe code)
         $defaultBranch = Branch::create([
             'business_id' => $business->id,
             'name' => $request->business_name.' - Main Branch',
-            'code' => 'MAIN001',
+            'code' => app(\App\Services\CodeGeneratorService::class)->branchCode($business),
             'address' => $request->address,
             'phone' => $request->phone,
             'is_active' => true,

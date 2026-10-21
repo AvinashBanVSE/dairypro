@@ -207,11 +207,24 @@ class BranchController extends Controller
 
         $user = $request->user();
 
+        // Resolve business_id first so the code-uniqueness rule can be scoped to it
+        if ($user->hasRole('portal_owner')) {
+            // Get business_id from portal context (set by HandlePortalOwnerContext middleware)
+            $businessId = $request->attributes->get('portal_business_context');
+            if (! $businessId) {
+                return $this->validationErrorResponse([], 'Business context is required. Please select a business first.');
+            }
+        } else {
+            $businessId = $user->business_id;
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'code' => [
-                'required', 'string', 'max:50',
-                Rule::unique('branches', 'code')->where(fn ($q) => $q->whereNull('deleted_at')),
+                'nullable', 'string', 'max:50',
+                Rule::unique('branches', 'code')->where(fn ($q) => $q
+                    ->where('business_id', $businessId)
+                    ->whereNull('deleted_at')),
             ],
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
@@ -226,17 +239,12 @@ class BranchController extends Controller
         $branchData = $request->only([
             'name', 'code', 'address', 'phone', 'timezone', 'is_active',
         ]);
+        $branchData['business_id'] = $businessId;
 
-        // Add business_id - Portal Owners use context from middleware, Business Owners use their own
-        if ($user->hasRole('portal_owner')) {
-            // Get business_id from portal context (set by HandlePortalOwnerContext middleware)
-            $businessId = $request->attributes->get('portal_business_context');
-            if (! $businessId) {
-                return $this->validationErrorResponse([], 'Business context is required. Please select a business first.');
-            }
-            $branchData['business_id'] = $businessId;
-        } else {
-            $branchData['business_id'] = $user->business_id;
+        // Auto-generate a readable, collision-safe code when the user leaves it blank
+        if (empty($branchData['code'])) {
+            $business = \App\Models\Business::find($branchData['business_id']);
+            $branchData['code'] = app(\App\Services\CodeGeneratorService::class)->branchCode($business, $branchData['name']);
         }
 
         $branch = Branch::create($branchData);
@@ -334,7 +342,14 @@ class BranchController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'sometimes|string|max:255',
-            'code' => ['sometimes', 'string', 'max:50', Rule::unique('branches', 'code')->ignore($branch->id)],
+            'code' => [
+                'sometimes', 'string', 'max:50',
+                Rule::unique('branches', 'code')
+                    ->ignore($branch->id)
+                    ->where(fn ($q) => $q
+                        ->where('business_id', $branch->business_id)
+                        ->whereNull('deleted_at')),
+            ],
             'address' => 'nullable|string',
             'phone' => 'nullable|string|max:20',
             'timezone' => 'nullable|string|max:50',

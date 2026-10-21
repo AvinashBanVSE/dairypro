@@ -1,0 +1,49 @@
+feat: Option B readable auto-generated codes (per-business uniqueness) - P1-P7
+
+## NEW
+- backend/app/Services/CodeGeneratorService.php - single source for readable codes
+  - businessCode() -> {acronym}-{NNN} (global)
+  - branchCode() -> {biz}-{MAIN|acronym}-{NNN} (per business, MAIN suffix when name contains 'main')
+  - customerCode() -> CUST-{biz}-{NNN} (per business)
+  - supplierCode() -> SUP-{biz}-{NNN} (per business)
+  - Sequence = max trailing integer + 1, padded, with collision retry (4-hex suffix, max 8 attempts)
+- backend/database/migrations/2026_10_19_000100_make_branch_codes_unique_per_business.php - (business_id,code,deleted_at)
+- backend/database/migrations/2026_10_19_000200_make_customer_codes_unique_per_business.php - (business_id,customer_code,deleted_at)
+- backend/database/migrations/2026_10_19_000300_make_supplier_codes_unique_per_business.php - (business_id,supplier_code,deleted_at)
+- backend/database/factories/BusinessFactory.php - no longer hardcodes BUS+random, delegates to model boot hook
+- backend/app/Jobs/PopulateBranchDataJob.php - uses CodeGeneratorService for customer codes
+- backend/tests/Unit/CodeGeneratorServiceTest.php - 9 test cases
+
+## MODIFIED
+- backend/app/Models/Business.php - boot creating hook auto-gens business_code via app(CodeGeneratorService::class)
+- backend/app/Http/Controllers/Api/PortalBusinessController.php - passes nullable code, default branch code via service, removed Str import
+- backend/app/Http/Controllers/Api/BranchController.php - business-scoped unique validation, code optional+auto-gen, update scoped unique
+- backend/app/Http/Controllers/Api/CustomerController.php - service CUST-{biz}-{seq}, business-scoped unique, business_id resolved from branch context
+- backend/app/Http/Controllers/Api/CustomerImportController.php - CSV uses service format, removed generateCustomerCode()
+- backend/app/Http/Controllers/Api/SupplierController.php - code nullable->auto SUP-{biz}-{seq}, business-scoped unique, update keeps existing if blank
+- frontend/src/pages/purchase/SupplierFormPage.tsx - code no longer required, help text added
+- frontend/src/pages/branches/BranchDashboard.tsx - label no asterisk, placeholder updated, helper text added
+- e2e-tests/tests/*-workflow.spec.ts (4 files) - SUP001 placeholder -> /auto-generated if left blank/ regex
+
+## CRITICAL FIX
+- Portal owner/staff may not carry business_id on user row (e.g. staff users in BranchManagementTest)
+- Fixed: $businessId = $user->business_id ?? Branch::find($branchId)?->business_id (branch context guaranteed by validateBranchContextRequired)
+- Applied to CustomerController::store and SupplierController::store (validation scope + create)
+
+## VERIFIED
+- BUS+random pattern completely removed (0 occurrences)
+- MAIN001 hardcode only in SetupMultiTenantTestData (explicit data, fine)
+- 14-digit timestamp customer code pattern removed (0 occurrences)
+- e2e SUP001 locator updated (0 remnants in source)
+- All new migrations are pure relaxations (down() restores old), safe on existing data
+- SetupMultiTenantTestData uses globally-unique codes (unchanged)
+- ComprehensiveMultiTenantTest uses per-business MAIN001/SOUTH001/etc. (compatible)
+- BranchManagementTest creates CUST001 twice in separate RefreshDatabase tests (OK)
+
+## P7 TEST COMMANDS (user machine or 192.168.1.230)
+- cd backend && php artisan optimize:clear && php artisan migrate:fresh --seed --env=testing && php artisan test --env=testing
+- cd frontend && npx tsc --noEmit
+- cd e2e-tests && npx playwright test tests/s03-portal-setup.spec.ts
+
+## EXPECTED RESULT
+- s03 creates 2 businesses without MAIN001 collision (AD-001/AD-MAIN-001, GDF-001/GDF-MAIN-001) - previously 422 on second business.

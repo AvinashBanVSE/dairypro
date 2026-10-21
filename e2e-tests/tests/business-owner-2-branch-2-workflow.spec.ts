@@ -596,8 +596,8 @@ test('Business Owner 2 - Branch 2 - Complete Workflow (Create Branch, Customers,
       await page.waitForURL('**/purchase/suppliers/new');
       await page.waitForLoadState('networkidle');
       
-      // Fill supplier_code (required)
-      const codeInput = page.getByPlaceholder('SUP001');
+      // Fill supplier_code (optional, tests explicit value)
+      const codeInput = page.getByPlaceholder(/auto-generated if left blank/);
       await codeInput.waitFor({ state: 'visible', timeout: 10000 });
       await codeInput.click();
       await codeInput.fill(`SUP-B2B2-${i}`);

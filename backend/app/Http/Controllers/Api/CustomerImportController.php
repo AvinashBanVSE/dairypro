@@ -214,9 +214,9 @@ class CustomerImportController extends Controller
                     continue;
                 }
 
-                // Generate customer code
-                $branchCode = $rowData['branch_code'];
-                $customerCode = $this->generateCustomerCode($branchCode);
+                // Generate customer code (CUST-{business_code}-{seq}, consistent with API)
+                $business = \App\Models\Business::find($branch['business_id']);
+                $customerCode = app(\App\Services\CodeGeneratorService::class)->customerCode($business);
 
                 // Create customer
                 $branch = $branches[$rowData['branch_code']];
@@ -258,35 +258,6 @@ class CustomerImportController extends Controller
 
             return $this->serverErrorResponse('Failed to import customers: '.$e->getMessage());
         }
-    }
-
-    /**
-     * Generate unique customer code
-     */
-    private function generateCustomerCode(string $branchCode): string
-    {
-        // Get last customer code for this branch
-        $lastCustomer = Customer::whereHas('branch', function ($query) use ($branchCode) {
-            $query->where('code', $branchCode);
-        })
-            ->orderBy('created_at', 'desc')
-            ->first();
-
-        if ($lastCustomer && preg_match('/(\d+)$/', $lastCustomer->customer_code, $matches)) {
-            $nextNumber = intval($matches[1]) + 1;
-        } else {
-            $nextNumber = 1;
-        }
-
-        $code = strtoupper($branchCode).str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
-
-        // Ensure uniqueness
-        while (Customer::where('customer_code', $code)->exists()) {
-            $nextNumber++;
-            $code = strtoupper($branchCode).str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
-        }
-
-        return $code;
     }
 
     /**

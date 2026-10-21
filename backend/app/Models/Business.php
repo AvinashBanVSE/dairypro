@@ -74,9 +74,9 @@ class Business extends Model
                 $model->id = (string) Str::uuid();
             }
 
-            // Auto-generate business code if not provided
+            // Auto-generate readable business code if not provided
             if (empty($model->business_code)) {
-                $model->business_code = 'BUS'.strtoupper(Str::random(6));
+                $model->business_code = app(\App\Services\CodeGeneratorService::class)->businessCode($model->business_name);
             }
         });
     }

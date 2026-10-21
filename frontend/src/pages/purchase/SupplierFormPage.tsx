@@ -123,17 +123,18 @@ const SupplierFormPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Supplier Code <span className="text-red-500">*</span>
+                Supplier Code
               </label>
               <input
                 type="text"
-                {...register('supplier_code', { required: 'Supplier code is required' })}
+                {...register('supplier_code')}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="SUP001"
+                placeholder="SUP-AD-001-0001 (auto-generated if left blank)"
               />
               {errors.supplier_code && (
                 <p className="text-red-500 text-sm mt-1">{errors.supplier_code.message}</p>
               )}
+              <p className="text-xs text-gray-500 mt-1">Leave blank to auto-generate a unique code.</p>
             </div>
 
             <div>

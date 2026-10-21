@@ -216,11 +216,11 @@ class PopulateBranchDataJob implements ShouldQueue
             \Illuminate\Support\Facades\Auth::login($portalOwner);
         }
 
-        foreach ($this->data['customers'] as $index => $customerData) {
+        foreach ($this->data['customers'] as $customerData) {
             $customer = Customer::create([
                 'business_id' => $business->id,
                 'branch_id' => $branch->id,
-                'customer_code' => 'CUST-'.strtoupper(substr($branch->code, 0, 3)).'-'.str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT), // Required field
+                'customer_code' => app(\App\Services\CodeGeneratorService::class)->customerCode($business),
                 'name' => $customerData['name'],
                 'phone' => $customerData['phone'],
                 'customer_type' => 'retail',

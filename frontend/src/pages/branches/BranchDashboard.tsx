@@ -700,16 +700,16 @@ function BranchFormModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Branch Code *
+                Branch Code
               </label>
               <input
                 type="text"
-                required
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                placeholder="Enter branch code (e.g., MAIN)"
+                placeholder="Enter branch code (auto-generates if left blank)"
               />
+              <p className="text-xs text-gray-500 mt-1">Leave blank to auto-generate a unique code.</p>
             </div>
 
             <div>

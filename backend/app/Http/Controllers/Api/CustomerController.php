@@ -257,11 +257,9 @@ class CustomerController extends Controller
      * - Delivery Staff: DENIED (read-only role)
      *
      * Customer Code Generation:
-     * If customer_code not provided, auto-generates 14-digit unique code:
-     * - Format: UUUUUUUUUUNNNN (10-digit Unix timestamp + 4-digit random suffix)
-     * - Example: 17356421349847 (timestamp: 1735642134, random: 9847)
-     * - Collision prevention: Checks uniqueness with retry logic (max 10 attempts)
-     * - Fallback: Uses microseconds if collision persists (virtually impossible)
+     * If customer_code not provided, auto-generates a readable unique code:
+     * - Format: CUST-{business_code}-{sequence} (e.g. CUST-AD-001-0001)
+     * - Scope: Sequence is per business, collision-safe via CodeGeneratorService retry loop
      * - Manual override: Customer can provide custom code if desired
      *
      * Validation Rules:
@@ -271,7 +269,7 @@ class CustomerController extends Controller
      * - address: Required, text field for delivery address
      * - customer_type: Required, enum (SUBSCRIPTION or WALK_IN)
      * - join_date: Optional, defaults to current date
-     * - customer_code: Optional, max 50 characters, globally unique (overrides auto-generation)
+     * - customer_code: Optional, max 50 characters, unique per business (overrides auto-generation)
      *
      * Phone Uniqueness:
      * - Scoped to branch: Same phone can exist across different branches
@@ -322,6 +320,10 @@ class CustomerController extends Controller
         $user = $request->user();
         $branchId = $this->getBranchId($request);
 
+        // Resolve owning business from the active branch first (portal owners / staff
+        // may not carry business_id on the user row); the code uniqueness scope depends on it
+        $businessId = $user->business_id ?? \App\Models\Branch::find($branchId)?->business_id;
+
         $request->validate([
             'name' => 'required|string|max:255',
             'phone' => [
@@ -340,40 +342,22 @@ class CustomerController extends Controller
                 'nullable',
                 'string',
                 'max:50',
-                Rule::unique('customers')->whereNull('deleted_at'),
+                Rule::unique('customers')
+                    ->where(fn ($q) => $q
+                        ->where('business_id', $businessId)
+                        ->whereNull('deleted_at')),
             ],
         ]);
 
-        // Generate timestamp-based customer code if not provided (14-digit format: UUUUUUUUUUNNNN)
+        // Generate a readable customer code when none is provided (CUST-{biz}-{seq})
         $customerCode = $request->customer_code;
-        if (! $customerCode) {
-            $attempts = 0;
-            $maxAttempts = 10;
-
-            do {
-                // Generate 10-digit Unix timestamp + 4-digit random suffix
-                $timestamp = now()->timestamp; // 10 digits
-                $randomSuffix = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT); // 4 digits
-                $customerCode = $timestamp.$randomSuffix; // Total: 14 digits
-
-                // Check for uniqueness (extremely rare collision)
-                $exists = Customer::withTrashed()
-                    ->where('customer_code', $customerCode)
-                    ->exists();
-
-                $attempts++;
-            } while ($exists && $attempts < $maxAttempts);
-
-            // Fallback: if still collision after max attempts (virtually impossible)
-            if ($exists) {
-                // Add microseconds as additional uniqueness
-                $microtime = (int) (microtime(true) * 10000);
-                $customerCode = $timestamp.str_pad((string) ($microtime % 10000), 4, '0', STR_PAD_LEFT);
-            }
+        if (! $customerCode && $businessId) {
+            $business = \App\Models\Business::find($businessId);
+            $customerCode = app(\App\Services\CodeGeneratorService::class)->customerCode($business);
         }
 
         $customer = Customer::create([
-            'business_id' => $user->business_id,
+            'business_id' => $businessId,
             'branch_id' => $branchId,
             'customer_code' => $customerCode,
             'name' => $request->name,

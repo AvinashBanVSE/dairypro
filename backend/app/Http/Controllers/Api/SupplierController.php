@@ -118,10 +118,19 @@ class SupplierController extends Controller
         // Authorize - check if user can create suppliers
         $this->authorize('create', Supplier::class);
 
+        $user = $request->user();
+        $branchId = $this->getBranchId($request);
+
+        // Resolve owning business from the active branch first (portal owners / staff
+        // may not carry business_id on the user row); the code uniqueness scope depends on it
+        $businessId = $user->business_id ?? \App\Models\Branch::find($branchId)?->business_id;
+
         $request->validate([
             'supplier_code' => [
-                'required', 'string', 'max:50',
-                Rule::unique('suppliers', 'supplier_code')->where(fn ($q) => $q->whereNull('deleted_at')),
+                'nullable', 'string', 'max:50',
+                Rule::unique('suppliers', 'supplier_code')->where(fn ($q) => $q
+                    ->where('business_id', $businessId)
+                    ->whereNull('deleted_at')),
             ],
             'name' => 'required|string|max:255',
             'contact_person' => 'nullable|string|max:255',
@@ -137,13 +146,17 @@ class SupplierController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $user = $request->user();
-        $branchId = $this->getBranchId($request);
+        // Auto-generate a readable supplier code when none is provided (SUP-{biz}-{seq})
+        $supplierCode = $request->supplier_code;
+        if (! $supplierCode && $businessId) {
+            $business = \App\Models\Business::find($businessId);
+            $supplierCode = app(\App\Services\CodeGeneratorService::class)->supplierCode($business);
+        }
 
         $supplier = Supplier::create([
-            'business_id' => $user->business_id,
+            'business_id' => $businessId,
             'branch_id' => $branchId,
-            'supplier_code' => $request->supplier_code,
+            'supplier_code' => $supplierCode,
             'name' => $request->name,
             'contact_person' => $request->contact_person,
             'phone' => $request->phone,
@@ -185,10 +198,14 @@ class SupplierController extends Controller
 
         $request->validate([
             'supplier_code' => [
-                'required',
+                'nullable',
                 'string',
                 'max:50',
-                Rule::unique('suppliers', 'supplier_code')->ignore($supplier->id),
+                Rule::unique('suppliers', 'supplier_code')
+                    ->ignore($supplier->id)
+                    ->where(fn ($q) => $q
+                        ->where('business_id', $supplier->business_id)
+                        ->whereNull('deleted_at')),
             ],
             'name' => 'required|string|max:255',
             'contact_person' => 'nullable|string|max:255',
@@ -205,7 +222,7 @@ class SupplierController extends Controller
         ]);
 
         $supplier->update([
-            'supplier_code' => $request->supplier_code,
+            'supplier_code' => $request->supplier_code ?: $supplier->supplier_code,
             'name' => $request->name,
             'contact_person' => $request->contact_person,
             'phone' => $request->phone,
