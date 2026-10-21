@@ -351,7 +351,7 @@ export default function UsersPage() {
       resolver: yupResolver(userSchema),
       defaultValues: {
         is_active: true,
-        roles: ['counter_staff']
+        roles: []
       }
     })
   
@@ -628,6 +628,7 @@ export default function UsersPage() {
           toast('Selection cleared', { icon: 'ℹ️' })
         } else if (showCreateForm) {
           setShowCreateForm(false)
+          resetCreate()
         } else if (editingUser) {
           setEditingUser(null)
         } else if (viewingUser) {
@@ -640,6 +641,7 @@ export default function UsersPage() {
         if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA') {
           e.preventDefault()
           setShowCreateForm(true)
+          resetCreate()
         }
       }
     }
@@ -693,7 +695,10 @@ export default function UsersPage() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => setShowCreateForm(!showCreateForm)}
+            onClick={() => {
+              setShowCreateForm(!showCreateForm)
+              if (!showCreateForm) resetCreate()
+            }}
             className="btn-primary btn-md"
           >
             {showCreateForm ? <><X className="h-5 w-5" /> Cancel</> : <><Plus className="h-5 w-5" /> Add User</>}
@@ -1108,7 +1113,10 @@ export default function UsersPage() {
             <div className="flex justify-end space-x-3">
               <button
                 type="button"
-                onClick={() => setShowCreateForm(false)}
+                onClick={() => {
+                  setShowCreateForm(false)
+                  resetCreate()
+                }}
                 className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
               >
                 Cancel
