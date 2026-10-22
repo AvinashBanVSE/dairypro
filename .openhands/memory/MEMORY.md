@@ -2,7 +2,7 @@
 
 ## Repo facts (verified 2026-10-19)
 - Workspace root: `/home/openhands/workspace/project/dairypro` — fresh clone, clean git tree on `main`. Origin: `https://github.com/AvinashBanVSE/dairypro.git`.
-- Monorepo: `backend/` (Laravel 12 + PostgreSQL, 315 PHP files, 57 migrations, 159 routes in `routes/api.php`), `frontend/` (React 18 + Vite, 97 src files), `DairyProApp/` (Kotlin/Compose/Hilt/Room/Retrofit, 51 .kt files), `e2e-tests/` (Playwright, 15 spec files).
+- Monorepo: `backend/` (Laravel 12 + PostgreSQL, 315 PHP files, 57 migrations, **218 unique routes** in `routes/api.php` — the earlier "159" figure is stale; 27 controllers, 10 of which have zero route coverage per `BACKEND_TEST_COVERAGE_REPORT.md`), `frontend/` (React 18 + Vite, 97 src files), `DairyProApp/` (Kotlin/Compose/Hilt/Room/Retrofit, 51 .kt files), `e2e-tests/` (Playwright, 15+ spec files — now includes ui-01…ui-14 series).
 - Root `README.md` points to a `DOCUMENTATION/` folder that **does not exist** in this clone — the real operating reference is `AGENTS.md` (setup, DB creds, test order, server ports).
 - `AGENTS.md` is the authoritative setup/test guide. Key quirks: use port 8080 for `php artisan serve` (8000 is taken by Agent Canvas static server); backend at 127.0.0.1:8080; frontend dev at 5173.
 
@@ -70,3 +70,15 @@
   changes since then (supplier/branch/customer code formats) are the prime suspects for new failures.
 
 See daily log `2026-10-19.md` for session notes.
+## Coverage docs (2026-10-22, RECONCILED)
+- `BACKEND_TEST_COVERAGE_REPORT.md` + `BACKEND_TEST_COVERAGE_VERIFICATION.md` were reconciled by an independent re-parse. **Final figures (both docs agree):** 218 unique routes (216 controller-backed + 2 closures), 64 test endpoints, **61/216 = 28.2% covered**, 367 test methods, 1005 assertions, 27 controllers (10 zero-coverage, 3 full), 29 status-only tests (7 positive). Per-controller: DeliveryController 7/10, UserController 3/10, PaymentController 2/5.
+- Verification v1's "63 endpoints / 60 covered / DOC-1 store() error" were ITS OWN parser bugs (apostrophe-URL in `SecurityTest.php:58`; mis-quotation of §8.5) — corrected in the docs; report's numbers were closer to truth than v1's.
+- See daily log `2026-10-22.md` for full reconciliation detail.
+
+## Remediation tests (2026-10-22, Task C) — coverage 28.2% → 41.7%
+- 6 new test files in `backend/tests/Feature/` (SystemSetting, Permission, Supplier, SupplierPayment, SupplierMonthlyPayment, Route). Full suite on 230: **374 passed, 3 failed (1280 assertions)** — the 3 failures are real code bugs (kept failing per user rule; code NOT changed).
+- **Bug 1:** `SupplierController::search()` uses `$query = $request->query` (InputBag object) → 500 on every call (SupplierController.php:701).
+- **Bug 2:** `SupplierPaymentController` calls 3 undefined methods on `SupplierLedgerService`: `recordSupplierPayment`, `getPaymentStats`, `reverseSupplierPayment` (only `recordPayment` exists) → store()/statistics()/destroy() all 500.
+- **Bug 3 (security):** `SupplierMonthlyPaymentController::index()` has NO role gate/authorize → `counter_staff`/`delivery_staff` can read monthly payment financial data (200 vs policy's 403).
+- Remaining zero-coverage controllers (deferred, need complex fixtures): GoodsReceipt (0/10), PurchaseOrder (0/10), RawMaterialProcessing (0/8), SupplierMonthlyStatement (0/8).
+- New coverage parser: `/tmp/coverage_final3.py` (regex route-pattern matching; literal test URLs match `{param}` routes). See daily log 2026-10-22 Session B for test-creation gotchas.
