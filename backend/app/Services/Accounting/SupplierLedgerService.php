@@ -6,6 +6,7 @@ namespace App\Services\Accounting;
 
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
+use App\Models\SupplierPayment;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -106,6 +107,117 @@ class SupplierLedgerService
                 'created_by' => $userId,
             ]);
         });
+    }
+
+    /**
+     * Record a supplier payment (creates the payment row + ledger entry).
+     */
+    public function recordSupplierPayment(array $data): SupplierPayment
+    {
+        return DB::transaction(function () use ($data) {
+            $supplier = Supplier::find($data['supplier_id']);
+            if (! $supplier) {
+                throw new \Exception("Supplier not found: {$data['supplier_id']}");
+            }
+
+            $paymentNumber = $this->generatePaymentNumber($data['branch_id']);
+
+            $payment = SupplierPayment::create([
+                'business_id' => $supplier->business_id,
+                'branch_id' => $data['branch_id'],
+                'supplier_id' => $supplier->id,
+                'payment_number' => $paymentNumber,
+                'payment_date' => $data['payment_date'],
+                'amount' => $data['amount'],
+                'payment_method' => $data['payment_method'],
+                'reference_number' => $data['reference_number'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'recorded_by' => $data['paid_by'],
+            ]);
+
+            $this->recordPayment(
+                $supplier->id,
+                $payment->id,
+                (float) $data['amount'],
+                Carbon::parse($data['payment_date']),
+                $data['paid_by']
+            );
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Get supplier payment statistics for a branch.
+     */
+    public function getPaymentStats(string $branchId, ?Carbon $fromDate = null, ?Carbon $toDate = null): array
+    {
+        $query = SupplierPayment::where('branch_id', $branchId);
+
+        if ($fromDate) {
+            $query->where('payment_date', '>=', $fromDate->toDateString());
+        }
+
+        if ($toDate) {
+            $query->where('payment_date', '<=', $toDate->toDateString());
+        }
+
+        $payments = $query->get();
+
+        return [
+            'total_payments' => $payments->count(),
+            'total_amount' => (float) $payments->sum('amount'),
+            'avg_payment_amount' => $payments->avg('amount') !== null ? (float) $payments->avg('amount') : 0.0,
+            'by_method' => $payments->groupBy('payment_method')->map(fn ($group) => [
+                'count' => $group->count(),
+                'amount' => (float) $group->sum('amount'),
+            ]),
+        ];
+    }
+
+    /**
+     * Reverse a supplier payment (delete payment + ledger entry, restore balance).
+     */
+    public function reverseSupplierPayment(SupplierPayment $payment): void
+    {
+        DB::transaction(function () use ($payment) {
+            $supplier = Supplier::find($payment->supplier_id);
+            if (! $supplier) {
+                throw new \Exception("Supplier not found: {$payment->supplier_id}");
+            }
+
+            // Remove the matching ledger entry
+            SupplierLedger::where('reference_type', 'payment')
+                ->where('reference_id', $payment->id)
+                ->delete();
+
+            // Restore supplier balance (payment had reduced it)
+            $restoredBalance = (float) $supplier->current_balance + (float) $payment->amount;
+            $supplier->update(['current_balance' => $restoredBalance]);
+
+            $payment->delete();
+        });
+    }
+
+    /**
+     * Generate a unique payment number for a branch.
+     */
+    private function generatePaymentNumber(string $branchId): string
+    {
+        $prefix = 'PAY-'.now()->format('Ymd').'-';
+
+        $lastPayment = SupplierPayment::where('payment_number', 'LIKE', $prefix.'%')
+            ->where('branch_id', $branchId)
+            ->orderBy('payment_number', 'desc')
+            ->first();
+
+        $nextNumber = 1;
+        if ($lastPayment && str_starts_with($lastPayment->payment_number, $prefix)) {
+            $lastNumber = (int) substr($lastPayment->payment_number, strlen($prefix));
+            $nextNumber = $lastNumber + 1;
+        }
+
+        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     /**

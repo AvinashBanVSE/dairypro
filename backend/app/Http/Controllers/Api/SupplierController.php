@@ -693,7 +693,7 @@ class SupplierController extends Controller
         ]);
 
         $branchId = $this->getBranchId($request);
-        $query = $request->query;
+        $query = $request->input('query');
 
         $suppliers = Supplier::where('branch_id', $branchId)
             ->where('is_active', true)

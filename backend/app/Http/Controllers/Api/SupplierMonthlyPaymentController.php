@@ -26,6 +26,8 @@ class SupplierMonthlyPaymentController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $this->authorize('viewAny', SupplierMonthlyPayment::class);
+
         $request->validate([
             'supplier_id' => 'sometimes|uuid|exists:suppliers,id',
             'statement_id' => 'sometimes|uuid|exists:supplier_monthly_statements,id',
