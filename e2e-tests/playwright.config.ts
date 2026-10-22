@@ -42,8 +42,11 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
 
   /* Configure workers for parallel execution */
-  /* 2 workers: Worker 1 for Business Owner 1, Worker 2 for Business Owner 2 */
-  workers: isCI ? 1 : 2,
+  /* Sequential run is required: the backend enforces `throttle:5,1` on POST
+     /auth/login (5 logins per minute per client IP) and every test logs in.
+     Parallel workers share a module-scoped `paceLogin` counter in fixtures,
+     so concurrency causes cascading 429s and waitForURL timeouts. */
+  workers: 1,
   
   /* Reporter to use */
   reporter: [

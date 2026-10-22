@@ -319,11 +319,11 @@ class PaymentController extends Controller
             $query->where('customer_id', $request->customer_id);
         }
 
-        if ($request->has('date_from')) {
+        if ($request->filled('date_from')) {
             $query->whereDate('payment_date', '>=', $request->date_from);
         }
 
-        if ($request->has('date_to')) {
+        if ($request->filled('date_to')) {
             $query->whereDate('payment_date', '<=', $request->date_to);
         }
 
