@@ -76,9 +76,7 @@ See daily log `2026-10-19.md` for session notes.
 - See daily log `2026-10-22.md` for full reconciliation detail.
 
 ## Remediation tests (2026-10-22, Task C) — coverage 28.2% → 41.7%
-- 6 new test files in `backend/tests/Feature/` (SystemSetting, Permission, Supplier, SupplierPayment, SupplierMonthlyPayment, Route). Full suite on 230: **374 passed, 3 failed (1280 assertions)** — the 3 failures are real code bugs (kept failing per user rule; code NOT changed).
-- **Bug 1:** `SupplierController::search()` uses `$query = $request->query` (InputBag object) → 500 on every call (SupplierController.php:701).
-- **Bug 2:** `SupplierPaymentController` calls 3 undefined methods on `SupplierLedgerService`: `recordSupplierPayment`, `getPaymentStats`, `reverseSupplierPayment` (only `recordPayment` exists) → store()/statistics()/destroy() all 500.
-- **Bug 3 (security):** `SupplierMonthlyPaymentController::index()` has NO role gate/authorize → `counter_staff`/`delivery_staff` can read monthly payment financial data (200 vs policy's 403).
+- 6 new test files in `backend/tests/Feature/` (SystemSetting, Permission, Supplier, SupplierPayment, SupplierMonthlyPayment, Route). Full suite on 230: **377 passed (1283 assertions)** — up from baseline 313/313.
+- 3 code bugs were discovered by the new tests, then **FIXED** (user approved code changes): `SupplierController::search()` (InputBag→string 500, fixed via `input('query')`), `SupplierLedgerService` missing `recordSupplierPayment()`/`getPaymentStats()`/`reverseSupplierPayment()` (all added — store/statistics/destroy were 500), and `SupplierMonthlyPaymentController::index()` missing `authorize('viewAny')` (counter_staff/delivery_staff could read financial data — security). Fix commit `995f0f0`.
 - Remaining zero-coverage controllers (deferred, need complex fixtures): GoodsReceipt (0/10), PurchaseOrder (0/10), RawMaterialProcessing (0/8), SupplierMonthlyStatement (0/8).
 - New coverage parser: `/tmp/coverage_final3.py` (regex route-pattern matching; literal test URLs match `{param}` routes). See daily log 2026-10-22 Session B for test-creation gotchas.
