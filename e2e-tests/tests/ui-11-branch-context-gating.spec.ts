@@ -123,11 +123,11 @@ test.describe('U11 — Branch Context Gating', () => {
     await expect(page.getByRole('button', { name: /Add Customer/i }).first()).toBeEnabled();
 
     const runPhone = '9' + String(Date.now()).slice(-9);
-    const customerName = `U11 Branch Customer ${runPhone.slice(-4)}`;
+    const customerName = 'Vaibhav Naik';
     await page.getByRole('button', { name: /Add Customer/i }).first().click();
     await page.getByPlaceholder(/Enter customer name/i).fill(customerName);
     await page.getByPlaceholder(/10-digit phone number/i).first().fill(runPhone);
-    await page.getByPlaceholder(/Enter complete address/i).fill('3, Laxmi Road, Pune');
+    await page.getByPlaceholder(/Enter complete address/i).fill('11, Narayan Peth, Pune 411031');
     await page.getByRole('button', { name: /Create Customer/i }).last().click();
     await expect(page.getByText(customerName)).toBeVisible({ timeout: 10_000 });
 

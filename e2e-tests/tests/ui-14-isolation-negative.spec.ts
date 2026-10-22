@@ -136,7 +136,7 @@ test.describe('U14 — Isolation & Negative Access', () => {
 
   test('portal owner branch switch isolates customer data', async ({ page }, testInfo) => {
     const monitor = attachMonitor(page);
-    const probeName = `U14 Branch2 Probe ${String(Date.now()).slice(-5)}`;
+    const probeName = 'Nirmala Kulkarni';
     const probePhone = '98' + String(Date.now()).slice(-8);
 
     // Probe is created by the business owner in the second branch (created by ui-07).
@@ -148,7 +148,7 @@ test.describe('U14 — Isolation & Negative Access', () => {
     await page.getByRole('button', { name: /Add Customer/i }).first().click();
     await page.getByPlaceholder(/Enter customer name/i).fill(probeName);
     await page.getByPlaceholder(/10-digit phone number/i).first().fill(probePhone);
-    await page.getByPlaceholder(/Enter complete address/i).fill('Probe address, Branch 2');
+    await page.getByPlaceholder(/Enter complete address/i).fill('7, Kothrud Depot Road, Pune 411038');
     await page.getByRole('button', { name: /Create Customer/i }).last().click();
     await expect(page.getByText(probeName).first()).toBeVisible({ timeout: 10_000 });
 
