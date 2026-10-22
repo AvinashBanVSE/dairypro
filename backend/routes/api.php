@@ -76,14 +76,17 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/login', [AuthController::class, 'login']);
     });
 
-    // Customer Import - Rate limited to prevent abuse (10 per hour)
-    Route::middleware(['auth:sanctum', 'user.active', 'user.role:business_owner,manager,portal_owner', 'enforce.business', 'enforce.branch', 'throttle:10,60'])->group(function () {
+    // Customer Import - Rate limited to prevent abuse (10 per hour per user)
+    Route::middleware(['auth:sanctum', 'user.active', 'user.role:business_owner,manager,portal_owner', 'enforce.business', 'enforce.branch', 'throttle:import.customers'])->group(function () {
         Route::post('/customers/import/validate', [\App\Http\Controllers\Api\CustomerImportController::class, 'validateCsv']);
         Route::post('/customers/import', [\App\Http\Controllers\Api\CustomerImportController::class, 'import']);
     });
 
-    // Protected routes with comprehensive business and branch validation
-    Route::middleware(['auth:sanctum', 'user.active', 'enforce.business', 'enforce.branch'])->group(function () {
+    // Protected routes with comprehensive business and branch validation.
+    // The generic 'api' limiter caps normal traffic at 300 requests/min per
+    // authenticated user (60/min for unauthenticated callers, keyed by IP) so
+    // dashboard and page-load calls cannot be hammered without bound.
+    Route::middleware(['auth:sanctum', 'user.active', 'enforce.business', 'enforce.branch', 'throttle:api'])->group(function () {
 
         // Authentication
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -128,7 +131,7 @@ Route::prefix('v1')->group(function () {
         // Deliveries
         // Place specific routes BEFORE the apiResource to avoid conflicts with {delivery}
         Route::get('/deliveries/stats/summary', [DeliveryController::class, 'stats']);
-        Route::post('/deliveries/generate', [DeliveryController::class, 'generateForDate'])->middleware('throttle:30,60');
+        Route::post('/deliveries/generate', [DeliveryController::class, 'generateForDate'])->middleware('throttle:deliveries.generate');
         Route::get('/deliveries/{delivery}/pdf', [DeliveryController::class, 'pdf']);
         Route::post('/deliveries/{id}/assign', [DeliveryController::class, 'assign'])->middleware('can:assign-deliveries');
         Route::post('/deliveries/{id}/reassign', [DeliveryController::class, 'reassign'])->middleware('can:assign-deliveries');
@@ -215,7 +218,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/invoices', [InvoiceController::class, 'index']);
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show']);
         // Invoice generation rate limited (20 per hour)
-        Route::post('/invoices/generate-monthly', [InvoiceController::class, 'generateMonthly'])->middleware('throttle:20,60');
+        Route::post('/invoices/generate-monthly', [InvoiceController::class, 'generateMonthly'])->middleware('throttle:invoices.generate');
         Route::post('/invoices/{invoice}/issue', [InvoiceController::class, 'issue']);
         Route::post('/invoices/{invoice}/payment', [InvoiceController::class, 'recordPayment']);
         Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
@@ -271,8 +274,8 @@ Route::prefix('v1')->group(function () {
             // Monthly Statements
             Route::get('/statements', [SupplierMonthlyStatementController::class, 'index']);
             // Statement generation rate limited (15 per hour)
-            Route::post('/statements/generate', [SupplierMonthlyStatementController::class, 'generate'])->middleware('throttle:15,60');
-            Route::post('/statements/generate-all', [SupplierMonthlyStatementController::class, 'generateAll'])->middleware('throttle:5,60');
+            Route::post('/statements/generate', [SupplierMonthlyStatementController::class, 'generate'])->middleware('throttle:statements.generate');
+            Route::post('/statements/generate-all', [SupplierMonthlyStatementController::class, 'generateAll'])->middleware('throttle:statements.generate-all');
             Route::get('/statements/{statement}', [SupplierMonthlyStatementController::class, 'show']);
             Route::get('/statements/{statement}/details', [SupplierMonthlyStatementController::class, 'details']);
             Route::put('/statements/{statement}/status', [SupplierMonthlyStatementController::class, 'updateStatus']);

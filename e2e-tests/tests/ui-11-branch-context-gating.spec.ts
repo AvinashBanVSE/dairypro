@@ -86,8 +86,8 @@ test.describe('U11 — Branch Context Gating', () => {
     await gotoSection(page, 'Inventory');
     await expect(page.getByText('Branch Selection Required')).toBeVisible({ timeout: 10_000 });
 
-    // Switch to Branch 2
-    await selectBranchOption(page, 'Branch 2');
+    // Switch to the second branch (created by ui-07)
+    await selectBranchOption(page, /Wagholi|Hingane/);
     await expect(page.getByText('Branch Mode').first()).toBeVisible({ timeout: 5_000 });
 
     // Branch Mode - Inventory page shows content with buttons
@@ -114,8 +114,8 @@ test.describe('U11 — Branch Context Gating', () => {
     await gotoSection(page, 'Inventory');
     await expect(page.getByText('Branch Selection Required')).toBeVisible({ timeout: 10_000 });
 
-    // Switch to Branch 2
-    await selectBranchOption(page, 'Branch 2');
+    // Switch to the second branch (created by ui-07)
+    await selectBranchOption(page, /Wagholi|Hingane/);
     await expect(page.getByText('Branch Mode').first()).toBeVisible({ timeout: 5_000 });
 
     // Branch Mode - Customers page shows customer list with Add Customer button

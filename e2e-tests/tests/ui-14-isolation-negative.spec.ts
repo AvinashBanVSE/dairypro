@@ -139,10 +139,10 @@ test.describe('U14 — Isolation & Negative Access', () => {
     const probeName = `U14 Branch2 Probe ${String(Date.now()).slice(-5)}`;
     const probePhone = '98' + String(Date.now()).slice(-8);
 
-    // Probe is created by the business owner in Branch 2 (verified working).
+    // Probe is created by the business owner in the second branch (created by ui-07).
     await loginAs(page, '9000000001');
     await paceLogin(page);
-    await selectBranchOption(page, 'Branch 2');
+    await selectBranchOption(page, /Wagholi|Hingane/);
     await expectMode(page, 'Branch Mode');
     await gotoSection(page, 'Customers');
     await page.getByRole('button', { name: /Add Customer/i }).first().click();
@@ -152,12 +152,12 @@ test.describe('U14 — Isolation & Negative Access', () => {
     await page.getByRole('button', { name: /Create Customer/i }).last().click();
     await expect(page.getByText(probeName).first()).toBeVisible({ timeout: 10_000 });
 
-    // Portal owner must see it only while Branch 2 is selected.
+    // Portal owner must see it only while the second branch is selected.
     await logout(page);
     await loginAs(page, '7507980750', 'Avinash@1003');
     await paceLogin(page);
     await selectBusinessOption(page, 'Anand Dairy');
-    await selectBranchOption(page, 'Branch 2');
+    await selectBranchOption(page, /Wagholi|Hingane/);
     await expectMode(page, 'Branch Mode');
     await gotoSection(page, 'Customers');
     await expect(page.getByText(probeName).first()).toBeVisible({ timeout: 10_000 });
