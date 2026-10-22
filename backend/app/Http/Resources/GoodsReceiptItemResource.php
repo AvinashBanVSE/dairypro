@@ -19,11 +19,12 @@ class GoodsReceiptItemResource extends JsonResource
         return [
             'id' => $this->id,
             'product_variant' => new ProductVariantResource($this->whenLoaded('productVariant')),
-            'ordered_quantity' => (float) $this->ordered_quantity,
-            'received_quantity' => (float) $this->received_quantity,
-            'unit_price' => (float) $this->unit_price,
-            'subtotal' => (float) $this->subtotal,
+            'quantity_received' => (float) $this->quantity_received,
+            'unit' => $this->unit,
+            'unit_cost' => (float) $this->unit_cost,
+            'total_cost' => (float) $this->total_cost,
             'quality_notes' => $this->quality_notes,
+            'notes' => $this->notes,
         ];
     }
 }

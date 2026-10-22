@@ -18,14 +18,12 @@ class GoodsReceiptResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'grn_number' => $this->grn_number,
+            'receipt_number' => $this->receipt_number,
             'purchase_order' => new PurchaseOrderResource($this->whenLoaded('purchaseOrder')),
             'supplier' => new SupplierResource($this->whenLoaded('supplier')),
             'receipt_date' => $this->receipt_date,
             'status' => $this->status,
-            'subtotal' => (float) $this->subtotal,
             'total_amount' => (float) $this->total_amount,
-            'invoice_number' => $this->invoice_number,
             'notes' => $this->notes,
             'items' => GoodsReceiptItemResource::collection($this->whenLoaded('items')),
             'received_by' => new UserResource($this->whenLoaded('receivedBy')),

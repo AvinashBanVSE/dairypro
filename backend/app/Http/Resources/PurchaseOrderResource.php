@@ -18,12 +18,11 @@ class PurchaseOrderResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'po_number' => $this->po_number,
+            'order_number' => $this->order_number,
             'supplier' => new SupplierResource($this->whenLoaded('supplier')),
-            'po_date' => $this->po_date,
+            'order_date' => $this->order_date?->toDateString(),
             'expected_delivery_date' => $this->expected_delivery_date,
             'status' => $this->status,
-            'subtotal' => (float) $this->subtotal,
             'total_amount' => (float) $this->total_amount,
             'notes' => $this->notes,
             'items' => PurchaseOrderItemResource::collection($this->whenLoaded('items')),

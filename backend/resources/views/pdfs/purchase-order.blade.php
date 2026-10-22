@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Purchase Order - {{ $purchaseOrder->po_number }}</title>
+    <title>Purchase Order - {{ $purchaseOrder->order_number }}</title>
     <style>
         * {
             margin: 0;
@@ -173,7 +173,7 @@
 <body>
     <div class="header">
         <h1>PURCHASE ORDER</h1>
-        <div class="po-number">{{ $purchaseOrder->po_number }}</div>
+        <div class="po-number">{{ $purchaseOrder->order_number }}</div>
     </div>
 
     <div class="company-info">
@@ -240,9 +240,9 @@
                         @endif
                     </div>
                 </td>
-                <td class="text-center">{{ number_format($item->quantity, 0) }}</td>
-                <td class="text-right">₹{{ number_format($item->unit_price, 2) }}</td>
-                <td class="text-right">₹{{ number_format($item->total_price, 2) }}</td>
+                <td class="text-center">{{ number_format($item->quantity_ordered, 0) }}</td>
+                <td class="text-right">₹{{ number_format($item->unit_cost, 2) }}</td>
+                <td class="text-right">₹{{ number_format($item->total_cost, 2) }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -252,14 +252,9 @@
         <table>
             <tr>
                 <td>Subtotal:</td>
-                <td class="text-right">₹{{ number_format($purchaseOrder->subtotal, 2) }}</td>
+                <td class="text-right">₹{{ number_format($purchaseOrder->total_amount, 2) }}</td>
             </tr>
-            @if($purchaseOrder->discount_amount > 0)
-            <tr>
-                <td>Discount:</td>
-                <td class="text-right">-₹{{ number_format($purchaseOrder->discount_amount, 2) }}</td>
-            </tr>
-            @endif
+
             <tr class="grand-total">
                 <td>TOTAL AMOUNT:</td>
                 <td class="text-right">₹{{ number_format($purchaseOrder->total_amount, 2) }}</td>

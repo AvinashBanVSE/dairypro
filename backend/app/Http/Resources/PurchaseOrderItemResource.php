@@ -19,10 +19,12 @@ class PurchaseOrderItemResource extends JsonResource
         return [
             'id' => $this->id,
             'product_variant' => new ProductVariantResource($this->whenLoaded('productVariant')),
-            'quantity' => (float) $this->quantity,
-            'unit_price' => (float) $this->unit_price,
-            'subtotal' => (float) $this->subtotal,
-            'received_quantity' => (float) $this->received_quantity,
+            'quantity_ordered' => (float) $this->quantity_ordered,
+            'quantity_received' => (float) $this->quantity_received,
+            'unit' => $this->unit,
+            'unit_cost' => (float) $this->unit_cost,
+            'total_cost' => (float) $this->total_cost,
+            'notes' => $this->notes,
         ];
     }
 }

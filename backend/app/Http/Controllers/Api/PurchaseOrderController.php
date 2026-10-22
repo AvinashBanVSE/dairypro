@@ -324,7 +324,7 @@ class PurchaseOrderController extends Controller
             'purchaseOrder' => $purchaseOrder,
         ])
             ->format('a4')
-            ->name("PO-{$purchaseOrder->po_number}.pdf")
+            ->name("PO-{$purchaseOrder->order_number}.pdf")
             ->margins(10, 10, 10, 10);
 
         // Return PDF for download
