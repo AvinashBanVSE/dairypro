@@ -1,7 +1,15 @@
 import { Page } from '@playwright/test';
 
-const MAX_LOGINS_PER_WINDOW = 4;
-const LOGIN_WINDOW_MS = 66_000;
+/*
+ * Login pacing. The backend enforces `throttle:5,1` on POST /auth/login
+ * (5 logins per minute per client IP). All tests run from the same server,
+ * so the counter is shared across the whole suite. We keep a safety
+ * margin (3 logins per 70s window) and pace BEFORE the login request is
+ * sent — that is the only place the counter can be honoured. `loginAs`
+ * always calls `paceLogin`, so callers never need to remember it.
+ */
+const MAX_LOGINS_PER_WINDOW = 3;
+const LOGIN_WINDOW_MS = 70_000;
 
 let windowStart = 0;
 let loginsInWindow = 0;
@@ -10,11 +18,15 @@ export async function paceLogin(page: Page): Promise<void> {
   const now = Date.now();
   if (loginsInWindow >= MAX_LOGINS_PER_WINDOW) {
     const waitMs = Math.max(0, LOGIN_WINDOW_MS - (now - windowStart));
-    if (waitMs > 0) await page.waitForTimeout(waitMs);
+    if (waitMs > 0) {
+      console.log(`[paceLogin] sleeping ${Math.ceil(waitMs / 1000)}s before login (window full)`);
+      await page.waitForTimeout(waitMs);
+    }
     loginsInWindow = 0;
   }
   if (loginsInWindow === 0) windowStart = Date.now();
   loginsInWindow++;
+  console.log(`[paceLogin] login #${loginsInWindow} in current window`);
 }
 
 /**
@@ -24,8 +36,12 @@ export async function paceLogin(page: Page): Promise<void> {
  *   Without this wait, navigating to a protected route immediately after
  *   login races with the async permission load and ProtectedRoute bounces
  *   the user to /dashboard (verified 2026-10-21).
+ *
+ * Also paces logins globally (see MAX_LOGINS_PER_WINDOW above) so the
+ * whole suite stays under the backend's 5 logins/minute throttle.
  */
 export async function loginAs(page: Page, phone: string, password: string = 'Password@123') {
+  await paceLogin(page);
   await page.goto('/login');
   await page.getByRole('textbox', { name: /Enter your phone number/i }).fill(phone);
   await page.getByRole('textbox', { name: /Enter your password/i }).fill(password);

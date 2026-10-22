@@ -65,8 +65,14 @@ Route::prefix('v1')->group(function () {
     });
 
     // Authentication routes (no auth required)
-    // Rate limit: 5 attempts per minute to prevent brute force attacks
-    Route::middleware('throttle:5,1')->group(function () {
+    // Rate limit: 5 attempts per minute per (phone, IP) pair — the 'login'
+    // named limiter is defined in AppServiceProvider and keys by
+    // `$request->input('phone').'|'.$request->ip()`, so different accounts
+    // have independent buckets and concurrent logins for distinct users
+    // do not share a quota. This matters for the E2E suite, which logs in
+    // as many different users; a plain `throttle:5,1` (IP-only) would
+    // throttle unrelated accounts once they collide on the runner IP.
+    Route::middleware('throttle:login')->group(function () {
         Route::post('/auth/login', [AuthController::class, 'login']);
     });
 

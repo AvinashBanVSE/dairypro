@@ -33,7 +33,12 @@ export default defineConfig({
   timeout: 20 * 60 * 1000, // 20 minutes
 
   /* Run tests in files in parallel */
-  fullyParallel: true,
+  /* `fullyParallel: false` is required for this suite: many tests share
+     credentials (business owners, staff users) and must observe state
+     created by earlier tests in file order. Combined with `workers: 1`
+     this yields a fully sequential run, which is what the login throttle
+     (5/min per IP) requires. */
+  fullyParallel: false,
 
   /* Fail the build on CI if you accidentally left test.only in the source code */
   forbidOnly: isCI,
