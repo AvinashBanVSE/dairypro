@@ -148,7 +148,7 @@ class ReportController extends Controller
 
         // Counter sales
         $counterSalesQuery = CounterSale::query()
-            ->with(['customer', 'counterSaleItems.productVariant'])
+            ->with(['customer', 'items.productVariant'])
             ->whereBetween('sale_date', [$dateFrom, $dateTo]);
 
         // Isolation: reports are always confined to the caller's branch scope.
@@ -316,7 +316,7 @@ class ReportController extends Controller
         if ($request->boolean('low_stock_only')) {
             $threshold = $request->threshold ?? 10; // Default threshold
             $stockLevels = array_filter($stockLevels, function ($item) use ($threshold) {
-                return $item['quantity_available'] <= $threshold;
+                return $item['package_count'] <= $threshold;
             });
         }
 
@@ -325,10 +325,10 @@ class ReportController extends Controller
             'summary' => [
                 'total_items' => count($stockLevels),
                 'low_stock_items' => count(array_filter($stockLevels, function ($item) {
-                    return $item['quantity_available'] <= 10;
+                    return $item['package_count'] <= 10;
                 })),
                 'out_of_stock_items' => count(array_filter($stockLevels, function ($item) {
-                    return $item['quantity_available'] <= 0;
+                    return $item['package_count'] <= 0;
                 })),
             ],
         ], 'Stock levels report generated successfully');
@@ -373,8 +373,11 @@ class ReportController extends Controller
         $baseQuery = clone $query;
         $invoices = $query->paginate(20);
 
-        // Global summary across all matched records (not just current page)
-        $totals = $baseQuery->toBase()
+        // Global summary across all matched records (not just current page).
+        // Drop the pagination ORDER BY first — toBase() aggregates must not
+        // carry a non-grouped ORDER BY column (PostgreSQL rejects it).
+        $totals = $baseQuery->reorder()
+            ->toBase()
             ->selectRaw('COALESCE(SUM(total_amount),0) as total_amount, COALESCE(SUM(paid_amount),0) as paid_amount, COALESCE(SUM(balance),0) as outstanding_amount')
             ->first();
 
@@ -419,7 +422,7 @@ class ReportController extends Controller
         if ($request->format === 'csv') {
             $this->generateCsvExport(
                 $request->report_type,
-                $request->filters,
+                $request->filters ?? [],
                 $path,
                 $this->resolveBranchScope($request)
             );
@@ -573,10 +576,10 @@ class ReportController extends Controller
             $trendData[] = [
                 'date' => $dateStr,
                 'label' => $currentDate->format('D'), // Mon, Tue, etc.
-                'sales' => round($counterAmount + $deliveryAmount, 2),
+                'sales' => round((float) $counterAmount + (float) $deliveryAmount, 2),
                 'deliveries' => $deliveryCount,
-                'counter_sales' => round($counterAmount, 2),
-                'subscription_sales' => round($deliveryAmount, 2),
+                'counter_sales' => round((float) $counterAmount, 2),
+                'subscription_sales' => round((float) $deliveryAmount, 2),
             ];
 
             $currentDate->addDay();
