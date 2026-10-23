@@ -611,6 +611,8 @@ class InvoiceController extends Controller
      */
     public function pdf(Invoice $invoice)
     {
+        $this->authorize('download', $invoice);
+
         $invoice->load(['customer', 'invoiceItems.productVariant', 'branch', 'business']);
 
         // Generate PDF using enhanced template
