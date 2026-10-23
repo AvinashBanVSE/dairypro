@@ -467,6 +467,8 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
+        $this->authorize('create', ProductVariant::class);
+
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
 
@@ -505,6 +507,17 @@ class ProductController extends Controller
         $branchId = $this->getBranchId($request);
         $data['business_id'] = $request->user()->business_id;
         $data['branch_id'] = $branchId;
+
+        // Verify subcategory belongs to the user's branch (mirrors storeCategory/
+        // storeSubcategory) — prevents linking a product to another branch's
+        // taxonomy node while stamping it with this branch's id.
+        $subcategory = Subcategory::where('id', $data['subcategory_id'])
+            ->where('branch_id', $branchId)
+            ->first();
+
+        if (! $subcategory) {
+            return $this->notFoundResponse('Subcategory not found in your branch');
+        }
 
         // Auto-generate SKU if not provided
         if (empty($data['sku'])) {
