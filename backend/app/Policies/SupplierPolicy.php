@@ -123,6 +123,14 @@ class SupplierPolicy
      */
     public function view(User $user, Supplier $supplier): bool
     {
+        // Only portal/business owners, managers, and accountants can view suppliers.
+        // Delivery staff, counter staff, and other operational roles do not need
+        // supplier visibility — restricting them here prevents accidental data
+        // exposure (financial terms, balances, purchase history).
+        if (! $user->hasAnyRole(['portal_owner', 'business_owner', 'manager', 'accountant'])) {
+            return false;
+        }
+
         // Portal owners can view all suppliers
         if ($user->hasRole('portal_owner')) {
             return true;
@@ -133,7 +141,7 @@ class SupplierPolicy
             return $supplier->business_id === $user->business_id;
         }
 
-        // Others can only view suppliers from their branch
+        // Managers and accountants can only view suppliers from their branch
         return $user->branch_id === $supplier->branch_id;
     }
 
