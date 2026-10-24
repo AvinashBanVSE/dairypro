@@ -41,30 +41,6 @@ class PaymentController extends Controller
     ) {}
 
     /**
-     * Get branch ID based on user role and context
-     */
-    private function getBranchId(Request $request): string
-    {
-        $user = $request->user();
-
-        // For portal owners and business owners, use selected branch context
-        if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
-            $branchId = $request->attributes->get('portal_branch_context');
-            if ($branchId) {
-                return $branchId;
-            }
-            $paramBranch = $request->input('branch_id');
-            if ($paramBranch) {
-                return $paramBranch;
-            }
-            abort(400, 'Branch context required for this operation');
-        }
-
-        // For regular staff, use their assigned branch
-        return $user->branch_id;
-    }
-
-    /**
      * Record customer payment with ledger and invoice integration
      *
      * Records payment transaction, updates customer ledger, and optionally applies to invoice.
@@ -534,20 +510,17 @@ class PaymentController extends Controller
         }
 
         $branchId = $this->getBranchId($request);
-        $payments = Payment::query()
-            ->where('branch_id', $branchId)
+        $payments = $this->withBranchScope(Payment::query(), $branchId)
             ->whereBetween('payment_date', [$request->date_from, $request->date_to])
             ->selectRaw('payment_method, SUM(amount) as total_amount, COUNT(*) as count')
             ->groupBy('payment_method')
             ->get();
 
-        $totalAmount = Payment::query()
-            ->where('branch_id', $branchId)
+        $totalAmount = $this->withBranchScope(Payment::query(), $branchId)
             ->whereBetween('payment_date', [$request->date_from, $request->date_to])
             ->sum('amount');
 
-        $totalCount = Payment::query()
-            ->where('branch_id', $branchId)
+        $totalCount = $this->withBranchScope(Payment::query(), $branchId)
             ->whereBetween('payment_date', [$request->date_from, $request->date_to])
             ->count();
 

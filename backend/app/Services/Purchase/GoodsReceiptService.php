@@ -178,10 +178,17 @@ class GoodsReceiptService
 
     /**
      * Get goods receipt statistics
+     *
+     * @param string|null $branchId Branch UUID to filter by. When null (Portal or
+     *   Business viewing mode), no explicit branch filter is applied and the model's
+     *   PortalOwnerContextScope applies the appropriate mode-level filter instead.
      */
-    public function getGoodsReceiptStats(string $branchId, $fromDate = null, $toDate = null): array
+    public function getGoodsReceiptStats(?string $branchId, $fromDate = null, $toDate = null): array
     {
-        $query = GoodsReceipt::where('branch_id', $branchId);
+        $query = GoodsReceipt::query();
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
 
         if ($fromDate) {
             $query->where('receipt_date', '>=', $fromDate);

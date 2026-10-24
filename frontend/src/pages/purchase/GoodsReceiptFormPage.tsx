@@ -30,7 +30,7 @@ interface ExistingGoodsReceipt {
 interface Supplier {
   id: string;
   name: string;
-  code: string;
+  supplier_code: string;
 }
 
 interface ProductVariant {
@@ -285,7 +285,7 @@ const GoodsReceiptFormPage: React.FC = () => {
                 <option value="">Select a supplier</option>
                 {suppliersData?.map((supplier: Supplier) => (
                   <option key={supplier.id} value={supplier.id}>
-                    {supplier.name} ({supplier.code})
+                    {supplier.name} ({supplier.supplier_code})
                   </option>
                 ))}
               </select>

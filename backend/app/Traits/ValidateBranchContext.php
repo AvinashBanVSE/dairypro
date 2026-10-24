@@ -32,6 +32,26 @@ trait ValidateBranchContext
     }
 
     /**
+     * Apply the current branch scope to a query builder.
+     *
+     * In Branch Mode the query is constrained to the selected branch. In Portal
+     * and Business viewing modes no explicit branch filter is applied, so the
+     * model's PortalOwnerContextScope (the single source of truth for tenant
+     * visibility) contributes the mode-appropriate filter instead.
+     *
+     * Avoid calling this and adding your own `where('branch_id', ...)` — that
+     * would silently collapse Business Mode to "branch_id IS NULL".
+     */
+    protected function withBranchScope(\Illuminate\Database\Eloquent\Builder $query, ?string $branchId): \Illuminate\Database\Eloquent\Builder
+    {
+        if ($branchId) {
+            $query->where($query->getModel()->getTable().'.branch_id', $branchId);
+        }
+
+        return $query;
+    }
+
+    /**
      * Resolve the tenant business ID for branch-scoped write operations
      *
      * Portal owners intentionally carry no business_id on their user row

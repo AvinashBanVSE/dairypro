@@ -118,7 +118,7 @@ export default function DashboardPage() {
               <hr />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total</span>
-                <span>{formatCurrency(stats.today_deliveries.amount + stats.sales_today.amount)}</span>
+                <span>{formatCurrency(Number(stats.today_deliveries.amount) + Number(stats.sales_today.amount))}</span>
               </div>
             </div>
           </div>

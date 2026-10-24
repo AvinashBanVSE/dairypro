@@ -22,30 +22,6 @@ class PurchaseOrderController extends Controller
     ) {}
 
     /**
-     * Get branch ID based on user role and context
-     */
-    private function getBranchId(Request $request): string
-    {
-        $user = $request->user();
-
-        // For portal owners and business owners, use selected branch context or explicit param
-        if ($user->hasRole('portal_owner') || $user->hasRole('business_owner')) {
-            $branchId = $request->attributes->get('portal_branch_context');
-            if ($branchId) {
-                return $branchId;
-            }
-            $paramBranch = $request->input('branch_id');
-            if ($paramBranch) {
-                return $paramBranch;
-            }
-            abort(400, 'Branch context required for this operation');
-        }
-
-        // For regular staff, use their assigned branch
-        return $user->branch_id;
-    }
-
-    /**
      * Display a listing of purchase orders
      */
     public function index(Request $request): JsonResponse
@@ -59,8 +35,7 @@ class PurchaseOrderController extends Controller
         ]);
 
         $branchId = $this->getBranchId($request);
-        $query = PurchaseOrder::query()
-            ->where('branch_id', $branchId)
+        $query = $this->withBranchScope(PurchaseOrder::query(), $branchId)
             ->with(['supplier', 'createdBy', 'approvedBy', 'items']);
 
         // Apply filters

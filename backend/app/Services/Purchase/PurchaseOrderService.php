@@ -186,10 +186,17 @@ class PurchaseOrderService
 
     /**
      * Get purchase order statistics
+     *
+     * @param string|null $branchId Branch UUID to filter by. When null (Portal or
+     *   Business viewing mode), no explicit branch filter is applied and the model's
+     *   PortalOwnerContextScope applies the appropriate mode-level filter instead.
      */
-    public function getPurchaseOrderStats(string $branchId, $fromDate = null, $toDate = null): array
+    public function getPurchaseOrderStats(?string $branchId, $fromDate = null, $toDate = null): array
     {
-        $query = PurchaseOrder::where('branch_id', $branchId);
+        $query = PurchaseOrder::query();
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
 
         if ($fromDate) {
             $query->where('order_date', '>=', $fromDate);

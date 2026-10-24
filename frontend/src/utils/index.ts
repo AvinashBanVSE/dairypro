@@ -1,13 +1,17 @@
 import { formatIndianDate, formatForDisplay } from '@/lib/dateUtils'
 
-// Format currency
-export function formatCurrency(amount: number, fractionDigits = 2): string {
+// Format currency. Backend amounts may arrive as numeric strings (e.g. "124.00");
+// coerce to a finite number so string concatenation or missing values render as
+// ₹0.00 instead of ₹NaN.
+export function formatCurrency(amount: number | string | null | undefined, fractionDigits = 2): string {
+  const value = Number(amount)
+  const safe = Number.isFinite(value) ? value : 0
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
-  }).format(amount)
+  }).format(safe)
 }
 
 // Format date

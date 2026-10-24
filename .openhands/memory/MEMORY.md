@@ -69,6 +69,11 @@
 - These tests were last run on **external Windows hosts on the LAN that the sandbox cannot reach**; the code
   changes since then (supplier/branch/customer code formats) are the prime suspects for new failures.
 
+## Mandatory AI coding rules (2026-10-23)
+- User mandated a full ruleset ("AI CODING AGENT — MANDATORY CODE MODIFICATION RULES", 10 sections / 85 rules / 9 top principles) binding **every** AI and **every** conversation in this project, incl. sub-agents/cloud delegates.
+- Implemented by appending `## Mandatory AI Coding Rules (all conversations)` to the END of repo-root `AGENTS.md` (122 insertions; 1 deletion was just EOF newline fix). Root `AGENTS.md` is the only instruction file and the guaranteed injection point.
+- Nothing else touched: no code/config/DB/test changes, no commit. Full rationale + verification in daily log `2026-10-23.md`.
+
 See daily log `2026-10-19.md` for session notes.
 ## Coverage docs (2026-10-22, RECONCILED)
 - `BACKEND_TEST_COVERAGE_REPORT.md` + `BACKEND_TEST_COVERAGE_VERIFICATION.md` were reconciled by an independent re-parse. **Final figures (both docs agree):** 218 unique routes (216 controller-backed + 2 closures), 64 test endpoints, **61/216 = 28.2% covered**, 367 test methods, 1005 assertions, 27 controllers (10 zero-coverage, 3 full), 29 status-only tests (7 positive). Per-controller: DeliveryController 7/10, UserController 3/10, PaymentController 2/5.
@@ -80,3 +85,14 @@ See daily log `2026-10-19.md` for session notes.
 - 3 code bugs were discovered by the new tests, then **FIXED** (user approved code changes): `SupplierController::search()` (InputBag→string 500, fixed via `input('query')`), `SupplierLedgerService` missing `recordSupplierPayment()`/`getPaymentStats()`/`reverseSupplierPayment()` (all added — store/statistics/destroy were 500), and `SupplierMonthlyPaymentController::index()` missing `authorize('viewAny')` (counter_staff/delivery_staff could read financial data — security). Fix commit `995f0f0`.
 - Remaining zero-coverage controllers (deferred, need complex fixtures): GoodsReceipt (0/10), PurchaseOrder (0/10), RawMaterialProcessing (0/8), SupplierMonthlyStatement (0/8).
 - New coverage parser: `/tmp/coverage_final3.py` (regex route-pattern matching; literal test URLs match `{param}` routes). See daily log 2026-10-22 Session B for test-creation gotchas.
+## Reports coverage (2026-10-22)
+- ReportController (11 routes) now 100% covered — commit `7491e4c` fixed 5 real bugs there (see `2026-10-22.md`): `sales()` relation name, strict-types `round()` on PG SUM strings, `quantity_available`→`package_count`, `invoices()` aggregate needing `reorder()`, `export()` `filters ?? []`.
+- Full backend suite on 230: **469 tests / 1598 assertions green** (was 439/1431).
+
+## Phase B implementation (2026-10-23, Session B)
+- **D4 fixed (Option B):** new `EnforceBodyBranchContext` middleware (alias `enforce.body.branch`) on 6 write routes (`POST /inventory/add-stock|adjust-stock`, `/payments`, `/pos`, `/purchase-orders`, `/goods-receipts`). Foreign branch→403, non-UUID→400, nonexistent→404. **`Str::isUuid` guard MUST precede `Branch::find()`** — the lookup itself 500s on a malformed UUID.
+- **F-02 fixed:** new `ValidateContextHeaders` middleware in `bootstrap/app.php` api-prepend, **before** `HandlePortalOwnerContext`.
+- **Laravel 12 ordering gotcha:** route-level middleware (`enforce.business`) runs BEFORE global api prepend. So F-02 is only reachable for actors passing those gates (chiefly portal owners) — which is exactly the exposed path. Don't expect the global prepend to fire for business owners.
+- **New tests:** `BodyBranchContextTest` (6), `ContextHeaderValidationTest` (5). NOT RUN — no PHP in sandbox.
+- **7 controllers still keep their raw body fallback** (deliberate): `InventoryController`/`InvoiceController`/`RouteController` don't import `ValidateBranchContext`, and importing it would shadow their private `getBranchId()` with an incompatible one. Middleware covers all 5 confirmed write paths instead.
+- **Mistake to avoid:** `git checkout -- <file>` reverts to HEAD, NOT the session-start working tree. It destroyed 2 uncommitted hunks (POSController/PaymentController); both reconstructed. Always check `git status --short <file>` first.
