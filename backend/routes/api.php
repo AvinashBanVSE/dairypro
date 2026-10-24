@@ -131,7 +131,7 @@ Route::prefix('v1')->group(function () {
         // Deliveries
         // Place specific routes BEFORE the apiResource to avoid conflicts with {delivery}
         Route::get('/deliveries/stats/summary', [DeliveryController::class, 'stats']);
-        Route::post('/deliveries/generate', [DeliveryController::class, 'generateForDate'])->middleware('throttle:deliveries.generate');
+        Route::post('/deliveries/generate', [DeliveryController::class, 'generateForDate'])->middleware('throttle:deliveries.generate', 'can:assign-deliveries');
         Route::get('/deliveries/{delivery}/pdf', [DeliveryController::class, 'pdf']);
         Route::post('/deliveries/{id}/assign', [DeliveryController::class, 'assign'])->middleware('can:assign-deliveries');
         Route::post('/deliveries/{id}/reassign', [DeliveryController::class, 'reassign'])->middleware('can:assign-deliveries');
@@ -189,19 +189,29 @@ Route::prefix('v1')->group(function () {
         Route::get('/taxonomy/summary', [ProductController::class, 'getTaxonomySummary']);
 
         // POS / Counter Sales (restricted)
+        // NOTE: explicit routes only (apiResource would shadow daily-summary,
+        // search/sales, analytics/report with its /pos/{id} show route, and
+        // would 500 on update/destroy because POSController does not define
+        // those methods — see POSControllerTest).
+        // check-customer is POST by contract: the Android client declares it
+        // @POST and sends the phone number in the JSON body, which the
+        // controller validates. GET would return 405 Method Not Allowed for
+        // both clients and tests (verified by 3 failing tests).
         Route::middleware('can:process-counter-sales')->group(function () {
-            Route::apiResource('pos', POSController::class);
+            Route::get('/pos', [POSController::class, 'index']);
+            Route::post('/pos', [POSController::class, 'store'])->middleware('enforce.body.branch');
             Route::post('/pos/check-customer', [POSController::class, 'checkCustomer']);
             Route::get('/pos/daily-summary', [POSController::class, 'dailySummary']);
             Route::get('/pos/search/sales', [POSController::class, 'search']);
-            Route::get('/pos/{id}/receipt', [POSController::class, 'receipt']);
             Route::get('/pos/analytics/report', [POSController::class, 'analytics']);
+            Route::get('/pos/{id}/receipt', [POSController::class, 'receipt']);
+            Route::get('/pos/{id}', [POSController::class, 'show']);
         });
 
         // Inventory
         Route::get('/inventory', [InventoryController::class, 'index']);
-        Route::post('/inventory/add-stock', [InventoryController::class, 'addStock']);
-        Route::post('/inventory/adjust-stock', [InventoryController::class, 'adjustStock']);
+        Route::post('/inventory/add-stock', [InventoryController::class, 'addStock'])->middleware('enforce.body.branch');
+        Route::post('/inventory/adjust-stock', [InventoryController::class, 'adjustStock'])->middleware('enforce.body.branch');
         Route::get('/inventory/movements', [InventoryController::class, 'movements']);
         Route::get('/inventory/alerts', [InventoryController::class, 'alerts']);
         Route::get('/inventory/dashboard', [InventoryController::class, 'dashboard']);
@@ -209,7 +219,7 @@ Route::prefix('v1')->group(function () {
 
         // Payments
         Route::get('/payments', [PaymentController::class, 'index']);
-        Route::post('/payments', [PaymentController::class, 'store']);
+        Route::post('/payments', [PaymentController::class, 'store'])->middleware('enforce.body.branch');
         Route::get('/payments/outstanding-invoices/{customer}', [PaymentController::class, 'outstandingInvoices']);
         Route::get('/payments/customers/outstanding', [PaymentController::class, 'customersWithOutstanding']);
         Route::get('/payments/summary', [PaymentController::class, 'summary']);
@@ -291,14 +301,16 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('/purchase-orders/statistics', [PurchaseOrderController::class, 'statistics']);
-        Route::apiResource('purchase-orders', PurchaseOrderController::class);
+        Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->middleware('enforce.body.branch');
+        Route::apiResource('purchase-orders', PurchaseOrderController::class)->except(['store']);
         Route::post('/purchase-orders/{purchaseOrder}/send', [PurchaseOrderController::class, 'send']);
         Route::post('/purchase-orders/{purchaseOrder}/confirm', [PurchaseOrderController::class, 'confirm']);
         Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel']);
         Route::get('/purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf']);
 
         Route::get('/goods-receipts/statistics', [GoodsReceiptController::class, 'statistics']);
-        Route::apiResource('goods-receipts', GoodsReceiptController::class);
+        Route::post('/goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('enforce.body.branch');
+        Route::apiResource('goods-receipts', GoodsReceiptController::class)->except(['store']);
         Route::post('/goods-receipts/{goodsReceipt}/process', [GoodsReceiptController::class, 'process']);
         Route::post('/goods-receipts/{goodsReceipt}/cancel', [GoodsReceiptController::class, 'cancel']);
         Route::post('/goods-receipts/{goodsReceipt}/reverse', [GoodsReceiptController::class, 'reverse']);
