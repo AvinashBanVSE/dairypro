@@ -305,9 +305,9 @@ class SubscriptionController extends Controller
             }
         }
 
-        // Add branch_id and business_id from authenticated user
+        // Add branch_id and business_id from the selected branch context
         $branchId = $this->getBranchId($request);
-        $data['business_id'] = $request->user()->business_id;
+        $data['business_id'] = $this->getBusinessId($request, $branchId);
         $data['branch_id'] = $branchId;
 
         // Wrap in transaction for data consistency

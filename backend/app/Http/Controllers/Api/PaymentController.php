@@ -195,7 +195,7 @@ class PaymentController extends Controller
         try {
             $payment = DB::transaction(function () use ($request, $branchId) {
                 $payment = Payment::create([
-                    'business_id' => $request->user()->business_id,
+                    'business_id' => $this->getBusinessId($request, $branchId),
                     'branch_id' => $branchId,
                     'customer_id' => $request->customer_id,
                     'amount' => $request->amount,

@@ -366,7 +366,7 @@ class DeliveryController extends Controller
 
         $branchId = $this->getBranchId($request);
         $delivery = Delivery::create([
-            'business_id' => $request->user()->business_id,
+            'business_id' => $this->getBusinessId($request, $branchId),
             'branch_id' => $branchId,
             'delivery_group_id' => $groupId,
             'customer_id' => $request->customer_id,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use App\Models\Branch;
 use Illuminate\Http\Request;
 
 /**
@@ -28,6 +29,34 @@ trait ValidateBranchContext
             $validator->errors()->add('branch_context', 'Branch context required. Please select a branch before creating this resource.');
             throw new \Illuminate\Validation\ValidationException($validator);
         }
+    }
+
+    /**
+     * Resolve the tenant business ID for branch-scoped write operations
+     *
+     * Portal owners intentionally carry no business_id on their user row
+     * (see migration 2025_10_16_000007), and EnforceBusinessBinding does not
+     * set portal_business_context for them — they only supply it via
+     * X-Business-Context. Writing `$user->business_id` straight into a
+     * NOT NULL business_id column therefore yields a 500 (SQLSTATE 23502) or
+     * a NULL tenant key. The selected branch is always available in these
+     * paths (either from the context header or the user's own branch), so the
+     * branch's business is the authoritative tenant key.
+     *
+     * For business owners and branch staff this returns the user's own
+     * business_id unchanged, so existing behaviour is unaffected.
+     */
+    protected function getBusinessId(Request $request, ?string $branchId = null): ?string
+    {
+        $user = $request->user();
+
+        if (! is_null($user->business_id)) {
+            return $user->business_id;
+        }
+
+        $branchId = $branchId ?? $request->attributes->get('portal_branch_context') ?? $user->branch_id;
+
+        return Branch::find($branchId)?->business_id;
     }
 
     /**

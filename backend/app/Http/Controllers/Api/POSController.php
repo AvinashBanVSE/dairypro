@@ -189,7 +189,7 @@ class POSController extends Controller
             })->toArray();
 
             $saleData = [
-                'business_id' => $user->business_id,
+                'business_id' => $this->getBusinessId($request, $branchId),
                 'branch_id' => $branchId,
                 'customer_id' => $request->customer_id,
                 'items' => $items,
@@ -284,7 +284,7 @@ class POSController extends Controller
 
         $branchId = $this->getBranchId($request);
         $searchTerm = $request->q;
-        $limit = $request->get('limit', 20);
+        $limit = (int) $request->get('limit', 20);
 
         $sales = $this->posService->searchSales($branchId, $searchTerm, $limit);
 
