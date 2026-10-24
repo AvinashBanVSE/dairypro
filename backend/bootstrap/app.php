@@ -35,6 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\CheckRole::class,
             'enforce.branch' => \App\Http\Middleware\EnforceBranchBinding::class,
             'enforce.business' => \App\Http\Middleware\EnforceBusinessBinding::class,
+            'enforce.body.branch' => \App\Http\Middleware\EnforceBodyBranchContext::class,
+            'validate.context' => \App\Http\Middleware\ValidateContextHeaders::class,
             'portal.owner' => \App\Http\Middleware\PortalOwnerOnly::class,
             'sanitize' => \App\Http\Middleware\SanitizeInput::class,
         ]);
@@ -43,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \Illuminate\Routing\Middleware\ThrottleRequests::class.':api',
             \App\Http\Middleware\SanitizeInput::class,
+            \App\Http\Middleware\ValidateContextHeaders::class,
             \App\Http\Middleware\HandlePortalOwnerContext::class,
         ]);
     })
