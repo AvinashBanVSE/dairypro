@@ -193,6 +193,19 @@ class TaxonomyPolicy
     }
 
     /**
+     * Determine if the user can manage brand-category associations
+     *
+     * Associations are a taxonomy structure mutation, so the same roles that
+     * can create taxonomy items can manage them. Tenancy is enforced by the
+     * handlers, which resolve both endpoints to the selected branch and
+     * reject brands or categories that do not belong to it.
+     */
+    public function manageAssociations(User $user): bool
+    {
+        return $user->hasAnyRole(['business_owner', 'manager', 'portal_owner']);
+    }
+
+    /**
      * Portal owners manage any taxonomy item; business owners are restricted to
      * items of their own business (audit C3). Global items without a business_id
      * remain shared.

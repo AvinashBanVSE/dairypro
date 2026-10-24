@@ -478,7 +478,7 @@ class ProductController extends Controller
                 'nullable', 'string', 'max:100',
                 Rule::unique('product_variants', 'sku')
                     ->where(function ($q) use ($request) {
-                        $q->where('branch_id', $request->user()->branch_id)
+                        $q->where('branch_id', $this->getBranchId($request))
                             ->whereNull('deleted_at');
                     }),
             ],
@@ -503,9 +503,11 @@ class ProductController extends Controller
             'is_active',
         ]);
 
-        // Assign branch_id and business_id from current user
+        // Assign branch_id and business_id from the validated branch context.
+        // Portal owners carry no business_id on the user row, so resolving it
+        // from the selected branch keeps the tenant key correct.
         $branchId = $this->getBranchId($request);
-        $data['business_id'] = $request->user()->business_id;
+        $data['business_id'] = $this->getBusinessId($request, $branchId);
         $data['branch_id'] = $branchId;
 
         // Verify subcategory belongs to the user's branch (mirrors storeCategory/
@@ -1352,7 +1354,7 @@ class ProductController extends Controller
         }
 
         $brand = Brand::create([
-            'business_id' => $request->user()->business_id,
+            'business_id' => $this->getBusinessId($request, $branchId),
             'branch_id' => $branchId,
             'name' => $request->name,
         ]);
@@ -1474,7 +1476,7 @@ class ProductController extends Controller
 
         // Create category
         $category = Category::create([
-            'business_id' => $request->user()->business_id,
+            'business_id' => $this->getBusinessId($request, $branchId),
             'branch_id' => $branchId,
             'name' => $request->name,
         ]);
@@ -1486,7 +1488,7 @@ class ProductController extends Controller
                 'brand_id' => $brandId,
                 'category_id' => $category->id,
                 'branch_id' => $branchId,
-                'business_id' => $request->user()->business_id,
+                'business_id' => $this->getBusinessId($request, $branchId),
             ]);
         }
 
@@ -1608,7 +1610,7 @@ class ProductController extends Controller
         }
 
         $subcategory = Subcategory::create([
-            'business_id' => $request->user()->business_id,
+            'business_id' => $this->getBusinessId($request, $branchId),
             'branch_id' => $branchId,
             'category_id' => $request->category_id,
             'name' => $request->name,
@@ -1935,18 +1937,24 @@ class ProductController extends Controller
      */
     public function associateBrandCategory(Request $request)
     {
+        $this->authorize('manageAssociations', Brand::class);
+
         $request->validate([
             'brand_id' => 'required|uuid|exists:brands,id',
             'category_id' => 'required|uuid|exists:categories,id',
         ]);
 
-        // Verify brand and category belong to user's branch
+        // Verify brand and category belong to the user's branch
+        // (resolved via the portal-aware resolver: portal owners carry no
+        // branch_id on their user row and select their branch via context)
+        $branchId = $this->getBranchId($request);
+
         $brand = Brand::where('id', $request->brand_id)
-            ->where('branch_id', $request->user()->branch_id)
+            ->where('branch_id', $branchId)
             ->first();
 
         $category = Category::where('id', $request->category_id)
-            ->where('branch_id', $request->user()->branch_id)
+            ->where('branch_id', $branchId)
             ->first();
 
         if (! $brand || ! $category) {
@@ -1965,8 +1973,8 @@ class ProductController extends Controller
         BrandCategory::create([
             'brand_id' => $brand->id,
             'category_id' => $category->id,
-            'branch_id' => $request->user()->branch_id,
-            'business_id' => $request->user()->business_id,
+            'branch_id' => $branchId,
+            'business_id' => $this->getBusinessId($request, $branchId),
         ]);
 
         return $this->createdResponse(null, 'Brand associated with category successfully');
@@ -2012,17 +2020,23 @@ class ProductController extends Controller
      */
     public function dissociateBrandCategory(Request $request)
     {
+        $this->authorize('manageAssociations', Brand::class);
+
         $request->validate([
             'brand_id' => 'required|uuid|exists:brands,id',
             'category_id' => 'required|uuid|exists:categories,id',
         ]);
 
+        // Branch resolved via the portal-aware resolver (portal owners select
+        // their branch through context rather than via a user row branch_id)
+        $branchId = $this->getBranchId($request);
+
         $brand = Brand::where('id', $request->brand_id)
-            ->where('branch_id', $request->user()->branch_id)
+            ->where('branch_id', $branchId)
             ->first();
 
         $category = Category::where('id', $request->category_id)
-            ->where('branch_id', $request->user()->branch_id)
+            ->where('branch_id', $branchId)
             ->first();
 
         if (! $brand || ! $category) {

@@ -57,7 +57,7 @@ interface Product extends ProductVariant {
 
 export default function ProductsPage() {
   const queryClient = useQueryClient()
-  const { user: currentUser, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, canActInBranch } = useAuthStore()
+  const { user: currentUser, selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner, canActInBranch, hasAnyRole } = useAuthStore()
   
   // Portal owners can view all products in Portal Mode (no business selected)
   // Business owners always need business context
@@ -65,6 +65,10 @@ export default function ProductsPage() {
   
   // All creation actions require branch context
   const hasBranchContext = canActInBranch()
+  
+  // Only roles ProductVariantPolicy::create allows may create products.
+  // The backend stays authoritative; this just hides an action it would 403.
+  const canCreateProducts = hasAnyRole(['portal_owner', 'business_owner', 'manager'])
   
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -630,10 +634,16 @@ export default function ProductsPage() {
         </div>
         <button 
           onClick={() => setShowCreateForm(!showCreateForm)} 
-          disabled={!hasBranchContext}
-          title={!hasBranchContext ? 'Please select a branch to create products' : ''}
+          disabled={!hasBranchContext || !canCreateProducts}
+          title={
+            !hasBranchContext
+              ? 'Please select a branch to create products'
+              : !canCreateProducts
+                ? 'You do not have permission to create products'
+                : ''
+          }
           className={`btn-primary btn-lg flex items-center gap-2 ${
-            !hasBranchContext 
+            !hasBranchContext || !canCreateProducts
               ? 'bg-gray-300 hover:bg-gray-300 text-gray-500 cursor-not-allowed opacity-60' 
               : ''
           }`}
