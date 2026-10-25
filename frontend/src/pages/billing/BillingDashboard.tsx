@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { 
-  FileText, 
-  TrendingUp, 
+import {
+  FileText,
+  TrendingUp,
   AlertTriangle,
   CreditCard,
   RefreshCw,
@@ -14,19 +14,17 @@ import { formatCurrency } from '@/utils'
 import { Invoice, Payment } from '@/types'
 import { useAuthStore } from '@/store/authStore'
 import { formatIndianDate } from '@/lib/dateUtils'
+import { PortalInvoiceSummary } from '@/components/portal/PortalInvoiceSummary'
+import { PortalPaymentSummary } from '@/components/portal/PortalPaymentSummary'
 
 
 export default function BillingDashboard() {
   const { selectedBusinessId, selectedBranchId, isPortalOwner, isBusinessOwner } = useAuthStore()
-  
-  // Portal owners and business owners need business context
-  const requiresBusinessContext = isPortalOwner || isBusinessOwner
-  const hasBusinessContext = requiresBusinessContext ? !!selectedBusinessId : true
+
   // Fetch recent invoices
   const { data: recentInvoices, isLoading: invoicesLoading } = useQuery({
     queryKey: ['invoices', 'recent', selectedBusinessId, selectedBranchId],
     queryFn: () => apiService.getInvoices({ page: 1 }),
-    enabled: hasBusinessContext,
     retry: false,
   })
 
@@ -34,7 +32,6 @@ export default function BillingDashboard() {
   const { data: recentPayments, isLoading: paymentsLoading } = useQuery({
     queryKey: ['payments', 'recent', selectedBusinessId, selectedBranchId],
     queryFn: () => apiService.getPayments({ page: 1 }),
-    enabled: hasBusinessContext,
     retry: false,
   })
 
@@ -42,7 +39,6 @@ export default function BillingDashboard() {
   const { data: outstandingCustomers, isLoading: outstandingLoading } = useQuery({
     queryKey: ['payments', 'outstanding', selectedBusinessId, selectedBranchId],
     queryFn: () => apiService.getCustomersWithOutstanding(),
-    enabled: hasBusinessContext,
     retry: false,
   })
 
@@ -50,33 +46,46 @@ export default function BillingDashboard() {
   const currentMonth = new Date().toISOString().slice(0, 7) // YYYY-MM format
   const monthStart = `${currentMonth}-01`
   const monthEnd = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10)
-  
+
   const { data: paymentSummary } = useQuery({
     queryKey: ['payments', 'summary', monthStart, monthEnd, selectedBusinessId, selectedBranchId],
     queryFn: () => apiService.getPaymentSummary(monthStart, monthEnd),
-    enabled: hasBusinessContext,
     retry: false,
   })
 
-  const invoices = (recentInvoices as any)?.data?.data || []
-  const payments = (recentPayments as any)?.data?.data || []
+  const invoiceData = (recentInvoices as any)?.data
+  const paymentData = (recentPayments as any)?.data
+  const invoices = invoiceData?.data || []
+  const payments = paymentData?.data || []
   const outstanding = (outstandingCustomers as any)?.data || []
   const summary = (paymentSummary as any)?.data || {}
 
-  // Calculate statistics
-  const totalInvoices = invoices.length
-  const draftInvoices = invoices.filter((invoice: Invoice) => invoice.status === 'draft').length
-  const totalAmount = summary.summary?.total_amount || 0
-  const totalOutstanding = outstanding.reduce((sum: number, customer: any) => sum + (customer.outstanding_balance || 0), 0)
+  // Portal/Business Mode return a cross-business aggregation (mode=portal_summary)
+  // instead of a flat invoice/payment list; render dedicated summaries in that case.
+  const isSummaryMode = (isPortalOwner || isBusinessOwner) && !selectedBranchId &&
+    (invoiceData?.mode === 'portal_summary' || paymentData?.mode === 'portal_summary')
+  const grandTotal = invoiceData?.grand_total || {}
 
-  const StatCard = ({ 
-    title, 
-    value, 
-    subtitle, 
-    icon: Icon, 
+  // Calculate statistics
+  // Branch Mode returns a paginated list, so use the paginated total rather than
+  // the page length; summary mode carries its own aggregate total.
+  const totalInvoices = isSummaryMode
+    ? (grandTotal.total_invoices ?? 0)
+    : (invoiceData?.meta?.total ?? invoiceData?.total ?? invoices.length)
+  const draftInvoices = isSummaryMode ? (grandTotal.draft ?? 0) : invoices.filter((invoice: Invoice) => invoice.status === 'draft').length
+  const totalAmount = summary.summary?.total_amount || 0
+  const totalOutstanding = isSummaryMode
+    ? (grandTotal.outstanding_amount ?? 0)
+    : outstanding.reduce((sum: number, customer: any) => sum + (customer.outstanding_balance || 0), 0)
+
+  const StatCard = ({
+    title,
+    value,
+    subtitle,
+    icon: Icon,
     color = 'blue',
-    link 
-  }: { 
+    link
+  }: {
     title: string
     value: string | number
     subtitle?: string
@@ -175,7 +184,7 @@ export default function BillingDashboard() {
               <p className="text-sm text-gray-600">Manage customer invoices</p>
             </div>
           </Link>
-          
+
           <Link
             to="/billing/payments"
             className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
@@ -186,7 +195,7 @@ export default function BillingDashboard() {
               <p className="text-sm text-gray-600">Add new payment</p>
             </div>
           </Link>
-          
+
           <Link
             to="/billing/outstanding"
             className="flex items-center gap-3 p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
@@ -201,105 +210,116 @@ export default function BillingDashboard() {
       </div>
 
       {/* Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent Invoices */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Recent Invoices</h3>
-            <Link 
-              to="/billing/invoices"
-              className="text-sm text-blue-600 hover:text-blue-700"
-            >
-              View all
-            </Link>
-          </div>
-          
-          {invoicesLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-            </div>
-          ) : invoices.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">No invoices found</p>
-          ) : (
-            <div className="space-y-3">
-              {invoices.slice(0, 5).map((invoice: Invoice) => (
-                <div key={invoice.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <FileText className="h-4 w-4 text-gray-400" />
-                    <div>
-                      <p className="font-medium text-gray-900">{invoice.invoice_number}</p>
-                      <p className="text-sm text-gray-600">{invoice.customer?.name}</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium text-gray-900">{formatCurrency(invoice.total_amount)}</p>
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                      invoice.status === 'paid' ? 'bg-green-100 text-green-800' :
-                      invoice.status === 'draft' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
-                      {invoice.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+      {isSummaryMode ? (
+        <div className="space-y-6">
+          {invoiceData?.mode === 'portal_summary' && invoiceData && (
+            <PortalInvoiceSummary data={invoiceData} />
+          )}
+          {paymentData?.mode === 'portal_summary' && paymentData && (
+            <PortalPaymentSummary data={paymentData} />
           )}
         </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Recent Invoices */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Recent Invoices</h3>
+              <Link
+                to="/billing/invoices"
+                className="text-sm text-blue-600 hover:text-blue-700"
+              >
+                View all
+              </Link>
+            </div>
 
-        {/* Recent Payments */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Recent Payments</h3>
-            <Link 
-              to="/billing/payments"
-              className="text-sm text-blue-600 hover:text-blue-700"
-            >
-              View all
-            </Link>
-          </div>
-          
-          {paymentsLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
-            </div>
-          ) : payments.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">No payments found</p>
-          ) : (
-            <div className="space-y-3">
-              {payments.slice(0, 5).map((payment: Payment) => (
-                <div key={payment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <CreditCard className="h-4 w-4 text-gray-400" />
-                    <div>
-                      <p className="font-medium text-gray-900">{payment.customer?.name}</p>
-                      <p className="text-sm text-gray-600">{payment.payment_method}</p>
+            {invoicesLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
+              </div>
+            ) : invoices.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">No invoices found</p>
+            ) : (
+              <div className="space-y-3">
+                {invoices.slice(0, 5).map((invoice: Invoice) => (
+                  <div key={invoice.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-4 w-4 text-gray-400" />
+                      <div>
+                        <p className="font-medium text-gray-900">{invoice.invoice_number}</p>
+                        <p className="text-sm text-gray-600">{invoice.customer?.name}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">{formatCurrency(invoice.total_amount)}</p>
+                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                        invoice.status === 'paid' ? 'bg-green-100 text-green-800' :
+                        invoice.status === 'draft' ? 'bg-yellow-100 text-yellow-800' :
+                        'bg-red-100 text-red-800'
+                      }`}>
+                        {invoice.status}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-medium text-gray-900">{formatCurrency(payment.amount)}</p>
-                    <p className="text-sm text-gray-600">{formatIndianDate(payment.payment_date)}</p>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Recent Payments */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Recent Payments</h3>
+              <Link
+                to="/billing/payments"
+                className="text-sm text-blue-600 hover:text-blue-700"
+              >
+                View all
+              </Link>
             </div>
-          )}
+
+            {paymentsLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
+              </div>
+            ) : payments.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">No payments found</p>
+            ) : (
+              <div className="space-y-3">
+                {payments.slice(0, 5).map((payment: Payment) => (
+                  <div key={payment.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <CreditCard className="h-4 w-4 text-gray-400" />
+                      <div>
+                        <p className="font-medium text-gray-900">{payment.customer?.name}</p>
+                        <p className="text-sm text-gray-600">{payment.payment_method}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-medium text-gray-900">{formatCurrency(payment.amount)}</p>
+                      <p className="text-sm text-gray-600">{formatIndianDate(payment.payment_date)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Outstanding Balances */}
       {outstanding.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Outstanding Balances</h3>
-            <Link 
+            <Link
               to="/billing/outstanding"
               className="text-sm text-blue-600 hover:text-blue-700"
             >
               View all
             </Link>
           </div>
-          
+
           {outstandingLoading ? (
             <div className="flex items-center justify-center py-8">
               <RefreshCw className="h-6 w-6 animate-spin text-gray-400" />
@@ -328,4 +348,3 @@ export default function BillingDashboard() {
     </div>
   )
 }
-
