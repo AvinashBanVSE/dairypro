@@ -6,6 +6,7 @@ import apiService from '@/services/api'
 import { Subscription } from '@/types'
 import { getTodayLocal, getYesterdayLocal } from '@/utils/dateUtils'
 import toast from 'react-hot-toast'
+import { useAuthStore } from '@/store/authStore'
 
 interface Props {
   subscription?: Subscription
@@ -24,6 +25,9 @@ export default function SubscriptionFormDialog({
 }: Props) {
   const isEdit = !!subscription
   const queryClient = useQueryClient()
+  const { user, selectedBranchId } = useAuthStore()
+  // Staff are branch-locked via user.branch_id; owners via selectedBranchId.
+  const branchScope = user?.branch_id ?? selectedBranchId ?? 'all'
 
   const [formData, setFormData] = useState({
     customer_id: subscription?.customer_id || preSelectedCustomer?.id || '',
@@ -73,7 +77,7 @@ export default function SubscriptionFormDialog({
 
   // Customer search
   const { data: customersData, isLoading: isCustomerLoading } = useQuery({
-    queryKey: ['customers', debouncedCustomerSearch],
+    queryKey: ['customers', debouncedCustomerSearch, branchScope],
     queryFn: () => apiService.getCustomers({ search: debouncedCustomerSearch }),
     enabled: debouncedCustomerSearch.length > 2,
   })
@@ -82,7 +86,7 @@ export default function SubscriptionFormDialog({
 
   // Product search
   const { data: productsData, isLoading: isProductLoading } = useQuery({
-    queryKey: ['products', debouncedProductSearch],
+    queryKey: ['products', debouncedProductSearch, branchScope],
     queryFn: () => apiService.getProducts({ search: debouncedProductSearch }),
     enabled: debouncedProductSearch.length > 2,
   })

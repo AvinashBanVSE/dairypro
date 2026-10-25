@@ -4,7 +4,93 @@ import branchService from '@/services/branchService'
 import { Branch } from '@/types'
 import { Building, ChevronDown, Check, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useQueryClient } from '@tanstack/react-query'
+
+// React Query prefixes whose keys carry branch-scoped data. Invalidating these
+// prefixes on branch switch ensures every consumer (list pages, form dropdowns,
+// dashboards, dashboards' stats, POS grids, etc.) refetches against the new
+// branch context. Keep this list in sync with queryKey declarations across
+// src/pages/**.
+export const BRANCH_SCOPED_QUERY_PREFIXES = [
+  'users',
+  'user-statistics',
+  'user-permissions',
+  'permission-resources',
+  'permission-available',
+  'branches',
+  'branch-stats',
+  'subscriptions',
+  'subscriptions-all',
+  'subscription-analytics',
+  'subscription-logs',
+  'customers',
+  'customer',
+  'customer-ledger',
+  'customer-ledger-page',
+  'customer-details',
+  'customer-invoices',
+  'customer-insights',
+  'deliveries',
+  'delivery',
+  'delivery-staff',
+  'pos-recent',
+  'pos-context',
+  'products',
+  'products-all',
+  'products-for-order',
+  'products-for-receipt',
+  'products-permissions',
+  'filter-categories',
+  'filter-subcategories',
+  'filter-brands',
+  'categories',
+  'all-categories',
+  'subcategories',
+  'all-subcategories',
+  'brands',
+  'inventory',
+  'stock-alerts',
+  'invoices',
+  'invoice',
+  'payments',
+  'billing-stats',
+  'purchase-orders',
+  'purchase-stats',
+  'supplier-stats',
+  'receipt-stats',
+  'suppliers',
+  'suppliers-for-order',
+  'supplier',
+  'supplier-purchase-history',
+  'supplier-performance',
+  'supplier-ledger',
+  'supplier-monthly-statements',
+  'supplier-monthly-statement-details',
+  'goods-receipts',
+  'goods-receipt',
+  'goods-receipts-for-processing',
+  'product-variants-for-processing',
+  'raw-material-processings',
+  'report-stats',
+  'sales-trend',
+  'delivery-status',
+  'top-products',
+  'dashboard-statistics',
+  'delivery-stats',
+  'product-performance',
+  'taxonomy-summary',
+  'available-branches',
+]
+
+/**
+ * Invalidate every cached query that is scoped to the currently-selected branch.
+ * Called by BranchSwitcher when the branch context changes.
+ */
+export function invalidateBranchScopedQueries(queryClient: QueryClient): void {
+  for (const prefix of BRANCH_SCOPED_QUERY_PREFIXES) {
+    queryClient.invalidateQueries({ queryKey: [prefix] })
+  }
+}
 
 interface BranchSwitcherProps {
   className?: string
@@ -68,17 +154,7 @@ export default function BranchSwitcher({ className = '' }: BranchSwitcherProps) 
       }
       
       setBranchContext(branch?.id || null)
-      // Invalidate specific queries that depend on branch context
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      queryClient.invalidateQueries({ queryKey: ['user-statistics'] })
-      queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
-      queryClient.invalidateQueries({ queryKey: ['subscriptions-all'] })
-      queryClient.invalidateQueries({ queryKey: ['customers'] })
-      queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-      // Invalidate taxonomy queries for branch-specific data
-      queryClient.invalidateQueries({ queryKey: ['brands'] })
-      queryClient.invalidateQueries({ queryKey: ['all-categories'] })
-      queryClient.invalidateQueries({ queryKey: ['all-subcategories'] })
+      invalidateBranchScopedQueries(queryClient)
       toast.success(branch ? `Viewing: ${branch.name}` : 'Viewing: All Branches (Business Mode)')
       setIsOpen(false)
       return
@@ -91,17 +167,7 @@ export default function BranchSwitcher({ className = '' }: BranchSwitcherProps) 
     }
     
     setBranchContext(branch?.id || null)
-    // Invalidate specific queries that depend on branch context
-    queryClient.invalidateQueries({ queryKey: ['users'] })
-    queryClient.invalidateQueries({ queryKey: ['user-statistics'] })
-    queryClient.invalidateQueries({ queryKey: ['branches'] })
-    queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
-    queryClient.invalidateQueries({ queryKey: ['customers'] })
-    queryClient.invalidateQueries({ queryKey: ['deliveries'] })
-    // Invalidate taxonomy queries for branch-specific data
-    queryClient.invalidateQueries({ queryKey: ['brands'] })
-    queryClient.invalidateQueries({ queryKey: ['all-categories'] })
-    queryClient.invalidateQueries({ queryKey: ['all-subcategories'] })
+    invalidateBranchScopedQueries(queryClient)
     toast.success(branch ? `Viewing: ${branch.name}` : 'Viewing: All Branches (Business Mode)')
     setIsOpen(false)
   }

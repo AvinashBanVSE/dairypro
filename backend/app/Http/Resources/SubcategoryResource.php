@@ -23,6 +23,10 @@ class SubcategoryResource extends JsonResource
             'branch_id' => $this->branch_id,
             'business_id' => $this->business_id,
             'branch' => $this->whenLoaded('branch', function () {
+                if (! $this->branch) {
+                    return null;
+                }
+
                 return [
                     'id' => $this->branch->id,
                     'name' => $this->branch->name,
@@ -30,13 +34,17 @@ class SubcategoryResource extends JsonResource
                 ];
             }),
             'business' => $this->whenLoaded('business', function () {
+                if (! $this->business) {
+                    return null;
+                }
+
                 return [
                     'id' => $this->business->id,
                     'business_name' => $this->business->business_name,
                     'business_code' => $this->business->business_code,
                 ];
             }),
-            'category' => new CategoryResource($this->whenLoaded('category')),
+            'category' => $this->whenLoaded('category', fn () => $this->category ? new CategoryResource($this->category) : null),
             'created_at' => $this->created_at
                 ? ($this->created_at instanceof \DateTimeInterface
                     ? $this->created_at->format(\DateTimeInterface::ATOM)

@@ -6,10 +6,14 @@ import toast from 'react-hot-toast'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Customer, ProductVariant } from '@/types'
 import { getTodayLocal } from '@/utils/dateUtils'
+import { useAuthStore } from '@/store/authStore'
 
 export default function DeliveryCreatePage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const { user, selectedBranchId } = useAuthStore()
+  // Staff are branch-locked via user.branch_id; owners via selectedBranchId.
+  const branchScope = user?.branch_id ?? selectedBranchId ?? 'all'
   const [form, setForm] = useState({
     customer_id: '',
     product_variant_id: '',
@@ -27,13 +31,13 @@ export default function DeliveryCreatePage() {
   const [productSearch, setProductSearch] = useState('')
 
   const { data: customerResults } = useQuery({
-    queryKey: ['customers', 'search', customerSearch],
+    queryKey: ['customers', 'search', customerSearch, branchScope],
     queryFn: () => apiService.getCustomers({ search: customerSearch, page: 1 }),
     enabled: customerSearch.trim().length >= 2,
   })
 
   const { data: productResults } = useQuery({
-    queryKey: ['products', 'search', productSearch],
+    queryKey: ['products', 'search', productSearch, branchScope],
     queryFn: () => apiService.getProducts({ search: productSearch }),
     enabled: productSearch.trim().length >= 2,
   })

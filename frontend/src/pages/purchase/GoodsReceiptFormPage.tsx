@@ -42,9 +42,11 @@ interface ProductVariant {
 const GoodsReceiptFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
-  const { selectedBranchId } = useAuthStore();
+  const { user, selectedBranchId } = useAuthStore();
   const queryClient = useQueryClient();
   const isEditMode = !!id;
+  // Staff are branch-locked via user.branch_id; owners via selectedBranchId.
+  const branchScope = user?.branch_id ?? selectedBranchId ?? 'all';
 
   const [formData, setFormData] = useState({
     supplier_id: '',
@@ -69,7 +71,7 @@ const GoodsReceiptFormPage: React.FC = () => {
 
   // Fetch suppliers
   const { data: suppliersData } = useQuery<Supplier[]>({
-    queryKey: ['suppliers'],
+    queryKey: ['suppliers', branchScope],
     queryFn: async () => {
       const response = await apiService.get<any>('/suppliers', { per_page: 100 });
       return (response.data as any)?.data || [];
@@ -78,7 +80,7 @@ const GoodsReceiptFormPage: React.FC = () => {
 
   // Fetch products (instead of product-variants which doesn't exist)
   const { data: productsData } = useQuery<ProductVariant[]>({
-    queryKey: ['products-for-receipt'],
+    queryKey: ['products-for-receipt', branchScope],
     queryFn: async () => {
       const response = await apiService.get<any>('/products', { per_page: 100 });
       // Map products to variant format for compatibility

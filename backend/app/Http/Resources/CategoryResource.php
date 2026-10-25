@@ -22,6 +22,10 @@ class CategoryResource extends JsonResource
             'branch_id' => $this->branch_id,
             'business_id' => $this->business_id,
             'branch' => $this->whenLoaded('branch', function () {
+                if (! $this->branch) {
+                    return null;
+                }
+
                 return [
                     'id' => $this->branch->id,
                     'name' => $this->branch->name,
@@ -29,6 +33,10 @@ class CategoryResource extends JsonResource
                 ];
             }),
             'business' => $this->whenLoaded('business', function () {
+                if (! $this->business) {
+                    return null;
+                }
+
                 return [
                     'id' => $this->business->id,
                     'business_name' => $this->business->business_name,

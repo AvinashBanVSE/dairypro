@@ -1129,28 +1129,41 @@ class ProductController extends Controller
      */
     public function categories(Request $request)
     {
-        $query = Category::with(['brands', 'branch', 'business']);
+        $query = Category::query();
 
-        // Filter by branch context
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
-        $branchId = $request->attributes->get('portal_branch_context');
 
-        // MODE 1: Portal Owner, no business selected - show all categories
-        if ($user->hasRole('portal_owner') && ! $businessId) {
-            // No filter - show all categories
-        }
-        // MODE 2: Business Mode - show categories from all branches of selected business
-        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
-            $query->where('business_id', $businessId);
-        }
-        // MODE 3: Branch Mode - show categories from selected branch
-        else {
-            $branchIdToUse = $this->getBranchId($request);
-            $query->where('branch_id', $branchIdToUse);
+        // Resolve effective branch id: handles staff roles (locked to their own
+        // branch) and owner/branch-context combinations. Returns null in Portal
+        // and Business viewing modes where we must NOT filter by branch.
+        $branchIdToUse = $this->getBranchId($request);
+
+        if ($branchIdToUse) {
+            // Branch Mode - categories + only brands belonging to the same branch.
+            $query->where('branch_id', $branchIdToUse)
+                ->with([
+                    'branch',
+                    'business',
+                    'brands' => fn ($q) => $q->where('brands.branch_id', $branchIdToUse),
+                ]);
+        } elseif ($user->hasRole('portal_owner') && ! $businessId) {
+            // Portal Mode - no context: unfiltered eager load.
+            $query->with(['brands', 'branch', 'business']);
+        } elseif ($businessId) {
+            // Business Mode - all branches of the selected business.
+            $query->where('business_id', $businessId)
+                ->with([
+                    'branch',
+                    'business',
+                    'brands' => fn ($q) => $q->where('brands.business_id', $businessId),
+                ]);
+        } else {
+            // No business context (should be prevented by middleware) - fall back
+            // to a scoped eager load to keep the response well-formed.
+            $query->with(['branch', 'business']);
         }
 
-        // Filter by brand using M:N relationship
         if ($request->has('brand_id')) {
             $query->whereHas('brands', function ($q) use ($request) {
                 $q->where('brands.id', $request->brand_id);
@@ -1196,25 +1209,36 @@ class ProductController extends Controller
      */
     public function subcategories(Request $request)
     {
-        $query = Subcategory::with(['category.brands', 'branch', 'business']);
+        $query = Subcategory::query();
 
-        // Filter by branch context
         $user = $request->user();
         $businessId = $request->attributes->get('portal_business_context');
-        $branchId = $request->attributes->get('portal_branch_context');
 
-        // MODE 1: Portal Owner, no business selected - show all subcategories
-        if ($user->hasRole('portal_owner') && ! $businessId) {
-            // No filter - show all subcategories
-        }
-        // MODE 2: Business Mode - show subcategories from all branches of selected business
-        elseif (($user->hasRole('portal_owner') || $user->hasRole('business_owner')) && $businessId && ! $branchId) {
-            $query->where('business_id', $businessId);
-        }
-        // MODE 3: Branch Mode - show subcategories from selected branch
-        else {
-            $branchIdToUse = $this->getBranchId($request);
-            $query->where('branch_id', $branchIdToUse);
+        // Resolve effective branch id: staff roles are locked to their own
+        // branch; owners use X-Branch-Context. Null in Portal/Business modes.
+        $branchIdToUse = $this->getBranchId($request);
+
+        if ($branchIdToUse) {
+            // Branch Mode - subcategories + brands of the same branch only.
+            $query->where('branch_id', $branchIdToUse)
+                ->with([
+                    'branch',
+                    'business',
+                    'category.brands' => fn ($q) => $q->where('brands.branch_id', $branchIdToUse),
+                ]);
+        } elseif ($user->hasRole('portal_owner') && ! $businessId) {
+            // Portal Mode - no context: unfiltered eager load.
+            $query->with(['category.brands', 'branch', 'business']);
+        } elseif ($businessId) {
+            // Business Mode - all branches of the selected business.
+            $query->where('business_id', $businessId)
+                ->with([
+                    'branch',
+                    'business',
+                    'category.brands' => fn ($q) => $q->where('brands.business_id', $businessId),
+                ]);
+        } else {
+            $query->with(['branch', 'business']);
         }
 
         if ($request->has('category_id')) {

@@ -21,9 +21,11 @@ interface Product {
 const PurchaseOrderFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
-  const { selectedBranchId } = useAuthStore();
+  const { user, selectedBranchId } = useAuthStore();
   const queryClient = useQueryClient();
   const isEditMode = !!id;
+  // Staff are branch-locked via user.branch_id; owners via selectedBranchId.
+  const branchScope = user?.branch_id ?? selectedBranchId ?? 'all';
 
   const [formData, setFormData] = useState({
     supplier_id: '',
@@ -46,7 +48,7 @@ const PurchaseOrderFormPage: React.FC = () => {
 
   // Fetch suppliers
   const { data: suppliersData } = useQuery<Supplier[]>({
-    queryKey: ['suppliers-for-order'],
+    queryKey: ['suppliers-for-order', branchScope],
     queryFn: async () => {
       const response = await apiService.get<any>('/suppliers', { per_page: 100 });
       return (response.data as any)?.data || [];
@@ -55,7 +57,7 @@ const PurchaseOrderFormPage: React.FC = () => {
 
   // Fetch products
   const { data: productsData } = useQuery<Product[]>({
-    queryKey: ['products-for-order'],
+    queryKey: ['products-for-order', branchScope],
     queryFn: async () => {
       const response = await apiService.get<any>('/products', { per_page: 100 });
       const products = (response.data as any)?.data || [];

@@ -41,3 +41,8 @@ Thumbs.db
 
 # --- Logs (any location) ---
 *.log
+
+# --- Playwright test artifacts (dairypro-ui-tests/) ---
+**/playwright-report/
+**/test-results/
+

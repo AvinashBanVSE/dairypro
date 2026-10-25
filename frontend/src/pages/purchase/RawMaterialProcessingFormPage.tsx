@@ -40,9 +40,11 @@ interface OutputProduct {
 const RawMaterialProcessingFormPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
-  useAuthStore(); // Auth context for API calls
+  const { user, selectedBranchId } = useAuthStore(); // Auth context for API calls
   const queryClient = useQueryClient();
   const isEditMode = !!id;
+  // Staff are branch-locked via user.branch_id; owners via selectedBranchId.
+  const branchScope = user?.branch_id ?? selectedBranchId ?? 'all';
 
   const [formData, setFormData] = useState({
     goods_receipt_id: '',
@@ -64,19 +66,24 @@ const RawMaterialProcessingFormPage: React.FC = () => {
 
   // Fetch goods receipts with raw materials
   const { data: goodsReceiptsData } = useQuery<GoodsReceipt[]>({
-    queryKey: ['goods-receipts-for-processing'],
+    queryKey: ['goods-receipts-for-processing', branchScope],
     queryFn: async () => {
       const response = await apiService.get<any>('/goods-receipts', { per_page: 100 });
       return (response.data as any)?.data || [];
     },
   });
 
-  // Fetch product variants for output selection
+  // Fetch products for output selection (product-variants route does not exist)
   const { data: productVariantsData } = useQuery<ProductVariant[]>({
-    queryKey: ['product-variants-for-processing'],
+    queryKey: ['product-variants-for-processing', branchScope],
     queryFn: async () => {
-      const response = await apiService.get<any>('/product-variants', { per_page: 200 });
-      return (response.data as any)?.data || [];
+      const response = await apiService.get<any>('/products', { per_page: 200 });
+      const products = (response.data as any)?.data || [];
+      return products.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku || p.code || 'N/A',
+      }));
     },
   });
 
