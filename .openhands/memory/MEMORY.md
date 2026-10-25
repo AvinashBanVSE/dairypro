@@ -1,5 +1,27 @@
 # DairyPro — Project Memory
 
+## Cross-branch data leaks (2026-10-26) — FIXED on test servers 230/231
+- **Two independent leaks**: (1) frontend QueryCache branch-unaware (BranchSwitcher didn't invalidate static keys; `products-for-order`/`suppliers-for-order` etc.), (2) backend `ProductController::categories()/subcategories()` eager-loaded nested `brands`/`category` WITHOUT branch scoping → cross-branch + cross-business brands leaked; `SubcategoryResource::category` could be a cross-branch row → filtered out by global scope → `CategoryResource(null)` → HTTP 500.
+- **Fixes**: BranchSwitcher `BRANCH_SCOPED_QUERY_PREFIXES` (~70 prefixes) + `invalidateBranchScopedQueries()` called in both switch paths; form pages (PO/GR/RawMat/Delivery/Subscription) query keys now carry `branchScope = user?.branch_id ?? selectedBranchId ?? 'all'`; ProductController closure-scoped eager-loads + null-safe guards; 3 resources null-safe (`whenLoaded(..., fn () => $rel ? ... : null)`). `RawMaterialProcessingFormPage` was calling non-existent `/product-variants` (404) → now `/products`.
+- **Verify**: BO/Manager/Accountant/CounterStaff all leak-free; Wagholi PO form shows only Wagholi products; branch switch live-updates dropdowns. Full detail + LEAKTEST-* test-data marker in daily log `2026-10-26.md`.
+- **Key IDs**: Anand biz `dec40cde-5bee-469c-bd4e-340ebb01fef5`; Main branch `01a17123-c2be-73ae-bbeb-7b22fa889c3c`; Wagholi `01a17123-eb92-7037-b178-0315cac3b2de`.
+- Sandbox has NO PHP binary — run `php -l` on 230; login rate limit 5/min on 230 (sleep between staff logins).
+
+## OpenHands hooks system (2026-10-25) — install-guard design verified
+- Installed SDK 1.54.0 has a full **hooks system** — an "install → stop & review" guard is native, not a third-party skill:
+  - Config file: project `.openhands/hooks.json` (falls back to `~/.openhands/hooks.json`). Schema: `{ "PreToolUse": [ { "matcher": "<tool>|/*regex*/|*", "hooks": [ { "type": "command", "command": "...", "timeout": 60 } ] } ] }` (PascalCase or snake_case keys; legacy `{"hooks": {...}}` wrapper accepted). Matcher supports exact, `*`, auto-detect regex, or `/regex/`.
+  - Events: PreToolUse, PostToolUse, UserPromptSubmit, SessionStart, SessionEnd, Stop. Hook types: `command` (bash — stdin = JSON event; env vars OPENHANDS_PROJECT_DIR / OPENHANDS_SESSION_ID / OPENHANDS_EVENT_TYPE / OPENHANDS_TOOL_NAME), `prompt` (LLM eval), `agent` (sub-conversation with tools).
+  - Block semantics (Claude-Code compatible): JSON stdout `{"decision":"deny","reason":"...","additionalContext":"..."}` OR exit code **2** → blocks; exit 0 = allow; exit 1 = non-blocking (fall-open). Deny reason is surfaced back to the agent.
+  - Agent-server wiring: `hook_config` on the conversation create request (in `agent_settings`) is forwarded to LocalConversation; `POST /hooks` endpoint loads `.openhands/hooks.json` for clients. `HookExecutionEvent` gives observability.
+- **To implement an install guard**: `.openhands/hooks.json` PreToolUse matcher `/terminal|.../` → script greps stdin JSON command for `apt|pip|composer|npm install|curl|sh|wget|dnf|yum|brew|cargo` → exit 2 + reason; optionally PostToolUse/UserPromptSubmit/agent-hook for deep review. Limitation: hooks only see tool events, not raw network — blocking outbound net egress itself would need separate sandbox/egress rules.
+- Evidence: site-packages `openhands/sdk/hooks/{config,executor,manager,conversation_hooks,types}.py`, `openhands/agent_server/hooks_router.py`, `agent_server/event_service.py:1189-1274`. See daily log `2026-10-25.md`.
+
+## Billing dashboard — portal_summary mode contract (2026-10-25)
+- `/invoices` + `/payments` return `data.mode='portal_summary'` (not a flat list) for Portal Mode (owner, no business) AND Business Mode (business, no branch). Branch Mode returns the normal paginated list. Any page that lists invoices/payments MUST detect `data.mode==='portal_summary'` and render PortalInvoiceSummary/PortalPaymentSummary — see InvoicesPage/PaymentsPage (correct) vs BillingDashboard (fixed in 418deba).
+- `formatIndianDate(undefined)` throws (parseISO(Invalid)) → previously crashed BillingDashboard into the error boundary in Business Mode. Don't render dates from summary rows.
+- Right DB ids: Anand `dec40cde-5bee-469c-bd4e-340ebb01fef5`, Gokul `d703603e-c313-43f2-8976-69cdbc56dc51`; roles live in `user_roles` table. Old `88f18d26-...` id is stale.
+- Live verification: browse `http://192.168.1.231/billing/dashboard?cb=N` (cache-bust); UI test suite runs on server 231 (`dairypro-ui-tests`, xvfb present), NOT in sandbox.
+
 ## Repo facts (verified 2026-10-19)
 - Workspace root: `/home/openhands/workspace/project/dairypro` — fresh clone, clean git tree on `main`. Origin: `https://github.com/AvinashBanVSE/dairypro.git`.
 - Monorepo: `backend/` (Laravel 12 + PostgreSQL, 315 PHP files, 57 migrations, **218 unique routes** in `routes/api.php` — the earlier "159" figure is stale; 27 controllers, 10 of which have zero route coverage per `BACKEND_TEST_COVERAGE_REPORT.md`), `frontend/` (React 18 + Vite, 97 src files), `DairyProApp/` (Kotlin/Compose/Hilt/Room/Retrofit, 51 .kt files), `e2e-tests/` (Playwright, 15+ spec files — now includes ui-01…ui-14 series).
