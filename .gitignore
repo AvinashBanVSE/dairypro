@@ -46,3 +46,8 @@ Thumbs.db
 **/playwright-report/
 **/test-results/
 
+# --- Agent scratch/temp dirs (never committed) ---
+.agent_tmp/
+.agents_tmp/
+
+

@@ -260,3 +260,10 @@ These rules are mandatory for **every** AI coding agent and **every** conversati
 - **No fabrication or false claims** — unsupported conclusions and false success claims are prohibited.
 - **Complete the work, not just the explanation** — do the authorized work rather than only describing it.
 
+
+### 11. Deployment — git-only (no direct server file transfer)
+86. **Never transfer files directly to the test servers (192.168.1.230 / 192.168.1.231).** `scp`, `rsync`, and `sftp` onto `/var/www/dairypro-backend` or `/var/www/dairypro-frontend` (or any path on those hosts) is **forbidden**.
+87. Deployment happens **only** through the auto-deploy git watcher: commit changes locally and push to `main`; the watcher on each server runs `git pull --ff-only` and the deploy script.
+88. Direct transfers corrupt the watcher contract: uncommitted files on the server make `git pull --ff-only` fail, silently blocking ALL future deploys (incident 2026-10-26 — both watchers FAILED until `git reset --hard origin/main`).
+89. If a fix must reach a server before a commit is ready, commit + push it instead — never scp.
+90. This rule is enforced by the `.openhands/hooks.json` PreToolUse hook (`block-direct-server-file-transfer`) which blocks scp/rsync/sftp to 192.168.1.230/231 and to the deploy roots. Do not attempt to bypass the hook; a bypass is a policy violation.

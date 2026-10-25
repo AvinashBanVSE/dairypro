@@ -1,0 +1,15 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "terminal",
+      "hooks": [
+        {
+          "type": "command",
+          "name": "block-direct-server-file-transfer",
+          "command": "python3 .openhands/scripts/block_scp.py",
+          "timeout": 10
+        }
+      ]
+    }
+  ]
+}
