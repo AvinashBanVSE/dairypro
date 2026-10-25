@@ -10,6 +10,9 @@ import { loginAs, selectBranchOption } from './fixtures/helpers';
  * 1. Wagholi branch PO form shows ONLY Wagholi products/suppliers
  * 2. Main branch PO form shows ONLY Main products/suppliers
  * 3. Branch switch updates dropdown options live (no stale cache)
+ * 4. A purchase order is actually CREATED on the Wagholi branch (full form
+ *    submit) — regression test for the global order_number unique constraint
+ *    that made the first PO in a second branch fail with HTTP 400.
  *
  * Test data:
  * - LEAKTEST-WAGHOLI-PRODUCT / LEAKTEST-WAGHOLI-SUPPLIER (Wagholi branch)
