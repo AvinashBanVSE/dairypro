@@ -132,4 +132,52 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
 
     await assertCleanMonitor(monitor, testInfo);
   });
+
+  test('Wagholi branch: create a purchase order (full form submit)', async ({ page }, testInfo) => {
+    const monitor = attachMonitor(page);
+    await loginAs(page, BO);
+
+    // Switch to Wagholi branch
+    await selectBranchOption(page, /Wagholi/);
+    await page.waitForTimeout(600);
+
+    // Navigate to new PO form
+    await page.goto('/purchase/orders/new');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+
+    // Fill the form: select Wagholi supplier + product
+    const selects = page.locator('main select');
+    await expect(selects.nth(0)).toBeVisible();
+
+    // Select LEAKTEST-WAGHOLI-SUPPLIER explicitly (not index — safer)
+    const supplierOptions = await selects.nth(0).locator('option').allTextContents();
+    const supplierIdx = supplierOptions.findIndex(opt => opt.includes('LEAKTEST-WAGHOLI-SUPPLIER'));
+    expect(supplierIdx).toBeGreaterThan(0, 'Wagholi supplier option should exist');
+    await selects.nth(0).selectOption({ index: supplierIdx });
+
+    const productOptions = await selects.nth(1).locator('option').allTextContents();
+    const productIdx = productOptions.findIndex(opt => opt.includes('LEAKTEST-WAGHOLI-PRODUCT'));
+    expect(productIdx).toBeGreaterThan(0, 'Wagholi product option should exist');
+    await selects.nth(1).selectOption({ index: productIdx });
+
+    // Fill quantity and unit cost
+    const numberInputs = page.locator('main input[type="number"]');
+    await numberInputs.nth(0).fill('100');
+    await numberInputs.nth(1).fill('50');
+
+    // Submit the form
+    await page.getByRole('button', { name: /Create Order/i }).click();
+
+    // Wait for success — either a redirect, success toast, or the PO row appears
+    await expect
+      .poll(async () => {
+        const url = page.url();
+        const toast = await page.getByText(/created|success/i).first().count().catch(() => 0);
+        return (url.includes('/purchase/orders') && !url.endsWith('/new')) || toast > 0;
+      }, { timeout: 20_000, message: 'PO creation should succeed (redirect or success toast)' })
+      .toBe(true);
+
+    await assertCleanMonitor(monitor, testInfo);
+  });
 });
