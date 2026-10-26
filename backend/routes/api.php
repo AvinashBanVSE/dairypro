@@ -303,7 +303,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/purchase-orders/statistics', [PurchaseOrderController::class, 'statistics']);
         Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->middleware('enforce.body.branch');
         Route::apiResource('purchase-orders', PurchaseOrderController::class)->except(['store']);
-        Route::post('/purchase-orders/{purchaseOrder}/send', [PurchaseOrderController::class, 'send']);
         Route::post('/purchase-orders/{purchaseOrder}/confirm', [PurchaseOrderController::class, 'confirm']);
         Route::post('/purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel']);
         Route::get('/purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf']);

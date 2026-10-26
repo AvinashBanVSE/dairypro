@@ -50,7 +50,7 @@ interface PurchaseOrder {
   supplier: { id: string; name: string } | null
   order_date: string
   expected_delivery_date?: string | null
-  status: 'draft' | 'sent' | 'confirmed' | 'partial' | 'received' | 'cancelled'
+  status: 'draft' | 'confirmed' | 'partial' | 'received' | 'cancelled'
   total_amount: number
   received_amount?: number
   notes?: string | null
@@ -116,7 +116,6 @@ function formatCurrency(amount: number): string {
 
 const PO_STATUS_COLORS: Record<string, string> = {
   draft: 'bg-gray-100 text-gray-700',
-  sent: 'bg-blue-100 text-blue-700',
   confirmed: 'bg-indigo-100 text-indigo-700',
   partial: 'bg-amber-100 text-amber-700',
 }

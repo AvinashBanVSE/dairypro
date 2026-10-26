@@ -6,7 +6,6 @@ import { formatIndianDate } from '@/lib/dateUtils'
 import {
   ArrowLeft,
   Printer,
-  Send,
   CheckCircle,
   XCircle,
   Package,
@@ -20,7 +19,7 @@ import {
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
-type POStatus = 'draft' | 'sent' | 'confirmed' | 'partial' | 'received' | 'cancelled'
+type POStatus = 'draft' | 'confirmed' | 'partial' | 'received' | 'cancelled'
 
 interface POItem {
   id: string
@@ -51,7 +50,6 @@ interface PurchaseOrder {
   notes?: string | null
   items: POItem[]
   created_by: { id: string; name?: string } | null
-  sent_at?: string | null
   confirmed_at?: string | null
   cancelled_at?: string | null
   created_at?: string | null
@@ -78,11 +76,7 @@ const STATUS_META: Record<POStatus, { label: string; badge: string; icon: React.
     badge: 'bg-gray-100 text-gray-700 ring-gray-200',
     icon: <FileText className="h-3.5 w-3.5" />,
   },
-  sent: {
-    label: 'SENT TO SUPPLIER',
-    badge: 'bg-blue-100 text-blue-700 ring-blue-200',
-    icon: <Send className="h-3.5 w-3.5" />,
-  },
+
   confirmed: {
     label: 'CONFIRMED',
     badge: 'bg-indigo-100 text-indigo-700 ring-indigo-200',
@@ -203,11 +197,6 @@ const PurchaseOrderDetailsPage: React.FC = () => {
     queryClient.invalidateQueries({ queryKey: ['purchase-orders', id, 'detail'] })
   }
 
-  const sendMutation = useMutation({
-    mutationFn: () => apiService.post(`/purchase-orders/${id}/send`),
-    onSuccess: () => { invalidate() },
-  })
-
   const confirmMutation = useMutation({
     mutationFn: () => apiService.post(`/purchase-orders/${id}/confirm`),
     onSuccess: () => { invalidate() },
@@ -308,17 +297,8 @@ const PurchaseOrderDetailsPage: React.FC = () => {
                 Edit Order
               </Link>
             )}
-            {order.status === 'draft' && (
-              <button
-                onClick={() => sendMutation.mutate()}
-                disabled={sendMutation.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-              >
-                {sendMutation.isPending ? <Loader className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Send to Supplier
-              </button>
-            )}
-            {order.status === 'sent' && (
+            
+                        {order.status === 'draft' && (
               <button
                 onClick={() => confirmMutation.mutate()}
                 disabled={confirmMutation.isPending}
@@ -328,7 +308,7 @@ const PurchaseOrderDetailsPage: React.FC = () => {
                 Confirm Order
               </button>
             )}
-            {(order.status === 'draft' || order.status === 'sent' || order.status === 'confirmed') && (
+            {(order.status === 'draft' || order.status === 'confirmed') && (
               <button
                 onClick={() => setShowCancelModal(true)}
                 className="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
@@ -387,7 +367,6 @@ const PurchaseOrderDetailsPage: React.FC = () => {
             <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Timeline</h3>
             <dl className="space-y-2 text-sm">
               <TimelineRow label="Created" time={formatDateTime(order.created_at)} />
-              <TimelineRow label="Sent to Supplier" time={formatDateTime(order.sent_at)} />
               <TimelineRow label="Confirmed" time={formatDateTime(order.confirmed_at)} />
               <TimelineRow label="Cancelled" time={formatDateTime(order.cancelled_at)} />
               <TimelineRow label="Last Updated" time={formatDateTime(order.updated_at)} />

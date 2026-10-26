@@ -193,7 +193,7 @@ class GoodsReceiptService
     public function getPendingPurchaseOrders(?string $branchId): \Illuminate\Database\Eloquent\Collection
     {
         $query = \App\Models\PurchaseOrder::query()
-            ->whereIn('status', ['draft', 'sent', 'confirmed', 'partial']);
+            ->whereIn('status', ['confirmed', 'partial']);
 
         if ($branchId) {
             $query->where('branch_id', $branchId);

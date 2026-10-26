@@ -8,8 +8,6 @@ final class PurchaseOrderStatus
 {
     public const DRAFT = 'draft';
 
-    public const SENT = 'sent';
-
     public const CONFIRMED = 'confirmed';
 
     public const PARTIAL = 'partial';
@@ -25,7 +23,6 @@ final class PurchaseOrderStatus
     {
         return [
             self::DRAFT,
-            self::SENT,
             self::CONFIRMED,
             self::PARTIAL,
             self::RECEIVED,

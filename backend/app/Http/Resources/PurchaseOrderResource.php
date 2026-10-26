@@ -19,6 +19,7 @@ class PurchaseOrderResource extends JsonResource
         return [
             'id' => $this->id,
             'order_number' => $this->order_number,
+            'supplier_id' => $this->supplier_id,
             'supplier' => new SupplierResource($this->whenLoaded('supplier')),
             'order_date' => $this->order_date?->toDateString(),
             'expected_delivery_date' => $this->expected_delivery_date,
@@ -27,7 +28,6 @@ class PurchaseOrderResource extends JsonResource
             'notes' => $this->notes,
             'items' => PurchaseOrderItemResource::collection($this->whenLoaded('items')),
             'created_by' => new UserResource($this->whenLoaded('createdBy')),
-            'sent_at' => $this->sent_at?->toIso8601String(),
             'confirmed_at' => $this->confirmed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

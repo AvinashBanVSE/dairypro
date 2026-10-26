@@ -112,14 +112,6 @@ class PurchaseOrder extends Model
     }
 
     /**
-     * Check if purchase order is sent
-     */
-    public function isSent(): bool
-    {
-        return $this->status === 'sent';
-    }
-
-    /**
      * Check if purchase order is confirmed
      */
     public function isConfirmed(): bool
@@ -156,7 +148,7 @@ class PurchaseOrder extends Model
      */
     public function canBeModified(): bool
     {
-        return in_array($this->status, ['draft', 'sent']);
+        return in_array($this->status, ['draft']);
     }
 
     /**

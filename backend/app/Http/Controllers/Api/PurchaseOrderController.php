@@ -28,7 +28,7 @@ class PurchaseOrderController extends Controller
     {
         $request->validate([
             'supplier_id' => 'sometimes|uuid|exists:suppliers,id',
-            'status' => 'sometimes|in:draft,sent,confirmed,partial,received,cancelled',
+            'status' => 'sometimes|in:draft,confirmed,partial,received,cancelled',
             'from_date' => 'sometimes|date',
             'to_date' => 'sometimes|date|after_or_equal:from_date',
             'per_page' => 'sometimes|integer|min:1|max:100',
@@ -163,29 +163,6 @@ class PurchaseOrderController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse(
                 'Failed to update purchase order: '.$e->getMessage(),
-                400
-            );
-        }
-    }
-
-    /**
-     * Send purchase order to supplier
-     */
-    public function send(Request $request, PurchaseOrder $purchaseOrder): JsonResponse
-    {
-        $this->authorize('update', $purchaseOrder);
-
-        try {
-            $purchaseOrder = $this->purchaseOrderService->sendPurchaseOrder($purchaseOrder);
-
-            return $this->successResponse(
-                new PurchaseOrderResource($purchaseOrder),
-                'Purchase order sent successfully'
-            );
-
-        } catch (\Exception $e) {
-            return $this->errorResponse(
-                'Failed to send purchase order: '.$e->getMessage(),
                 400
             );
         }

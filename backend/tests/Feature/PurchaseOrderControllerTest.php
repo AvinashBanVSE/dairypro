@@ -267,36 +267,7 @@ class PurchaseOrderControllerTest extends TestCase
     }
 
     #[Test]
-    public function cannot_delete_sent_purchase_order(): void
-    {
-        [$manager, $business, $branch] = $this->createUserWithRole('manager');
-        $this->actingAs($manager);
-
-        $supplier = $this->createSupplier($branch);
-        $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'sent']);
-
-        // Only draft POs can be deleted
-        $this->deleteJson("/api/v1/purchase-orders/{$po->id}")
-            ->assertStatus(400);
-    }
-
-    #[Test]
-    public function manager_can_send_draft_purchase_order(): void
-    {
-        [$manager, $business, $branch] = $this->createUserWithRole('manager');
-        $this->actingAs($manager);
-
-        $supplier = $this->createSupplier($branch);
-        $po = $this->createPurchaseOrder($branch, $supplier);
-
-        $this->postJson("/api/v1/purchase-orders/{$po->id}/send")
-            ->assertStatus(200)
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('data.status', 'sent');
-    }
-
-    #[Test]
-    public function cannot_send_confirmed_purchase_order(): void
+    public function cannot_delete_confirmed_purchase_order(): void
     {
         [$manager, $business, $branch] = $this->createUserWithRole('manager');
         $this->actingAs($manager);
@@ -304,19 +275,19 @@ class PurchaseOrderControllerTest extends TestCase
         $supplier = $this->createSupplier($branch);
         $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'confirmed']);
 
-        // Only draft POs can be sent → 400
-        $this->postJson("/api/v1/purchase-orders/{$po->id}/send")
+        // Only draft POs can be deleted
+        $this->deleteJson("/api/v1/purchase-orders/{$po->id}")
             ->assertStatus(400);
     }
 
     #[Test]
-    public function manager_can_confirm_sent_purchase_order(): void
+    public function manager_can_confirm_draft_purchase_order(): void
     {
         [$manager, $business, $branch] = $this->createUserWithRole('manager');
         $this->actingAs($manager);
 
         $supplier = $this->createSupplier($branch);
-        $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'sent']);
+        $po = $this->createPurchaseOrder($branch, $supplier);
 
         $this->postJson("/api/v1/purchase-orders/{$po->id}/confirm")
             ->assertStatus(200)
@@ -325,15 +296,15 @@ class PurchaseOrderControllerTest extends TestCase
     }
 
     #[Test]
-    public function cannot_confirm_draft_purchase_order(): void
+    public function cannot_confirm_confirmed_purchase_order(): void
     {
         [$manager, $business, $branch] = $this->createUserWithRole('manager');
         $this->actingAs($manager);
 
         $supplier = $this->createSupplier($branch);
-        $po = $this->createPurchaseOrder($branch, $supplier);
+        $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'confirmed']);
 
-        // Only sent POs can be confirmed → 400
+        // Only draft POs can be confirmed → 400
         $this->postJson("/api/v1/purchase-orders/{$po->id}/confirm")
             ->assertStatus(400);
     }
@@ -345,7 +316,7 @@ class PurchaseOrderControllerTest extends TestCase
         $this->actingAs($manager);
 
         $supplier = $this->createSupplier($branch);
-        $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'sent']);
+        $po = $this->createPurchaseOrder($branch, $supplier, ['status' => 'confirmed']);
 
         $this->postJson("/api/v1/purchase-orders/{$po->id}/cancel", ['reason' => 'Cancel this order'])
             ->assertStatus(200)
@@ -375,7 +346,7 @@ class PurchaseOrderControllerTest extends TestCase
 
         $supplier = $this->createSupplier($branch);
         $this->createPurchaseOrder($branch, $supplier);
-        $this->createPurchaseOrder($branch, $supplier, ['status' => 'sent', 'total_amount' => 200]);
+        $this->createPurchaseOrder($branch, $supplier, ['status' => 'confirmed', 'total_amount' => 200]);
 
         $this->getJson('/api/v1/purchase-orders/statistics')
             ->assertStatus(200)

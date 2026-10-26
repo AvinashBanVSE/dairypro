@@ -11,7 +11,6 @@ import {
   Eye,
   Edit,
   Trash2,
-  Send,
   CheckCircle,
   XCircle,
   Clock,
@@ -36,7 +35,7 @@ const PurchaseOrdersPage: React.FC = () => {
     order_number: string;
     supplier_id: string;
     supplier_name: string;
-    status: 'draft' | 'sent' | 'confirmed' | 'received' | 'cancelled';
+    status: 'draft' | 'confirmed' | 'received' | 'cancelled';
     total_amount: number;
     order_date: string;
     expected_delivery_date?: string;
@@ -78,7 +77,6 @@ const PurchaseOrdersPage: React.FC = () => {
   const getStatusBadge = (status: string) => {
     const variants = {
       draft: 'bg-gray-100 text-gray-800',
-      sent: 'bg-blue-100 text-blue-800',
       confirmed: 'bg-green-100 text-green-800',
       received: 'bg-green-100 text-green-800',
       cancelled: 'bg-red-100 text-red-800'
@@ -96,7 +94,6 @@ const PurchaseOrdersPage: React.FC = () => {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'draft': return <Clock className="h-4 w-4" />;
-      case 'sent': return <Send className="h-4 w-4" />;
       case 'confirmed': return <CheckCircle className="h-4 w-4" />;
       case 'received': return <Package className="h-4 w-4" />;
       case 'cancelled': return <XCircle className="h-4 w-4" />;
@@ -150,7 +147,6 @@ const PurchaseOrdersPage: React.FC = () => {
           >
             <option value="all">All Status</option>
             <option value="draft">Draft</option>
-            <option value="sent">Sent</option>
             <option value="confirmed">Confirmed</option>
             <option value="received">Received</option>
             <option value="cancelled">Cancelled</option>

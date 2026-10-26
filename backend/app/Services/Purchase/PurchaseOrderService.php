@@ -112,26 +112,12 @@ class PurchaseOrderService
     }
 
     /**
-     * Send purchase order to supplier
-     */
-    public function sendPurchaseOrder(PurchaseOrder $purchaseOrder): PurchaseOrder
-    {
-        if (! $purchaseOrder->isDraft()) {
-            throw new \Exception('Only draft purchase orders can be sent');
-        }
-
-        $purchaseOrder->update(['status' => 'sent']);
-
-        return $purchaseOrder->load(['items', 'supplier', 'createdBy']);
-    }
-
-    /**
      * Confirm purchase order
      */
     public function confirmPurchaseOrder(PurchaseOrder $purchaseOrder, string $approvedBy): PurchaseOrder
     {
-        if (! $purchaseOrder->isSent()) {
-            throw new \Exception('Only sent purchase orders can be confirmed');
+        if (! $purchaseOrder->isDraft()) {
+            throw new \Exception('Only draft purchase orders can be confirmed');
         }
 
         $purchaseOrder->update([
