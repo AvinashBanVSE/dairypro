@@ -230,12 +230,22 @@ const PurchaseOrdersPage: React.FC = () => {
                       >
                         <Eye className="h-4 w-4" />
                       </Link>
-                      <Link
-                        to={`/purchase/orders/${order.id}/edit`}
-                        className="text-indigo-600 hover:text-indigo-900"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Link>
+                      {order.status === 'draft' ? (
+                        <Link
+                          to={`/purchase/orders/${order.id}/edit`}
+                          className="text-indigo-600 hover:text-indigo-900"
+                          title="Edit (draft only)"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Link>
+                      ) : (
+                        <span
+                          className="cursor-not-allowed text-gray-300"
+                          title={`Order is ${order.status} — cannot be edited. View only.`}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </span>
+                      )}
                       <button
                         onClick={() => handleDelete(order)}
                         disabled={deleteOrderMutation.isPending}

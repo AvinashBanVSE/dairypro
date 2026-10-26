@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiService from '@/services/api';
@@ -68,6 +68,51 @@ const PurchaseOrderFormPage: React.FC = () => {
       }));
     },
   });
+
+  // When editing, load the existing PO so we can (a) hydrate the form and
+  // (b) enforce the "cannot edit a submitted PO" rule client-side. If the PO
+  // is not in draft status we redirect to the read-only details page.
+  const [existingStatus, setExistingStatus] = useState<string>('');
+  const [loaded, setLoaded] = useState(!isEditMode);
+
+  const { data: existingPO } = useQuery<any>({
+    queryKey: ['purchase-orders', id, 'edit'],
+    queryFn: async () => {
+      const response = await apiService.get<any>(`/purchase-orders/${id}`);
+      return response.data?.data;
+    },
+    enabled: isEditMode,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (!isEditMode || !existingPO) return;
+    setExistingStatus(existingPO.status || '');
+
+    // Hydrate the form from the loaded PO.
+    setFormData({
+      supplier_id: existingPO.supplier_id || '',
+      order_date: existingPO.order_date || new Date().toISOString().split('T')[0],
+      expected_delivery_date: existingPO.expected_delivery_date || '',
+      notes: existingPO.notes || '',
+      items: (existingPO.items || []).map((item: any) => ({
+        product_variant_id: item.product_variant_id || '',
+        item_description: item.product_variant?.name || item.item_description || '',
+        quantity_ordered: item.quantity_ordered,
+        unit: item.unit,
+        unit_cost: item.unit_cost,
+        notes: item.notes || '',
+      })),
+    });
+    setLoaded(true);
+  }, [existingPO, isEditMode]);
+
+  // Redirect non-draft POs away from the edit form to the read-only view.
+  useEffect(() => {
+    if (isEditMode && loaded && existingStatus && existingStatus !== 'draft') {
+      navigate(`/purchase/orders/${id}`, { replace: true });
+    }
+  }, [isEditMode, loaded, existingStatus, id, navigate]);
 
   // Create mutation
   const createMutation = useMutation({

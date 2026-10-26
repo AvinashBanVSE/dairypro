@@ -217,12 +217,22 @@ const GoodsReceiptsPage: React.FC = () => {
                       >
                         <Eye className="h-4 w-4" />
                       </Link>
-                      <Link
-                        to={`/purchase/receipts/${receipt.id}/edit`}
-                        className="text-indigo-600 hover:text-indigo-900"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Link>
+                      {receipt.status === 'pending' ? (
+                        <Link
+                          to={`/purchase/receipts/${receipt.id}/edit`}
+                          className="text-indigo-600 hover:text-indigo-900"
+                          title="Edit (pending only)"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Link>
+                      ) : (
+                        <span
+                          className="cursor-not-allowed text-gray-300"
+                          title={`Receipt is ${receipt.status} — cannot be edited. View only.`}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </span>
+                      )}
                       <button
                         onClick={() => handleDelete(receipt)}
                         disabled={deleteReceiptMutation.isPending}

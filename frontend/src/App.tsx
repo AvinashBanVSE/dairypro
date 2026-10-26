@@ -30,8 +30,10 @@ import SupplierDetailsPage from '@/pages/purchase/SupplierDetailsPage'
 import SupplierLedgerPage from '@/pages/purchase/SupplierLedgerPage'
 import PurchaseOrdersPage from '@/pages/purchase/PurchaseOrdersPage'
 import PurchaseOrderFormPage from '@/pages/purchase/PurchaseOrderFormPage'
+import PurchaseOrderDetailsPage from '@/pages/purchase/PurchaseOrderDetailsPage'
 import GoodsReceiptsPage from '@/pages/purchase/GoodsReceiptsPage'
 import GoodsReceiptFormPage from '@/pages/purchase/GoodsReceiptFormPage'
+import GoodsReceiptDetailsPage from '@/pages/purchase/GoodsReceiptDetailsPage'
 import RawMaterialProcessingPage from '@/pages/purchase/RawMaterialProcessingPage'
 import RawMaterialProcessingFormPage from '@/pages/purchase/RawMaterialProcessingFormPage'
 import SupplierMonthlyStatementsPage from '@/pages/purchase/SupplierMonthlyStatementsPage'
@@ -207,7 +209,7 @@ function App() {
         } />
         <Route path="/purchase/orders/:id" element={
           <ProtectedRoute resource="purchase_order" action="view">
-            <PurchaseOrderFormPage />
+            <PurchaseOrderDetailsPage />
           </ProtectedRoute>
         } />
         <Route path="/purchase/orders/:id/edit" element={
@@ -227,7 +229,7 @@ function App() {
         } />
         <Route path="/purchase/receipts/:id" element={
           <ProtectedRoute resource="goods_receipt" action="view">
-            <GoodsReceiptFormPage />
+            <GoodsReceiptDetailsPage />
           </ProtectedRoute>
         } />
         <Route path="/purchase/receipts/:id/edit" element={

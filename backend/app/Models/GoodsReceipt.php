@@ -23,6 +23,7 @@ class GoodsReceipt extends Model
         'receipt_number',
         'receipt_date',
         'status',
+        'processed_at',
         'total_amount',
         'notes',
         'received_by',
@@ -30,6 +31,7 @@ class GoodsReceipt extends Model
 
     protected $casts = [
         'receipt_date' => 'date',
+        'processed_at' => 'datetime',
         'total_amount' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

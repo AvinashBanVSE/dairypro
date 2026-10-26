@@ -66,6 +66,147 @@ class GoodsReceiptService
     }
 
     /**
+     * Create a new goods receipt AND immediately process it (add to inventory,
+     * update linked PO received quantities, and record supplier ledger entry).
+     *
+     * This is the single-user-action entry point that the UI uses so that a
+     * receipt is never stuck in "pending" — processing is atomic with creation.
+     *
+     * Contract:
+     * - Item `quantity_received` values below 0 are rejected.
+     * - Item `quantity_received` equal to 0 is SKIPPED — no GR item, no stock
+     *   movement, no PO received-quantity update for that PO line. The caller
+     *   is free to send all PO lines (including zero) so the UI can render a
+     *   full table; the service keeps the GR clean.
+     * - Branded products (product_variant_id present) require whole-number
+     *   quantities to align with the integer package-based inventory model.
+     * - Raw-material items (no product_variant_id) are logged for the record
+     *   only — they do not move branded-product inventory and must go through
+     *   RawMaterialProcessingService separately (unchanged behaviour).
+     * - `total_amount` on the GR and the supplier-ledger entry reflect only the
+     *   received items (i.e. items whose quantity_received is > 0), so nothing
+     *   is paid out for goods the user typed 0 for.
+     */
+    public function createAndProcessGoodsReceipt(array $data): GoodsReceipt
+    {
+        return DB::transaction(function () use ($data) {
+            $receiptNumber = $this->generateReceiptNumber($data['branch_id']);
+
+            $goodsReceipt = GoodsReceipt::create([
+                'branch_id' => $data['branch_id'],
+                'purchase_order_id' => $data['purchase_order_id'] ?? null,
+                'supplier_id' => $data['supplier_id'],
+                'receipt_number' => $receiptNumber,
+                'receipt_date' => $data['receipt_date'],
+                'status' => 'pending',
+                'total_amount' => 0,
+                'notes' => $data['notes'] ?? null,
+                'received_by' => $data['received_by'],
+            ]);
+
+            $totalAmount = 0;
+            foreach ($data['items'] as $itemData) {
+                $quantityReceived = (float) ($itemData['quantity_received'] ?? 0);
+                if ($quantityReceived < 0) {
+                    throw new \Exception('quantity_received cannot be negative');
+                }
+                if ($quantityReceived == 0) {
+                    // Explicitly declared as not-received — skip.
+                    continue;
+                }
+
+                $isBranded = ! empty($itemData['product_variant_id']);
+                if ($isBranded && $quantityReceived != floor($quantityReceived)) {
+                    throw new \Exception(
+                        "Branded product quantity must be a whole number of packages, received: {$quantityReceived}"
+                    );
+                }
+
+                $item = GoodsReceiptItem::create([
+                    'goods_receipt_id' => $goodsReceipt->id,
+                    'product_variant_id' => $itemData['product_variant_id'] ?? null,
+                    'raw_material_type' => $itemData['raw_material_type'] ?? null,
+                    'item_description' => $itemData['item_description'],
+                    'quantity_received' => $quantityReceived,
+                    'unit' => $itemData['unit'],
+                    'unit_cost' => $itemData['unit_cost'],
+                    'total_cost' => $quantityReceived * (float) $itemData['unit_cost'],
+                    'quality_notes' => $itemData['quality_notes'] ?? null,
+                    'notes' => $itemData['notes'] ?? null,
+                ]);
+
+                $totalAmount += $item->total_cost;
+            }
+
+            $goodsReceipt->update(['total_amount' => $totalAmount]);
+
+            // Move branded-product stock into inventory. Raw materials and zero-
+            // quantity items are intentionally skipped here.
+            foreach ($goodsReceipt->items as $item) {
+                if ($item->isBrandedProduct()) {
+                    $packageCount = (int) $item->quantity_received;
+                    $this->stockService->addStock(
+                        $goodsReceipt->branch_id,
+                        $item->product_variant_id,
+                        $packageCount,
+                        'purchase',
+                        'Goods receipt: '.$goodsReceipt->receipt_number,
+                        'goods_receipt',
+                        $goodsReceipt->id,
+                        $goodsReceipt->received_by
+                    );
+                }
+            }
+
+            // Advance the linked PO (received quantity + status) in one shot.
+            if ($goodsReceipt->purchase_order_id) {
+                $this->updatePurchaseOrderFromReceipt($goodsReceipt);
+            }
+
+            // Record supplier ledger only for the amount actually received.
+            if ($goodsReceipt->total_amount > 0) {
+                $this->ledgerService->recordPurchase(
+                    $goodsReceipt->supplier_id,
+                    $goodsReceipt->id,
+                    (float) $goodsReceipt->total_amount,
+                    $goodsReceipt->receipt_date,
+                    $goodsReceipt->received_by
+                );
+            }
+
+            $goodsReceipt->update([
+                'status' => 'processed',
+                'processed_at' => now(),
+            ]);
+
+            return $goodsReceipt->load(['items', 'supplier', 'receivedBy', 'purchaseOrder']);
+        });
+    }
+
+    /**
+     * List pending purchase orders for a branch — used by the Goods Receipt form
+     * to populate the PO picker. "Pending" here means the PO is still
+     * receivable: not yet fully received and not cancelled. Draft/sent/confirmed
+     * orders are all shown so the operator can receive against an order at any
+     * point before it is closed out.
+     */
+    public function getPendingPurchaseOrders(?string $branchId): \Illuminate\Database\Eloquent\Collection
+    {
+        $query = \App\Models\PurchaseOrder::query()
+            ->whereIn('status', ['draft', 'sent', 'confirmed', 'partial']);
+
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        }
+
+        return $query->with(['items.productVariant', 'supplier'])
+            ->orderBy('order_date', 'desc')
+            ->orderBy('created_at', 'desc')
+            ->limit(100)
+            ->get();
+    }
+
+    /**
      * Process goods receipt (add to inventory and update purchase orders)
      */
     public function processGoodsReceipt(GoodsReceipt $goodsReceipt): GoodsReceipt
@@ -118,7 +259,10 @@ class GoodsReceiptService
             );
 
             // Mark as processed
-            $goodsReceipt->update(['status' => 'processed']);
+            $goodsReceipt->update([
+                'status' => 'processed',
+                'processed_at' => now(),
+            ]);
 
             return $goodsReceipt->load(['items', 'supplier', 'receivedBy']);
         });
@@ -510,21 +654,27 @@ class GoodsReceiptService
         if (! isset($data['items']) || empty($data['items'])) {
             $errors[] = 'At least one item is required';
         } else {
+            // For the createAndProcess flow the caller may send items whose
+            // quantity_received is 0 (declared "not received yet"). We only
+            // enforce the numeric bounds on the ones actually being received.
             foreach ($data['items'] as $index => $item) {
                 if (! isset($item['item_description']) || empty($item['item_description'])) {
                     $errors[] = 'Item description is required for item '.($index + 1);
+                    continue;
                 }
 
-                if (! isset($item['quantity_received']) || $item['quantity_received'] <= 0) {
-                    $errors[] = 'Valid quantity is required for item '.($index + 1);
+                $quantity = $item['quantity_received'] ?? 0;
+                if ($quantity < 0) {
+                    $errors[] = 'Quantity received cannot be negative for item '.($index + 1);
+                    continue;
                 }
-
-                if (! isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
-                    $errors[] = 'Valid unit cost is required for item '.($index + 1);
-                }
-
-                if (! isset($item['unit']) || empty($item['unit'])) {
-                    $errors[] = 'Unit is required for item '.($index + 1);
+                if ($quantity > 0) {
+                    if (! isset($item['unit_cost']) || $item['unit_cost'] <= 0) {
+                        $errors[] = 'Valid unit cost is required for item '.($index + 1);
+                    }
+                    if (! isset($item['unit']) || empty($item['unit'])) {
+                        $errors[] = 'Unit is required for item '.($index + 1);
+                    }
                 }
             }
         }

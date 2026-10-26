@@ -309,7 +309,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf']);
 
         Route::get('/goods-receipts/statistics', [GoodsReceiptController::class, 'statistics']);
+        Route::get('/goods-receipts/pending-purchase-orders', [GoodsReceiptController::class, 'pendingPurchaseOrders']);
         Route::post('/goods-receipts', [GoodsReceiptController::class, 'store'])->middleware('enforce.body.branch');
+        Route::post('/goods-receipts/create-and-process', [GoodsReceiptController::class, 'storeAndProcess'])->middleware('enforce.body.branch');
         Route::apiResource('goods-receipts', GoodsReceiptController::class)->except(['store']);
         Route::post('/goods-receipts/{goodsReceipt}/process', [GoodsReceiptController::class, 'process']);
         Route::post('/goods-receipts/{goodsReceipt}/cancel', [GoodsReceiptController::class, 'cancel']);

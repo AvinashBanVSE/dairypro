@@ -122,6 +122,89 @@ class GoodsReceiptController extends Controller
     }
 
     /**
+     * Store a goods receipt AND process it in one transaction.
+     *
+     * The UI treats a receipt as a single atomic action: fill the table, submit,
+     * done. This endpoint creates the GR, moves branded-product stock into
+     * inventory, updates the linked PO received quantities/status, and records
+     * the supplier-ledger entry — all in one DB transaction.
+     *
+     * Items may include `quantity_received = 0` (declared "not received yet");
+     * those are silently dropped and contribute nothing to stock or ledger.
+     * Only items with `quantity_received > 0` count toward `total_amount`.
+     */
+    public function storeAndProcess(Request $request): JsonResponse
+    {
+        $this->validateBranchContextRequired($request);
+
+        $request->validate([
+            'supplier_id' => 'required|uuid|exists:suppliers,id',
+            'purchase_order_id' => 'nullable|uuid|exists:purchase_orders,id',
+            'receipt_date' => 'required|date',
+            'notes' => 'nullable|string',
+            'items' => 'required|array|min:1',
+            'items.*.product_variant_id' => 'nullable|uuid|exists:product_variants,id',
+            'items.*.raw_material_type' => 'nullable|string|max:100',
+            'items.*.item_description' => 'required|string|max:255',
+            'items.*.quantity_received' => 'required|numeric|min:0',
+            'items.*.unit' => 'sometimes|string|max:50',
+            'items.*.unit_cost' => 'sometimes|numeric|min:0.01',
+            'items.*.quality_notes' => 'nullable|string',
+            'items.*.notes' => 'nullable|string',
+        ]);
+
+        $user = $request->user();
+        $branchId = $this->getBranchId($request);
+
+        $validationErrors = $this->goodsReceiptService->validateGoodsReceiptData($request->all());
+        if (! empty($validationErrors)) {
+            return $this->errorResponse('Validation failed', 400, ['errors' => $validationErrors]);
+        }
+
+        try {
+            $goodsReceipt = $this->goodsReceiptService->createAndProcessGoodsReceipt([
+                'branch_id' => $branchId,
+                'supplier_id' => $request->supplier_id,
+                'purchase_order_id' => $request->purchase_order_id,
+                'receipt_date' => $request->receipt_date,
+                'notes' => $request->notes,
+                'items' => $request->items,
+                'received_by' => $user->id,
+            ]);
+
+            return $this->createdResponse(
+                new GoodsReceiptResource($goodsReceipt),
+                'Goods receipt recorded and inventory updated'
+            );
+        } catch (\Exception $e) {
+            return $this->errorResponse(
+                'Failed to record goods receipt: '.$e->getMessage(),
+                400
+            );
+        }
+    }
+
+    /**
+     * List pending purchase orders in the current branch context.
+     *
+     * Used by the Goods Receipt form to populate the PO picker. Only POs that
+     * still have an open receiving window are returned: draft / sent /
+     * confirmed / partial. Cancelled and fully-received POs are excluded.
+     *
+     * Each item includes its loaded supplier and items (with product variants)
+     * so the frontend can render a PO summary and pre-fill receiving rows.
+     */
+    public function pendingPurchaseOrders(Request $request): JsonResponse
+    {
+        $branchId = $this->getBranchId($request);
+        $poOrders = $this->goodsReceiptService->getPendingPurchaseOrders($branchId);
+
+        return $this->successResponse(
+            \App\Http\Resources\PurchaseOrderResource::collection($poOrders)->response()->getData(true)
+        );
+    }
+
+    /**
      * Display the specified goods receipt
      */
     public function show(GoodsReceipt $goodsReceipt): JsonResponse
