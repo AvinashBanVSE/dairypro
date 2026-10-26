@@ -37,6 +37,8 @@ class PurchaseOrder extends Model
         'total_amount' => 'decimal:2',
         'received_amount' => 'decimal:2',
         'approved_at' => 'datetime',
+        'confirmed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
