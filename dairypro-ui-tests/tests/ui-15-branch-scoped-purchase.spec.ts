@@ -168,9 +168,7 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
     // (regression: handleItemChange previously dropped product_variant_id when
     // the second queued update rebuilt formData from a stale snapshot).
     const selectedProductId = await selects.nth(1).inputValue();
-    expect(selectedProductId).not.toBe('', 'product_variant_id should be selected');
-    const productValue = await selects.nth(1).locator('option:checked').getAttribute('value');
-    expect(productValue).toBeTruthy('selected product option must carry its variant id');
+    expect(selectedProductId, 'product_variant_id should be selected').not.toBe('');
 
     // Fill quantity and unit cost
     const numberInputs = page.locator('main input[type="number"]');
