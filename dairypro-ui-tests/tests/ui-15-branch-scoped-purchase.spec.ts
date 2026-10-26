@@ -164,6 +164,14 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
     expect(productIdx).toBeGreaterThan(0, 'Wagholi product option should exist');
     await selects.nth(1).selectOption({ index: productIdx });
 
+    // The product select's value must actually be stored in the form state
+    // (regression: handleItemChange previously dropped product_variant_id when
+    // the second queued update rebuilt formData from a stale snapshot).
+    const selectedProductId = await selects.nth(1).inputValue();
+    expect(selectedProductId).not.toBe('', 'product_variant_id should be selected');
+    const productValue = await selects.nth(1).locator('option:checked').getAttribute('value');
+    expect(productValue).toBeTruthy('selected product option must carry its variant id');
+
     // Fill quantity and unit cost
     const numberInputs = page.locator('main input[type="number"]');
     await numberInputs.nth(0).fill('100');
