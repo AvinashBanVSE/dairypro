@@ -126,3 +126,8 @@ See daily log `2026-10-19.md` for session notes.
 - `npm run build` = `tsc && vite build`; `npx tsc --noEmit` is the fast CI-check.
 - CSRF on POST endpoints: without `X-Requested-With: XMLHttpRequest` header, Laravel returns 302 redirect instead of 4xx JSON. Axios adds this automatically; curl needs it explicit.
 - Frontend bundle hash after commit `44c22f1`: `index-hdDsBm9A.js` on 192.168.1.231.
+
+## Auto-deploy verification (2026-10-26 19:38 UTC)
+- Watcher @backend (pid 300, up 2d) recovered after 19:32 git-reset cleanup of stale working tree.
+- Deploy 8d2732d -> 5c620b3 succeeded end-to-end at 19:35:53 UTC (fetch→pull→composer→migrate→reload→health).
+- Backend + frontend healthy; supplier_id exposed, sent_at removed, /send returns 404.
