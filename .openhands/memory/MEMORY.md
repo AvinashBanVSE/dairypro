@@ -118,3 +118,11 @@ See daily log `2026-10-19.md` for session notes.
 - **New tests:** `BodyBranchContextTest` (6), `ContextHeaderValidationTest` (5). NOT RUN — no PHP in sandbox.
 - **7 controllers still keep their raw body fallback** (deliberate): `InventoryController`/`InvoiceController`/`RouteController` don't import `ValidateBranchContext`, and importing it would shadow their private `getBranchId()` with an incompatible one. Middleware covers all 5 confirmed write paths instead.
 - **Mistake to avoid:** `git checkout -- <file>` reverts to HEAD, NOT the session-start working tree. It destroyed 2 uncommitted hunks (POSController/PaymentController); both reconstructed. Always check `git status --short <file>` first.
+
+## DairyPro frontend TS gotchas (learned 2026-10-26)
+- `apiService.get<T>(url, params)` in `frontend/src/services/api.ts:105` returns `Promise<ApiResponse<T>>` (already wrapped). In `useQuery`, do NOT pass `ApiResponse<T>` as the type param, and do NOT unwrap `.data` in the queryFn — just return the response. Otherwise TS2769.
+- Optional relations (e.g. `gr.purchase_order` in `GoodsReceipt`) trigger TS18049 on access. Extract to a typed local const for narrowing: `const po: {id:string; order_number:string}|null = gr.purchase_order ?? null`.
+- `useEffect`/`useMemo`/`useState` all need explicit imports from `'react'` — React 17+ JSX transform doesn't auto-export hooks.
+- `npm run build` = `tsc && vite build`; `npx tsc --noEmit` is the fast CI-check.
+- CSRF on POST endpoints: without `X-Requested-With: XMLHttpRequest` header, Laravel returns 302 redirect instead of 4xx JSON. Axios adds this automatically; curl needs it explicit.
+- Frontend bundle hash after commit `44c22f1`: `index-hdDsBm9A.js` on 192.168.1.231.
