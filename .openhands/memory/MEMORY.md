@@ -140,3 +140,11 @@ See daily log `2026-10-19.md` for session notes.
 - **OPEN FOLLOW-UP:** ui-12 — draft POs not GRN-eligible; `getPendingPurchaseOrders` filters `whereIn('status',['confirmed','partial'])`. Deliberately NOT changed (out of PO-page scope; policy decision needed).
 - **VERIFY AFTER PUSH** (on servers; NOT runnable in sandbox): `php artisan test` on 230; Playwright in `dairypro-ui-tests` on 231.
 - **HARD RULE:** commit+push triggers auto-deploy watcher. MUST get explicit user authorization before any commit/push.
+
+## PO purchase-price + ownership/date hardening — COMMITTED & PUSHED (2026-10-19)
+- Commits: `9c775e8` (14 code/test files) + `a738439` (memory). Pushed to `origin main` (`5b091e6..a738439`). Both test servers should now be at `a738439` (watcher auto-deploy; TEST_SERVERS.md runbook "Expected HEAD ed8835b" is stale).
+- Decision 1 applied: `PurchaseOrderService::belongsToPoContext` = exact-branch-only (`$recordBranchId === $branchId`); removed business-fallback + unused Branch import + unused params. Decision 2 applied: ProductsPage edit only POSTs purchase price when actually changed.
+- Tests added & committed: PO cross-branch supplier/product reject (400), past order_date & delivery<order reject (422), update preserves unchanged historical delivery date / rejects changed past (rule 6); purchase price unit + API tests.
+- Backend deploy uses `composer install --no-dev` → PHPUnit/Pest NOT installed on 230 → watcher does NOT run tests. Tests are a manual SSH step.
+- BLOCKER: running backend (`php artisan test` on 230) + Playwright (231) tests needs SSH (owner's password/private key); sandbox has no SSH key, no composer, no postgres. Push+deploy complete; tests pending SSH access.
+- Verify-after-deploy: `curl -s http://127.0.0.1:8010/` (backend, 200), `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/` (frontend, 200); `sudo tail /var/log/dairypro-deploy.log`.
