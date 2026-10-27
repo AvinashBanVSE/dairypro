@@ -131,3 +131,12 @@ See daily log `2026-10-19.md` for session notes.
 - Watcher @backend (pid 300, up 2d) recovered after 19:32 git-reset cleanup of stale working tree.
 - Deploy 8d2732d -> 5c620b3 succeeded end-to-end at 19:35:53 UTC (fetch→pull→composer→migrate→reload→health).
 - Backend + frontend healthy; supplier_id exposed, sent_at removed, /send returns 404.
+
+## PO page improvement (2026-10-19 evening) — UNCOMMITTED, awaiting authorization
+- 10 modified files (4 backend: ProductVariantResource, ProductController, PurchaseOrderController, PurchaseOrderService; 6 frontend: PurchaseOrderFormPage, ProductsPage, GoodsReceiptFormPage, RawMaterialProcessingFormPage, SupplierMonthlyStatementDetailsPage, types/index.ts). Branch `main`, HEAD `5b091e6`, clean except these. 4 untracked report MDs left untouched.
+- Purchase price type `purchase` now fully wired: backend setPrice/priceHistory/show/update accept it; ProductVariantResource exposes it; PO form auto-fills unit_cost from purchase_price; ProductsPage create/edit/list/view/history handle it.
+- PO date rules: order_date >= today (store), expected_delivery >= max(order_date, today); edit keeps supplier/order_date immutable (not sent, disabled); rule 6 preserved (Notes-only updates not rejected for historical order_date).
+- PO backend hardening: `authorize('create')` in store(); supplier/product branch-or-business ownership check (`validatePurchaseOrderData(..., $branchId)` + `belongsToPoContext()`).
+- **OPEN FOLLOW-UP:** ui-12 — draft POs not GRN-eligible; `getPendingPurchaseOrders` filters `whereIn('status',['confirmed','partial'])`. Deliberately NOT changed (out of PO-page scope; policy decision needed).
+- **VERIFY AFTER PUSH** (on servers; NOT runnable in sandbox): `php artisan test` on 230; Playwright in `dairypro-ui-tests` on 231.
+- **HARD RULE:** commit+push triggers auto-deploy watcher. MUST get explicit user authorization before any commit/push.
