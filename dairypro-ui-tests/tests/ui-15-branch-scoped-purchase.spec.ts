@@ -30,6 +30,26 @@ const BO = '9000000001';
 test.describe('U15 — Branch-scoped Purchase Orders', () => {
   test.describe.configure({ timeout: 120_000, mode: 'serial' });
 
+  /**
+   * Read the option texts of a <select> once it contains a substring, polling
+   * instead of sleeping a fixed amount. The PO form's product/supplier options
+   * load asynchronously after a branch switch (cache invalidation + re-fetch),
+   * so we wait for the expected content deterministically rather than pausing
+   * an arbitrary 500/800ms. Returns the resolved option texts.
+   */
+  async function pollSelectOptions(page: Page, selectIndex: number, contains: string): Promise<string[]> {
+    await expect
+      .poll(
+        async () => {
+          const opts = await page.locator('main select').nth(selectIndex).locator('option').allTextContents();
+          return opts.some((o) => o.includes(contains));
+        },
+        { timeout: 10_000, message: `select #${selectIndex} should contain "${contains}"` }
+      )
+      .toBe(true);
+    return page.locator('main select').nth(selectIndex).locator('option').allTextContents();
+  }
+
   test('Wagholi branch: PO form shows only Wagholi products/suppliers', async ({ page }, testInfo) => {
     const monitor = attachMonitor(page);
     await loginAs(page, BO);
@@ -40,24 +60,17 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
     // Navigate to new PO form
     await page.goto('/purchase/orders/new');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
 
-    // Verify supplier dropdown contains ONLY Wagholi supplier
-    const supplierSelect = page.locator('main select').nth(0);
-    await expect(supplierSelect).toBeVisible();
-
-    const supplierOptions = await supplierSelect.locator('option').allTextContents();
+    // Verify supplier dropdown contains ONLY Wagholi supplier (poll until loaded)
+    const supplierOptions = await pollSelectOptions(page, 0, 'LEAKTEST-WAGHOLI-SUPPLIER');
     const hasWagholiSupplier = supplierOptions.some(opt => opt.includes('LEAKTEST-WAGHOLI-SUPPLIER'));
     const hasMainSupplier = supplierOptions.some(opt => opt.includes('U12 Test Supplier'));
 
     expect(hasWagholiSupplier).toBe(true, 'Wagholi supplier should be in dropdown');
     expect(hasMainSupplier).toBe(false, 'Main supplier should NOT be in Wagholi dropdown (leak fix)');
 
-    // Verify product dropdown contains ONLY Wagholi products
-    const productSelect = page.locator('main select').nth(1);
-    await expect(productSelect).toBeVisible();
-
-    const productOptions = await productSelect.locator('option').allTextContents();
+    // Verify product dropdown contains ONLY Wagholi products (poll until loaded)
+    const productOptions = await pollSelectOptions(page, 1, 'LEAKTEST-WAGHOLI-PRODUCT');
     const hasWagholiProduct = productOptions.some(opt => opt.includes('LEAKTEST-WAGHOLI-PRODUCT'));
     const hasMainProduct = productOptions.some(opt => opt.includes('Full Cream Milk 1L'));
 
@@ -73,25 +86,21 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
 
     // Start on Main branch
     await selectBranchOption(page, /Main Branch/);
-    await page.waitForTimeout(500);
 
     // Create PO on Main branch
     await page.goto('/purchase/orders/new');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
 
-    // Verify Main branch products/suppliers are present
-    const productSelect = page.locator('main select').nth(1);
-    const productOptions = await productSelect.locator('option').allTextContents();
+    // Verify Main branch products/suppliers are present (poll until loaded)
+    const productOptions = await pollSelectOptions(page, 1, 'Full Cream Milk 1L');
     const hasMainProduct = productOptions.some(opt => opt.includes('Full Cream Milk 1L'));
     expect(hasMainProduct).toBe(true, 'Main product should be in Main branch dropdown');
 
     // Switch to Wagholi branch
     await selectBranchOption(page, /Wagholi/);
-    await page.waitForTimeout(800); // Wait for cache invalidation
 
-    // Verify dropdown NOW shows Wagholi products (not stale Main cache)
-    const wagholiOptions = await page.locator('main select').nth(1).locator('option').allTextContents();
+    // Verify dropdown NOW shows Wagholi products (not stale Main cache); poll until cache invalidated
+    const wagholiOptions = await pollSelectOptions(page, 1, 'LEAKTEST-WAGHOLI-PRODUCT');
     const hasWagholiProduct = wagholiOptions.some(opt => opt.includes('LEAKTEST-WAGHOLI-PRODUCT'));
     expect(hasWagholiProduct).toBe(true, 'Wagholi product should appear after branch switch');
 
@@ -108,24 +117,20 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
 
     // Start on Wagholi branch
     await selectBranchOption(page, /Wagholi/);
-    await page.waitForTimeout(500);
 
-    // Verify Wagholi products are present
+    // Verify Wagholi products are present (poll until loaded)
     await page.goto('/purchase/orders/new');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
 
-    const productSelect = page.locator('main select').nth(1);
-    const wagholiOptions = await productSelect.locator('option').allTextContents();
+    const wagholiOptions = await pollSelectOptions(page, 1, 'LEAKTEST-WAGHOLI-PRODUCT');
     const hasWagholiProduct = wagholiOptions.some(opt => opt.includes('LEAKTEST-WAGHOLI-PRODUCT'));
     expect(hasWagholiProduct).toBe(true, 'Wagholi product should be in Wagholi dropdown');
 
     // Switch to Main branch
     await selectBranchOption(page, /Main Branch/);
-    await page.waitForTimeout(800); // Wait for cache invalidation
 
-    // Verify dropdown NOW shows Main products (not stale Wagholi cache)
-    const mainOptions = await page.locator('main select').nth(1).locator('option').allTextContents();
+    // Verify dropdown NOW shows Main products (not stale Wagholi cache); poll until cache invalidated
+    const mainOptions = await pollSelectOptions(page, 1, 'Full Cream Milk 1L');
     const hasMainProduct = mainOptions.some(opt => opt.includes('Full Cream Milk 1L'));
     expect(hasMainProduct).toBe(true, 'Main product should appear after branch switch');
 
@@ -142,24 +147,21 @@ test.describe('U15 — Branch-scoped Purchase Orders', () => {
 
     // Switch to Wagholi branch
     await selectBranchOption(page, /Wagholi/);
-    await page.waitForTimeout(600);
 
     // Navigate to new PO form
     await page.goto('/purchase/orders/new');
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
 
-    // Fill the form: select Wagholi supplier + product
+    // Fill the form: select Wagholi supplier + product (poll until loaded)
     const selects = page.locator('main select');
-    await expect(selects.nth(0)).toBeVisible();
 
     // Select LEAKTEST-WAGHOLI-SUPPLIER explicitly (not index — safer)
-    const supplierOptions = await selects.nth(0).locator('option').allTextContents();
+    const supplierOptions = await pollSelectOptions(page, 0, 'LEAKTEST-WAGHOLI-SUPPLIER');
     const supplierIdx = supplierOptions.findIndex(opt => opt.includes('LEAKTEST-WAGHOLI-SUPPLIER'));
     expect(supplierIdx).toBeGreaterThan(0, 'Wagholi supplier option should exist');
     await selects.nth(0).selectOption({ index: supplierIdx });
 
-    const productOptions = await selects.nth(1).locator('option').allTextContents();
+    const productOptions = await pollSelectOptions(page, 1, 'LEAKTEST-WAGHOLI-PRODUCT');
     const productIdx = productOptions.findIndex(opt => opt.includes('LEAKTEST-WAGHOLI-PRODUCT'));
     expect(productIdx).toBeGreaterThan(0, 'Wagholi product option should exist');
     await selects.nth(1).selectOption({ index: productIdx });

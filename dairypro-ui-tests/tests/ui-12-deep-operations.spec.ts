@@ -88,7 +88,6 @@ test('products: create variants with pricing', async ({ page }, testInfo) => {
       await page.locator('input[name="variants.0.wholesale_price"]').fill(p.wholesale);
       await page.getByRole('button', { name: /Create 1 Product/i }).click();
       await expect(page.getByText(p.name).first()).toBeVisible({ timeout: 15_000 });
-      await page.waitForTimeout(400);
     }
 
     testInfo.annotations.push({
@@ -122,7 +121,6 @@ test('products: create variants with pricing', async ({ page }, testInfo) => {
       await page.getByPlaceholder('Enter complete address').fill(c.address);
       await page.getByRole('button', { name: /Create Customer/i }).last().click();
       await expect(page.getByText(c.name).first()).toBeVisible({ timeout: 15_000 });
-      await page.waitForTimeout(400);
     }
 
     await assertCleanMonitor(monitor, test.info());
@@ -161,7 +159,6 @@ test('products: create variants with pricing', async ({ page }, testInfo) => {
     await page.locator('input[name="reason"]').fill('U12 adjustment');
     await panel().locator('button[type="submit"]').click();
     await expect(page.getByRole('heading', { name: 'Stock Adjustment' })).toHaveCount(0);
-    await page.waitForTimeout(1000);
 
     // Adjust stock by -5 (negative adjustment).
     await page.getByRole('button', { name: /^(Add Stock|Adjust Stock)$/ }).first().click();
@@ -247,7 +244,6 @@ test('purchase: create supplier', async ({ page }) => {
       }
       await page.locator('form button[type="submit"]').click();
       await expect(page.getByText('Sunita Deshpande').first()).toBeVisible({ timeout: 15_000 });
-      await page.waitForTimeout(600);
     };
 
     const before = await total();

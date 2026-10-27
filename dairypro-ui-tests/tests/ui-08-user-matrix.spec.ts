@@ -9,7 +9,30 @@ interface TestUser {
   role: StaffRole;
 }
 
-const LOGIN_SETTLE_DELAY_MS = 12_000;
+/**
+ * Log in and wait until the async accessible-resources (permission) load has
+ * resolved. The dashboard URL appears before the permission request finishes;
+ * navigating to a protected route in that window races with ProtectedRoute,
+ * which bounces the user back to /dashboard. This replaces the old fixed
+ * LOGIN_SETTLE_DELAY_MS (12s) pause with a precise response wait, matching the
+ * mechanism used by loginAs in fixtures/helpers.ts.
+ */
+async function loginAndWaitForPerms(page: Page, phone: string) {
+  await page.goto('/login');
+  await page.getByRole('textbox', { name: /Enter your phone number/i }).fill(phone);
+  await page.getByRole('textbox', { name: /Enter your password/i }).fill('Password@123');
+
+  const permsLoaded = page
+    .waitForResponse(
+      (r) => r.url().includes('/users/accessible-resources') && r.status() === 200,
+      { timeout: 15_000 }
+    )
+    .catch(() => undefined);
+
+  await page.getByRole('button', { name: /Sign in/i }).click();
+  await page.waitForURL(/.*dashboard/, { timeout: 30_000 });
+  await permsLoaded;
+}
 
 const owner1Users: TestUser[] = [
   { name: 'Ajay Pawar', phone: '9100000001', role: 'manager' },
@@ -26,12 +49,7 @@ const owner2Users: TestUser[] = [
 ];
 
 async function createUsersForOwner(page: Page, ownerPhone: string, users: TestUser[]) {
-  await page.goto('/login');
-  await page.getByRole('textbox', { name: /Enter your phone number/i }).fill(ownerPhone);
-  await page.getByRole('textbox', { name: /Enter your password/i }).fill('Password@123');
-  await page.getByRole('button', { name: /Sign in/i }).click();
-  await page.waitForURL(/.*dashboard/, { timeout: 30_000 });
-  await page.waitForTimeout(LOGIN_SETTLE_DELAY_MS);
+  await loginAndWaitForPerms(page, ownerPhone);
 
   // साइडबारमधून 'Users' पेजवर जा
   await page.getByRole('button', { name: /System Administration/i }).click();
@@ -91,7 +109,6 @@ async function createUsersForOwner(page: Page, ownerPhone: string, users: TestUs
     await page.getByRole('button', { name: 'Create User' }).click();
     // Fix: strict mode मध्ये 2 status divs match होतात — first() वापरा
     await expect(page.getByText(/User created successfully/i).first()).toBeVisible({ timeout: 10_000 });
-    await page.waitForTimeout(1000);
   }
 
   for (const user of users) {
@@ -110,12 +127,7 @@ async function createUsersForOwner(page: Page, ownerPhone: string, users: TestUs
 }
 
 async function verifyManagerCannotAssignRoles(page: Page, managerPhone: string) {
-  await page.goto('/login');
-  await page.getByRole('textbox', { name: /Enter your phone number/i }).fill(managerPhone);
-  await page.getByRole('textbox', { name: /Enter your password/i }).fill('Password@123');
-  await page.getByRole('button', { name: /Sign in/i }).click();
-  await page.waitForURL(/.*dashboard/, { timeout: 30_000 });
-  await page.waitForTimeout(LOGIN_SETTLE_DELAY_MS);
+  await loginAndWaitForPerms(page, managerPhone);
 
   await page.getByRole('button', { name: /System Administration/i }).click();
   await page.getByRole('link', { name: /Users/i }).click();
