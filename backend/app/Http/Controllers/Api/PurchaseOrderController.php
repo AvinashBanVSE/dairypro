@@ -69,13 +69,16 @@ class PurchaseOrderController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
+        // Verify the user may create purchase orders.
+        $this->authorize('create', PurchaseOrder::class);
+
         // Validate branch context is set
         $this->validateBranchContextRequired($request);
 
         $request->validate([
             'supplier_id' => 'required|uuid|exists:suppliers,id',
-            'order_date' => 'required|date',
-            'expected_delivery_date' => 'nullable|date|after_or_equal:order_date',
+            'order_date' => 'required|date|after_or_equal:today',
+            'expected_delivery_date' => 'nullable|date|after_or_equal:order_date|after_or_equal:today',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_variant_id' => 'nullable|uuid|exists:product_variants,id',
@@ -91,7 +94,7 @@ class PurchaseOrderController extends Controller
         $branchId = $this->getBranchId($request);
 
         // Validate purchase order data
-        $validationErrors = $this->purchaseOrderService->validatePurchaseOrderData($request->all());
+        $validationErrors = $this->purchaseOrderService->validatePurchaseOrderData($request->all(), $branchId);
         if (! empty($validationErrors)) {
             return $this->errorResponse('Validation failed', 400, ['errors' => $validationErrors]);
         }
@@ -140,7 +143,7 @@ class PurchaseOrderController extends Controller
         $this->authorize('update', $purchaseOrder);
 
         $request->validate([
-            'expected_delivery_date' => 'nullable|date|after_or_equal:order_date',
+            'expected_delivery_date' => 'nullable|date',
             'notes' => 'nullable|string',
             'items' => 'sometimes|array|min:1',
             'items.*.product_variant_id' => 'nullable|uuid|exists:product_variants,id',
@@ -151,6 +154,45 @@ class PurchaseOrderController extends Controller
             'items.*.unit_cost' => 'required|numeric|min:0.01',
             'items.*.notes' => 'nullable|string',
         ]);
+
+        // Enforce date rules on the value being set, while preserving legitimate
+        // historical values already stored on the purchase order (rule 6).
+        if ($request->filled('expected_delivery_date')) {
+            $newDeliveryDate = $request->expected_delivery_date;
+            $existingDeliveryDate = $purchaseOrder->expected_delivery_date?->toDateString();
+
+            // Rule 3: expected delivery date must not be earlier than order date.
+            if ($purchaseOrder->order_date && $newDeliveryDate < $purchaseOrder->order_date->toDateString()) {
+                return $this->errorResponse(
+                    'Expected delivery date cannot be before order date',
+                    422,
+                    ['expected_delivery_date' => ['Expected delivery date cannot be before order date']]
+                );
+            }
+
+            // Rule 2: a newly-set delivery date must not be earlier than today. An
+            // unchanged historical value already on the order is preserved (rule 6).
+            $today = date('Y-m-d');
+            if ($newDeliveryDate < $today && $newDeliveryDate !== $existingDeliveryDate) {
+                return $this->errorResponse(
+                    'Expected delivery date cannot be earlier than today',
+                    422,
+                    ['expected_delivery_date' => ['Expected delivery date cannot be earlier than today']]
+                );
+            }
+        }
+
+        // Items are fully replaced on update; validate that each selected product
+        // belongs to the purchase order's branch or business context.
+        if ($request->has('items') && $purchaseOrder->branch_id) {
+            $itemValidationErrors = $this->purchaseOrderService->validatePurchaseOrderData(
+                ['supplier_id' => $purchaseOrder->supplier_id, 'items' => $request->items],
+                $purchaseOrder->branch_id
+            );
+            if (! empty($itemValidationErrors)) {
+                return $this->errorResponse('Validation failed', 400, ['errors' => $itemValidationErrors]);
+            }
+        }
 
         try {
             $purchaseOrder = $this->purchaseOrderService->updatePurchaseOrder($purchaseOrder, $request->all());

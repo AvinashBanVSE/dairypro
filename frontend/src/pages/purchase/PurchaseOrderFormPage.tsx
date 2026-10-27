@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
+import { getTodayLocal, toDateOnlyLocal } from '@/utils/dateUtils';
 import { ArrowLeft, Plus, Trash2, Loader } from 'lucide-react';
 
 interface Supplier {
@@ -15,6 +16,12 @@ interface Product {
   id: string;
   name: string;
   sku: string;
+  retail_price?: number | null;
+  wholesale_price?: number | null;
+  purchase_price?: number | null;
+  content_unit?: string | null;
+  content_quantity?: number | null;
+  packaging_type?: string | null;
 }
 
 
@@ -29,7 +36,7 @@ const PurchaseOrderFormPage: React.FC = () => {
 
   const [formData, setFormData] = useState({
     supplier_id: '',
-    order_date: new Date().toISOString().split('T')[0],
+    order_date: getTodayLocal(),
     expected_delivery_date: '',
     notes: '',
     items: [
@@ -64,7 +71,13 @@ const PurchaseOrderFormPage: React.FC = () => {
       return products.map((p: any) => ({
         id: p.id,
         name: p.name,
-        sku: p.sku || p.code || 'N/A'
+        sku: p.sku || p.code || 'N/A',
+        retail_price: p.retail_price ?? null,
+        wholesale_price: p.wholesale_price ?? null,
+        purchase_price: p.purchase_price ?? null,
+        content_unit: p.content_unit ?? null,
+        content_quantity: p.content_quantity ?? null,
+        packaging_type: p.packaging_type ?? null,
       }));
     },
   });
@@ -92,8 +105,8 @@ const PurchaseOrderFormPage: React.FC = () => {
     // Hydrate the form from the loaded PO.
     setFormData({
       supplier_id: existingPO.supplier_id || '',
-      order_date: existingPO.order_date || new Date().toISOString().split('T')[0],
-      expected_delivery_date: existingPO.expected_delivery_date || '',
+      order_date: toDateOnlyLocal(existingPO.order_date) || getTodayLocal(),
+      expected_delivery_date: toDateOnlyLocal(existingPO.expected_delivery_date),
       notes: existingPO.notes || '',
       items: (existingPO.items || []).map((item: any) => ({
         product_variant_id: item.product_variant_id || '',
@@ -142,20 +155,55 @@ const PurchaseOrderFormPage: React.FC = () => {
     e.preventDefault();
     setErrors({});
 
+    const today = getTodayLocal();
+    const newErrors: Record<string, string> = {};
+
+    // Rule 1: order date must not be earlier than today. In edit mode the order
+    // date is immutable and may legitimately be historical, so it is not re-checked.
+    if (!isEditMode && formData.order_date && formData.order_date < today) {
+      newErrors.order_date = 'Order date cannot be in the past';
+    }
+
+    // Rule 3 + Rule 2: expected delivery date must be >= order date and >= today.
+    // In edit mode, an unchanged historical value already on the order is preserved
+    // (rule 6), so only reject a delivery date that is actually being changed.
+    if (formData.expected_delivery_date) {
+      const existingDelivery = isEditMode ? toDateOnlyLocal(existingPO?.expected_delivery_date) : '';
+      const unchanged = existingDelivery === formData.expected_delivery_date;
+      if (formData.order_date && formData.expected_delivery_date < formData.order_date) {
+        newErrors.expected_delivery_date = 'Expected delivery date cannot be before order date';
+      } else if (formData.expected_delivery_date < today && !unchanged) {
+        newErrors.expected_delivery_date = 'Expected delivery date cannot be in the past';
+      }
+    }
+
     if (!formData.supplier_id) {
-      setErrors({ supplier_id: 'Supplier is required' });
-      return;
+      newErrors.supplier_id = 'Supplier is required';
     }
 
     if (formData.items.length === 0) {
-      setErrors({ items: 'At least one item is required' });
+      newErrors.items = 'At least one item is required';
+    }
+
+    formData.items.forEach((item, index) => {
+      if (!item.product_variant_id) {
+        newErrors[`item_${index}_product`] = 'Select a product';
+      }
+      if (!item.quantity_ordered || item.quantity_ordered < 1) {
+        newErrors[`item_${index}_qty`] = 'Quantity must be at least 1';
+      }
+      if (!item.unit_cost || item.unit_cost <= 0) {
+        newErrors[`item_${index}_cost`] = 'Enter a valid unit price';
+      }
+    });
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
 
     // Transform items to match backend API expectations
-    const submitData = {
-      supplier_id: formData.supplier_id,
-      order_date: formData.order_date,
+    const submitData: Record<string, any> = {
       expected_delivery_date: formData.expected_delivery_date || null,
       notes: formData.notes,
       branch_id: selectedBranchId,
@@ -170,8 +218,12 @@ const PurchaseOrderFormPage: React.FC = () => {
     };
 
     if (isEditMode) {
+      // Supplier and order date are immutable after creation (Decision 3.2);
+      // they must not be sent or silently dropped by the backend.
       updateMutation.mutate(submitData);
     } else {
+      submitData.supplier_id = formData.supplier_id;
+      submitData.order_date = formData.order_date;
       createMutation.mutate(submitData);
     }
   };
@@ -179,16 +231,36 @@ const PurchaseOrderFormPage: React.FC = () => {
   const handleItemChange = (index: number, field: string, value: any) => {
     setFormData(prev => {
       const newItems = [...prev.items];
-      newItems[index] = { ...newItems[index], [field]: value };
+      const item = { ...newItems[index], [field]: value };
+
+      // When a product is selected, set the description and auto-populate the
+      // suggested unit cost from the product's maintained Default Purchase Price.
+      // The user may still override the cost afterwards (Decision 3.1).
+      if (field === 'product_variant_id') {
+        const product = (productsData || []).find(p => p.id === value);
+        if (product) {
+          item.item_description = product.name;
+          // Only auto-fill when a purchase price exists; otherwise leave manual.
+          if (product.purchase_price && product.purchase_price > 0) {
+            item.unit_cost = product.purchase_price;
+          }
+        } else {
+          // Product cleared: remove stale description and suggested cost.
+          item.item_description = '';
+          item.unit_cost = 0;
+        }
+      }
+
+      newItems[index] = item;
       return { ...prev, items: newItems };
     });
   };
 
   const addItem = () => {
-    setFormData({
-      ...formData,
+    setFormData(prev => ({
+      ...prev,
       items: [
-        ...formData.items,
+        ...prev.items,
         {
           product_variant_id: '',
           item_description: '',
@@ -198,16 +270,14 @@ const PurchaseOrderFormPage: React.FC = () => {
           notes: '',
         },
       ],
-    });
+    }));
   };
 
   const removeItem = (index: number) => {
-    if (formData.items.length > 1) {
-      setFormData({
-        ...formData,
-        items: formData.items.filter((_, i) => i !== index),
-      });
-    }
+    setFormData(prev => ({
+      ...prev,
+      items: prev.items.length > 1 ? prev.items.filter((_, i) => i !== index) : prev.items,
+    }));
   };
 
   const calculateTotal = () => {
@@ -269,9 +339,10 @@ const PurchaseOrderFormPage: React.FC = () => {
               <select
                 value={formData.supplier_id}
                 onChange={(e) => setFormData({ ...formData, supplier_id: e.target.value })}
+                disabled={isEditMode}
                 className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                  errors.supplier_id ? 'border-red-500' : 'border-gray-300'
-                }`}
+                  isEditMode ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''
+                } ${errors.supplier_id ? 'border-red-500' : 'border-gray-300'}`}
               >
                 <option value="">Select a supplier</option>
                 {suppliersData?.map((supplier: Supplier) => (
@@ -280,6 +351,9 @@ const PurchaseOrderFormPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {isEditMode && (
+                <p className="text-xs text-gray-500 mt-1">Supplier cannot be changed after the order is created.</p>
+              )}
               {errors.supplier_id && <p className="text-red-500 text-sm mt-1">{errors.supplier_id}</p>}
             </div>
 
@@ -292,8 +366,16 @@ const PurchaseOrderFormPage: React.FC = () => {
                 type="date"
                 value={formData.order_date}
                 onChange={(e) => setFormData({ ...formData, order_date: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={getTodayLocal()}
+                disabled={isEditMode}
+                className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                  isEditMode ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''
+                } ${errors.order_date ? 'border-red-500' : 'border-gray-300'}`}
               />
+              {isEditMode && (
+                <p className="text-xs text-gray-500 mt-1">Order date cannot be changed after the order is created.</p>
+              )}
+              {errors.order_date && <p className="text-red-500 text-sm mt-1">{errors.order_date}</p>}
             </div>
 
             {/* Expected Delivery Date */}
@@ -305,8 +387,12 @@ const PurchaseOrderFormPage: React.FC = () => {
                 type="date"
                 value={formData.expected_delivery_date}
                 onChange={(e) => setFormData({ ...formData, expected_delivery_date: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                min={formData.order_date && formData.order_date > getTodayLocal() ? formData.order_date : getTodayLocal()}
+                className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                  errors.expected_delivery_date ? 'border-red-500' : 'border-gray-300'
+                }`}
               />
+              {errors.expected_delivery_date && <p className="text-red-500 text-sm mt-1">{errors.expected_delivery_date}</p>}
             </div>
 
             {/* Notes */}
@@ -355,7 +441,7 @@ const PurchaseOrderFormPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   {/* Product */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -363,14 +449,10 @@ const PurchaseOrderFormPage: React.FC = () => {
                     </label>
                     <select
                       value={item.product_variant_id || ''}
-                      onChange={(e) => {
-                        const product = productsData?.find(p => p.id === e.target.value);
-                        handleItemChange(index, 'product_variant_id', e.target.value);
-                        if (product) {
-                          handleItemChange(index, 'item_description', product.name);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      onChange={(e) => handleItemChange(index, 'product_variant_id', e.target.value)}
+                      className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                        errors[`item_${index}_product`] ? 'border-red-500' : 'border-gray-300'
+                      }`}
                     >
                       <option value="">Select product</option>
                       {productsData?.map((product: Product) => (
@@ -379,9 +461,34 @@ const PurchaseOrderFormPage: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                    {errors[`item_${index}_product`] && (
+                      <p className="text-red-500 text-sm mt-1">{errors[`item_${index}_product`]}</p>
+                    )}
+                    {(() => {
+                      const selected = (productsData || []).find(p => p.id === item.product_variant_id);
+                      if (!selected) return null;
+                      return (
+                        <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+                          {selected.retail_price ? (
+                            <div>Retail: ₹{Number(selected.retail_price).toFixed(2)}</div>
+                          ) : null}
+                          {selected.wholesale_price ? (
+                            <div>Wholesale: ₹{Number(selected.wholesale_price).toFixed(2)}</div>
+                          ) : null}
+                          {selected.purchase_price ? (
+                            <div>Purchase: ₹{Number(selected.purchase_price).toFixed(2)}</div>
+                          ) : (
+                            <div className="text-amber-600">No default purchase price set</div>
+                          )}
+                          {selected.content_quantity && selected.content_unit ? (
+                            <div>Package: {Number(selected.content_quantity)} {selected.content_unit}</div>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                   </div>
 
-                  {/* Quantity */}
+                  {/* Quantity (number of packages) */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Quantity <span className="text-red-500">*</span>
@@ -392,8 +499,22 @@ const PurchaseOrderFormPage: React.FC = () => {
                       min="1"
                       value={item.quantity_ordered}
                       onChange={(e) => handleItemChange(index, 'quantity_ordered', parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                        errors[`item_${index}_qty`] ? 'border-red-500' : 'border-gray-300'
+                      }`}
                     />
+                    {errors[`item_${index}_qty`] && (
+                      <p className="text-red-500 text-sm mt-1">{errors[`item_${index}_qty`]}</p>
+                    )}
+                  </div>
+
+                  {/* Unit (packages) */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+                    <div className="px-3 py-2 bg-gray-50 border border-gray-300 rounded-md text-gray-900">
+                      {item.unit || 'pieces'}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Counted as packages</p>
                   </div>
 
                   {/* Unit Price */}
@@ -404,11 +525,16 @@ const PurchaseOrderFormPage: React.FC = () => {
                     <input
                       type="number"
                       step="0.01"
-                      min="0"
+                      min="0.01"
                       value={item.unit_cost}
                       onChange={(e) => handleItemChange(index, 'unit_cost', parseFloat(e.target.value) || 0)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                        errors[`item_${index}_cost`] ? 'border-red-500' : 'border-gray-300'
+                      }`}
                     />
+                    {errors[`item_${index}_cost`] && (
+                      <p className="text-red-500 text-sm mt-1">{errors[`item_${index}_cost`]}</p>
+                    )}
                   </div>
 
                   {/* Line Total */}
@@ -420,7 +546,7 @@ const PurchaseOrderFormPage: React.FC = () => {
                   </div>
 
                   {/* Notes */}
-                  <div className="md:col-span-2">
+                  <div className="md:col-span-3">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
                     <input
                       type="text"

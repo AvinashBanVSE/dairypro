@@ -374,4 +374,131 @@ class PurchaseOrderControllerTest extends TestCase
         $this->getJson('/api/v1/purchase-orders')
             ->assertStatus(401);
     }
+
+    /**
+     * Create a product variant within a specific branch (for cross-branch tests).
+     */
+    private function createProductForBranch(Branch $branch, string $name = 'Cross Branch Product'): ProductVariant
+    {
+        $subcategory = \App\Models\Subcategory::create([
+            'business_id' => $branch->business_id,
+            'branch_id' => $branch->id,
+            'category_id' => \App\Models\Category::create([
+                'business_id' => $branch->business_id,
+                'branch_id' => $branch->id,
+                'name' => 'Test Category '.rand(1000, 9999),
+            ])->id,
+            'name' => 'Test Subcategory '.rand(1000, 9999),
+        ]);
+
+        return ProductVariant::create([
+            'business_id' => $branch->business_id,
+            'branch_id' => $branch->id,
+            'subcategory_id' => $subcategory->id,
+            'sku' => 'SKU'.rand(10000, 99999),
+            'name' => $name,
+            'packaging_type' => 'Poly Pack',
+            'content_quantity' => 1.0,
+            'content_unit' => 'L',
+            'is_active' => true,
+        ]);
+    }
+
+    #[Test]
+    public function store_rejects_supplier_from_another_branch(): void
+    {
+        [$manager, $business, $branch] = $this->createUserWithRole('manager');
+        $this->actingAs($manager);
+
+        // A second branch of the SAME business: a supplier there must be rejected
+        // even though it shares the business (Decision 1: exact-branch-only).
+        $otherBranch = Branch::factory()->create(['business_id' => $business->id]);
+        $otherSupplier = $this->createSupplier($otherBranch);
+
+        $payload = $this->poPayload($otherSupplier);
+        $payload['branch_id'] = $branch->id;
+        $payload['order_date'] = now()->toDateString();
+
+        $this->postJson('/api/v1/purchase-orders', $payload, ['X-Branch-Context' => $branch->id])
+            ->assertStatus(400)
+            ->assertJsonPath('success', false);
+    }
+
+    #[Test]
+    public function store_rejects_product_from_another_branch(): void
+    {
+        [$manager, $business, $branch] = $this->createUserWithRole('manager');
+        $this->actingAs($manager);
+
+        $supplier = $this->createSupplier($branch);
+
+        // Product belongs to another branch of the same business.
+        $otherBranch = Branch::factory()->create(['business_id' => $business->id]);
+        $otherProduct = $this->createProductForBranch($otherBranch, 'Other Branch Milk');
+
+        $payload = $this->poPayload($supplier, $otherProduct);
+        $payload['branch_id'] = $branch->id;
+        $payload['order_date'] = now()->toDateString();
+
+        $this->postJson('/api/v1/purchase-orders', $payload, ['X-Branch-Context' => $branch->id])
+            ->assertStatus(400)
+            ->assertJsonPath('success', false);
+    }
+
+    #[Test]
+    public function store_rejects_past_order_date(): void
+    {
+        [$manager, $business, $branch] = $this->createUserWithRole('manager');
+        $this->actingAs($manager);
+
+        $supplier = $this->createSupplier($branch);
+
+        $payload = $this->poPayload($supplier);
+        $payload['branch_id'] = $branch->id;
+        $payload['order_date'] = now()->subDays(1)->toDateString();
+
+        $this->postJson('/api/v1/purchase-orders', $payload, ['X-Branch-Context' => $branch->id])
+            ->assertStatus(422);
+    }
+
+    #[Test]
+    public function store_rejects_delivery_date_before_order_date(): void
+    {
+        [$manager, $business, $branch] = $this->createUserWithRole('manager');
+        $this->actingAs($manager);
+
+        $supplier = $this->createSupplier($branch);
+
+        $payload = $this->poPayload($supplier);
+        $payload['branch_id'] = $branch->id;
+        $payload['order_date'] = now()->toDateString();
+        $payload['expected_delivery_date'] = now()->subDays(1)->toDateString();
+
+        $this->postJson('/api/v1/purchase-orders', $payload, ['X-Branch-Context' => $branch->id])
+            ->assertStatus(422);
+    }
+
+    #[Test]
+    public function update_rejects_changed_past_delivery_date_but_preserves_unchanged(): void
+    {
+        [$manager, $business, $branch] = $this->createUserWithRole('manager');
+        $this->actingAs($manager);
+
+        $supplier = $this->createSupplier($branch);
+        $po = $this->createPurchaseOrder($branch, $supplier, [
+            'order_date' => now()->subDays(5)->toDateString(),
+            'expected_delivery_date' => now()->subDays(2)->toDateString(),
+        ]);
+
+        // Changing the delivery date to a DIFFERENT past value must be rejected (rule 6).
+        $this->putJson("/api/v1/purchase-orders/{$po->id}", [
+            'expected_delivery_date' => now()->subDays(1)->toDateString(),
+        ])->assertStatus(422);
+
+        // Sending back the SAME (unchanged) historical value is preserved (rule 6).
+        $this->putJson("/api/v1/purchase-orders/{$po->id}", [
+            'expected_delivery_date' => now()->subDays(2)->toDateString(),
+        ])->assertStatus(200)
+            ->assertJsonPath('success', true);
+    }
 }

@@ -211,12 +211,13 @@ class ProductController extends Controller
             $query->where('name', 'ILIKE', '%'.$request->search.'%');
         }
 
-        $products = $query->paginate(20);
+        $products = $query->paginate($this->resolvePerPage($request));
 
         // Add current prices to response
         $products->getCollection()->transform(function ($product) {
             $product->retail_price = $this->priceCalculator->getCurrentPrice($product->id, 'retail')?->price;
             $product->wholesale_price = $this->priceCalculator->getCurrentPrice($product->id, 'wholesale')?->price;
+            $product->purchase_price = $this->priceCalculator->getCurrentPrice($product->id, 'purchase')?->price;
 
             return $product;
         });
@@ -225,6 +226,20 @@ class ProductController extends Controller
             ProductVariantResource::collection($products)->response()->getData(true),
             'Products retrieved successfully'
         );
+    }
+
+    /**
+     * Resolve the per-page limit for product listing.
+     *
+     * The frontend requests up to 100 products so that valid products are not
+     * silently excluded by a fixed 20-item cap. Defaults to 20 for backwards
+     * compatibility when no per_page parameter is supplied.
+     */
+    private function resolvePerPage(Request $request): int
+    {
+        $perPage = (int) $request->get('per_page', 20);
+
+        return max(1, min($perPage, 100));
     }
 
     /**
@@ -332,12 +347,13 @@ class ProductController extends Controller
             $query->where('name', 'ILIKE', '%'.$request->search.'%');
         }
 
-        $products = $query->paginate(20);
+        $products = $query->paginate($this->resolvePerPage($request));
 
         // Add current prices to response
         $products->getCollection()->transform(function ($product) {
             $product->retail_price = $this->priceCalculator->getCurrentPrice($product->id, 'retail')?->price;
             $product->wholesale_price = $this->priceCalculator->getCurrentPrice($product->id, 'wholesale')?->price;
+            $product->purchase_price = $this->priceCalculator->getCurrentPrice($product->id, 'purchase')?->price;
 
             return $product;
         });
@@ -404,6 +420,7 @@ class ProductController extends Controller
             'price_history' => $priceHistory,
             'current_retail_price' => $this->priceCalculator->getCurrentPrice($product->id, 'retail')?->price,
             'current_wholesale_price' => $this->priceCalculator->getCurrentPrice($product->id, 'wholesale')?->price,
+            'current_purchase_price' => $this->priceCalculator->getCurrentPrice($product->id, 'purchase')?->price,
         ], 'Product retrieved successfully');
     }
 
@@ -637,6 +654,7 @@ class ProductController extends Controller
             // Price fields (optional - only processed if changed)
             'retail_price' => 'nullable|numeric|min:0.01',
             'wholesale_price' => 'nullable|numeric|min:0.01',
+            'purchase_price' => 'nullable|numeric|min:0.01',
             'effective_from' => 'nullable|date|after_or_equal:today',
         ]);
 
@@ -659,23 +677,26 @@ class ProductController extends Controller
         $priceUpdated = false;
         $priceMessages = [];
 
-        if ($request->has('retail_price') || $request->has('wholesale_price')) {
+        if ($request->has('retail_price') || $request->has('wholesale_price') || $request->has('purchase_price')) {
             // Get current prices
             $currentRetailPrice = $this->priceCalculator->getCurrentPrice($product->id, 'retail');
             $currentWholesalePrice = $this->priceCalculator->getCurrentPrice($product->id, 'wholesale');
+            $currentPurchasePrice = $this->priceCalculator->getCurrentPrice($product->id, 'purchase');
 
             $currentRetail = $currentRetailPrice ? (float) $currentRetailPrice->price : null;
             $currentWholesale = $currentWholesalePrice ? (float) $currentWholesalePrice->price : null;
+            $currentPurchase = $currentPurchasePrice ? (float) $currentPurchasePrice->price : null;
 
             $newRetail = $request->filled('retail_price') ? (float) $request->retail_price : $currentRetail;
             $newWholesale = $request->filled('wholesale_price') ? (float) $request->wholesale_price : $currentWholesale;
+            $newPurchase = $request->filled('purchase_price') ? (float) $request->purchase_price : $currentPurchase;
 
-            // Check if either price has changed
+            // Check if any price has changed
             $retailChanged = $newRetail !== null && $newRetail !== $currentRetail;
             $wholesaleChanged = $newWholesale !== null && $newWholesale !== $currentWholesale;
+            $purchaseChanged = $newPurchase !== null && $newPurchase !== $currentPurchase;
 
-            if ($retailChanged || $wholesaleChanged) {
-                // If either price changed, update both prices
+            if ($retailChanged || $wholesaleChanged || $purchaseChanged) {
                 $effectiveFrom = $request->filled('effective_from')
                     ? DateHelper::parse($request->effective_from)
                     : DateHelper::today();
@@ -707,6 +728,20 @@ class ProductController extends Controller
                             $product->business_id
                         );
                         $priceMessages[] = 'Wholesale price updated';
+                    }
+
+                    // Update purchase price if provided
+                    if ($newPurchase !== null) {
+                        $this->priceCalculator->addNewPrice(
+                            $product->id,
+                            'purchase',
+                            $newPurchase,
+                            $effectiveFrom,
+                            auth()->id(),
+                            $product->branch_id,
+                            $product->business_id
+                        );
+                        $priceMessages[] = 'Purchase price updated';
                     }
 
                     $priceUpdated = true;
@@ -798,7 +833,7 @@ class ProductController extends Controller
         $this->authorize('setPrice', $product);
 
         $validator = Validator::make($request->all(), [
-            'price_type' => 'required|in:retail,wholesale',
+            'price_type' => 'required|in:retail,wholesale,purchase',
             'price' => 'required|numeric|min:0.01',
             'effective_from' => 'required|date|after_or_equal:today',
         ]);
@@ -887,7 +922,7 @@ class ProductController extends Controller
         $this->authorize('viewPriceHistory', $product);
 
         $validator = Validator::make($request->all(), [
-            'price_type' => 'nullable|in:retail,wholesale',
+            'price_type' => 'nullable|in:retail,wholesale,purchase',
         ]);
 
         if ($validator->fails()) {

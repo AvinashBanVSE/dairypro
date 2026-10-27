@@ -79,3 +79,27 @@ export function isDateInFuture(dateString: string): boolean {
   const today = getTodayLocal()
   return dateString > today
 }
+
+/**
+ * Normalize an API date value to a local-timezone YYYY-MM-DD string.
+ *
+ * The backend serializes some dates as YYYY-MM-DD (e.g. order_date via
+ * toDateString()) and others as ISO 8601 (e.g. expected_delivery_date is
+ * returned as a Carbon value). ISO strings carry an offset or Z, so taking
+ * the first 10 characters can yield the UTC calendar day, which differs from
+ * the local calendar day for IST. Parsing into a Date and formatting with the
+ * local getFullYear/getMonth/getDate recovers the correct local day.
+ *
+ * Returns an empty string when the value is null/empty/undefined.
+ */
+export function toDateOnlyLocal(value?: string | null): string {
+  if (!value) return ''
+  // Already a date-only value.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const year = parsed.getFullYear()
+  const month = String(parsed.getMonth() + 1).padStart(2, '0')
+  const day = String(parsed.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}

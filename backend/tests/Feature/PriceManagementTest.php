@@ -228,4 +228,46 @@ class PriceManagementTest extends TestCase
         $this->assertTrue($history[2]['auto_closed']);
         $this->assertFalse($history[0]['auto_closed']);
     }
+
+    #[Test]
+    public function purchase_price_is_supported_and_independent()
+    {
+        // Decision 2: purchase price is a first-class price type, persisted through
+        // the same immutable price-history engine as retail/wholesale.
+        $today = Carbon::today();
+
+        $this->priceService->addNewPrice(
+            $this->product->id,
+            'retail',
+            60.00,
+            $today,
+            $this->user->id
+        );
+
+        $this->priceService->addNewPrice(
+            $this->product->id,
+            'purchase',
+            45.00,
+            $today,
+            $this->user->id
+        );
+
+        $currentRetail = $this->priceService->getCurrentPrice($this->product->id, 'retail');
+        $currentPurchase = $this->priceService->getCurrentPrice($this->product->id, 'purchase');
+        $currentWholesale = $this->priceService->getCurrentPrice($this->product->id, 'wholesale');
+
+        $this->assertNotNull($currentPurchase);
+        $this->assertEquals(45.00, (float) $currentPurchase->price);
+        $this->assertEquals('purchase', $currentPurchase->price_type);
+
+        // Purchase is independent of retail (and wholesale remains absent).
+        $this->assertNotNull($currentRetail);
+        $this->assertEquals(60.00, (float) $currentRetail->price);
+        $this->assertNull($currentWholesale);
+
+        // Purchase price is queryable through the history endpoint logic.
+        $history = $this->priceService->getPriceHistory($this->product->id, 'purchase');
+        $this->assertCount(1, $history);
+        $this->assertEquals(45.00, $history[0]['price']);
+    }
 }

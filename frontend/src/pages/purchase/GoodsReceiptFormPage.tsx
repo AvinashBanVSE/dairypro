@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import apiService from '@/services/api'
 import { useAuthStore } from '@/store/authStore'
 import { formatIndianDate } from '@/lib/dateUtils'
+import { getTodayLocal, toDateOnlyLocal } from '@/utils/dateUtils'
 import {
   ArrowLeft,
   Plus,
@@ -137,7 +138,7 @@ const GoodsReceiptFormPage: React.FC = () => {
   // ─────────── Local form state ───────────
   const [selectedPoId, setSelectedPoId] = useState<string>('')
   const [supplierId, setSupplierId] = useState<string>('')
-  const [receiptDate, setReceiptDate] = useState<string>(new Date().toISOString().split('T')[0])
+  const [receiptDate, setReceiptDate] = useState<string>(getTodayLocal())
   const [notes, setNotes] = useState<string>('')
   const [rows, setRows] = useState<SubmitItem[]>([])
   const [existingReceipt, setExistingReceipt] = useState<ExistingGoodsReceipt | null>(null)
@@ -182,7 +183,7 @@ const GoodsReceiptFormPage: React.FC = () => {
       const r = existingData.data
       setSupplierId(r.supplier_id)
       setSelectedPoId(r.purchase_order_id || '')
-      setReceiptDate(r.receipt_date?.slice(0, 10) || new Date().toISOString().split('T')[0])
+      setReceiptDate(toDateOnlyLocal(r.receipt_date) || getTodayLocal())
       setNotes(r.notes || '')
       setRows(
         r.items.map(i => ({
@@ -218,7 +219,7 @@ const GoodsReceiptFormPage: React.FC = () => {
     // Supplier always comes from the PO
     setSupplierId(po.supplier_id)
     // Default receipt date = today
-    setReceiptDate(new Date().toISOString().split('T')[0])
+    setReceiptDate(getTodayLocal())
 
     // Build row-per-PO-item; default quantity_received to remaining ordered qty
     const newRows: SubmitItem[] = po.items.map(item => {

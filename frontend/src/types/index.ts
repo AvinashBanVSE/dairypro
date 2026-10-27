@@ -312,6 +312,7 @@ export interface ProductVariant {
   current_price?: number
   retail_price?: number
   wholesale_price?: number
+  purchase_price?: number
 }
 
 // Delivery Types

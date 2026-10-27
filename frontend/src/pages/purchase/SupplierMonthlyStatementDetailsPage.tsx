@@ -17,6 +17,7 @@ import {
 import apiService from '@/services/api';
 import toast from 'react-hot-toast';
 import { formatIndianDate } from '@/lib/dateUtils';
+import { getTodayLocal } from '@/utils/dateUtils';
 
 
 interface Transaction {
@@ -42,7 +43,7 @@ const SupplierMonthlyStatementDetailsPage: React.FC = () => {
   const [paymentData, setPaymentData] = useState({
     amount: '',
     payment_method: 'cash',
-    payment_date: new Date().toISOString().split('T')[0],
+    payment_date: getTodayLocal(),
     reference_number: '',
     notes: ''
   });
@@ -90,7 +91,7 @@ const SupplierMonthlyStatementDetailsPage: React.FC = () => {
       setPaymentData({
         amount: '',
         payment_method: 'cash',
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: getTodayLocal(),
         reference_number: '',
         notes: ''
       });

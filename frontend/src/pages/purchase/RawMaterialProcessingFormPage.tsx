@@ -5,6 +5,7 @@ import apiService from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { ArrowLeft, Loader, Plus, Trash2, AlertCircle } from 'lucide-react';
 import { formatIndianDate } from '@/lib/dateUtils';
+import { getTodayLocal } from '@/utils/dateUtils';
 
 
 interface GoodsReceipt {
@@ -51,7 +52,7 @@ const RawMaterialProcessingFormPage: React.FC = () => {
     raw_material_type: 'milk',
     raw_quantity: 0,
     raw_unit: 'liters',
-    processing_date: new Date().toISOString().split('T')[0],
+    processing_date: getTodayLocal(),
     wastage_quantity: 0,
     wastage_percentage: 0,
     wastage_reason: '',

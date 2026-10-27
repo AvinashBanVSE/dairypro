@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Purchase;
 
 use App\Enums\PurchaseOrderStatus;
+use App\Models\ProductVariant;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
@@ -252,7 +253,7 @@ class PurchaseOrderService
     /**
      * Validate purchase order data
      */
-    public function validatePurchaseOrderData(array $data): array
+    public function validatePurchaseOrderData(array $data, ?string $branchId = null): array
     {
         $errors = [];
 
@@ -265,6 +266,8 @@ class PurchaseOrderService
                 $errors[] = 'Invalid supplier';
             } elseif (! $supplier->is_active) {
                 $errors[] = 'Supplier is not active';
+            } elseif ($branchId && ! $this->belongsToPoContext($supplier->branch_id, $branchId)) {
+                $errors[] = 'Supplier does not belong to this branch';
             }
         }
 
@@ -288,9 +291,32 @@ class PurchaseOrderService
                 if (! isset($item['unit']) || empty($item['unit'])) {
                     $errors[] = 'Unit is required for item '.($index + 1);
                 }
+
+                // Product variant must belong to the exact branch when one is selected.
+                if (! empty($item['product_variant_id'])) {
+                    $product = ProductVariant::find($item['product_variant_id']);
+                    if (! $product) {
+                        $errors[] = 'Invalid product for item '.($index + 1);
+                    } elseif ($branchId && ! $this->belongsToPoContext($product->branch_id, $branchId)) {
+                        $errors[] = 'Product does not belong to this branch for item '.($index + 1);
+                    }
+                }
             }
         }
 
         return $errors;
+    }
+
+    /**
+     * Determine whether a supplier/product belongs to the purchase order's branch.
+     *
+     * A record is valid only when it belongs to the exact branch the purchase
+     * order is created for. Records from another branch of the same business are
+     * rejected: the purchase order is branch-scoped and its supplier/product
+     * dropdowns only ever list records of that exact branch (Decision 1).
+     */
+    private function belongsToPoContext(?string $recordBranchId, string $branchId): bool
+    {
+        return $recordBranchId === $branchId;
     }
 }

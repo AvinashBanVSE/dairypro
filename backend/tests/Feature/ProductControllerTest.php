@@ -464,6 +464,26 @@ class ProductControllerTest extends TestCase
     }
 
     #[Test]
+    public function manager_can_set_product_purchase_price(): void
+    {
+        // Decision 2: the API accepts price_type=purchase and persists it through
+        // the immutable price-history engine.
+        $response = $this->actingAs($this->manager, 'sanctum')
+            ->postJson('/api/v1/products/'.$this->product->id.'/prices', [
+                'price_type' => 'purchase',
+                'price' => 35.25,
+                'effective_from' => now()->toDateString(),
+            ]);
+
+        $response->assertStatus(201);
+        $this->assertDatabaseHas('product_prices', [
+            'product_variant_id' => $this->product->id,
+            'price_type' => 'purchase',
+            'price' => 35.25,
+        ]);
+    }
+
+    #[Test]
     public function manager_cannot_set_price_in_the_past(): void
     {
         $response = $this->actingAs($this->manager, 'sanctum')

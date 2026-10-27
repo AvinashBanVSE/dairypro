@@ -22,6 +22,7 @@ const variantSchema = yup.object({
   content_quantity: yup.number().typeError('Content quantity must be a number').positive().required('Content quantity is required'),
   retail_price: yup.number().typeError('Retail price must be a number').min(0).required('Retail price is required'),
   wholesale_price: yup.number().typeError('Wholesale price must be a number').min(0).required('Wholesale price is required'),
+  purchase_price: yup.number().typeError('Purchase price must be a number').min(0).nullable().default(0),
 })
 
 const schema = yup.object({
@@ -40,6 +41,7 @@ const editSchema = yup.object({
   content_quantity: yup.number().typeError('Content quantity must be a number').positive().required('Content quantity is required'),
   retail_price: yup.number().typeError('Retail price must be a number').min(0.01, 'Price must be greater than 0').required('Retail price is required'),
   wholesale_price: yup.number().typeError('Wholesale price must be a number').min(0.01, 'Price must be greater than 0').required('Wholesale price is required'),
+  purchase_price: yup.number().typeError('Purchase price must be a number').min(0).nullable(),
   effective_from: yup.string().required('Effective from date is required').test('not-past', 'Cannot set prices for past dates', function(value) {
     if (!value) return true;
     const today = getTodayLocal();
@@ -53,6 +55,7 @@ type EditFormValues = yup.InferType<typeof editSchema>
 interface Product extends ProductVariant {
   retail_price?: number
   wholesale_price?: number
+  purchase_price?: number
 }
 
 export default function ProductsPage() {
@@ -83,7 +86,7 @@ export default function ProductsPage() {
   const [selectedProducts, setSelectedProducts] = useState<string[]>([])
   const [viewingProduct, setViewingProduct] = useState<Product | null>(null)
   const [showPriceHistory, setShowPriceHistory] = useState(false)
-  const [selectedPriceType, setSelectedPriceType] = useState<'retail' | 'wholesale'>('retail')
+  const [selectedPriceType, setSelectedPriceType] = useState<'retail' | 'wholesale' | 'purchase'>('retail')
   const [priceHistoryData, setPriceHistoryData] = useState<any[]>([])
   const [showChangeHistory, setShowChangeHistory] = useState(false)
   const [changeHistoryData, setChangeHistoryData] = useState<any[]>([])
@@ -110,6 +113,7 @@ export default function ProductsPage() {
         content_quantity: 1,
         retail_price: 0,
         wholesale_price: 0,
+        purchase_price: 0,
       }],
     },
   })
@@ -393,7 +397,7 @@ export default function ProductsPage() {
           content_quantity: variant.content_quantity,
         })
 
-        // Set both retail and wholesale prices
+        // Set retail and wholesale prices
         await setPrice.mutateAsync({
           productId: (product as any).id,
           price_type: 'retail',
@@ -405,6 +409,15 @@ export default function ProductsPage() {
           price_type: 'wholesale',
           price: variant.wholesale_price,
         })
+
+        // Maintain the Default Purchase Price when one is provided.
+        if (variant.purchase_price && variant.purchase_price > 0) {
+          await setPrice.mutateAsync({
+            productId: (product as any).id,
+            price_type: 'purchase',
+            price: variant.purchase_price,
+          })
+        }
 
         successCount++
       }
@@ -424,6 +437,7 @@ export default function ProductsPage() {
           content_quantity: 1,
           retail_price: 0,
           wholesale_price: 0,
+          purchase_price: 0,
         }],
       })
 
@@ -466,6 +480,21 @@ export default function ProductsPage() {
           effective_from: values.effective_from,
         })
 
+        // Maintain the Default Purchase Price only when it actually changed,
+        // to avoid a redundant price-history entry on every product edit
+        // (Decision 2). Unchanged retail/wholesale behaviour is preserved.
+        const currentPurchase = editingProduct?.purchase_price
+          ? Number(editingProduct.purchase_price)
+          : null;
+        const newPurchase = values.purchase_price ? Number(values.purchase_price) : null;
+        if (newPurchase && newPurchase > 0 && newPurchase !== currentPurchase) {
+          await apiService.post(`/products/${editingProduct.id}/prices`, {
+            price_type: 'purchase',
+            price: values.purchase_price,
+            effective_from: values.effective_from,
+          })
+        }
+
         toast.success('Product and prices updated successfully')
       } else {
         toast.success('Product updated successfully')
@@ -492,6 +521,7 @@ export default function ProductsPage() {
       content_quantity: product.content_quantity,
       retail_price: product.retail_price || 0,
       wholesale_price: product.wholesale_price || 0,
+      purchase_price: product.purchase_price || 0,
       effective_from: getTodayLocal(), // Today's date (allows same-day price updates)
     })
   }
@@ -809,6 +839,7 @@ export default function ProductsPage() {
                     content_quantity: 1,
                     retail_price: 0,
                     wholesale_price: 0,
+                    purchase_price: 0,
                   })}
                   className="btn-secondary btn-sm flex items-center gap-2"
                   disabled={!subcategoryId}
@@ -923,9 +954,9 @@ export default function ProductsPage() {
                       <div className="bg-green-50 rounded-lg p-4 border border-green-200">
                         <h5 className="text-sm font-medium text-green-900 mb-3 flex items-center gap-2">
                           <IndianRupee className="h-4 w-4" />
-                          Pricing (Both Required)
+                          Pricing
                         </h5>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                           <div>
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -960,6 +991,25 @@ export default function ProductsPage() {
                             />
                             {errors.variants?.[index]?.wholesale_price && (
                               <p className="mt-1 text-sm text-red-600">{errors.variants[index]?.wholesale_price?.message}</p>
+                            )}
+                          </div>
+                          <div>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <label className="block text-sm font-medium text-gray-700 mb-2 cursor-help">Purchase Price</label>
+                              </TooltipTrigger>
+                              <TooltipContent>Default cost used as the suggested unit price in new purchase orders</TooltipContent>
+                            </Tooltip>
+                            <input
+                              className="input"
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              {...register(`variants.${index}.purchase_price`)}
+                              placeholder="0.00"
+                            />
+                            {errors.variants?.[index]?.purchase_price && (
+                              <p className="mt-1 text-sm text-red-600">{errors.variants[index]?.purchase_price?.message}</p>
                             )}
                           </div>
                         </div>
@@ -1217,6 +1267,7 @@ export default function ProductsPage() {
                           <div>
                             <div className="text-sm text-gray-900">₹{product.retail_price ? parseFloat(String(product.retail_price)).toFixed(2) : 'N/A'} (Retail)</div>
                             <div className="text-sm text-gray-500">₹{product.wholesale_price ? parseFloat(String(product.wholesale_price)).toFixed(2) : 'N/A'} (Wholesale)</div>
+                            <div className="text-sm text-gray-500">₹{product.purchase_price ? parseFloat(String(product.purchase_price)).toFixed(2) : 'N/A'} (Purchase)</div>
                           </div>
                           <button
                             onClick={() => handleViewPriceHistory(product)}
@@ -1383,7 +1434,7 @@ export default function ProductsPage() {
                   Price Management
                 </h4>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -1415,6 +1466,22 @@ export default function ProductsPage() {
                       {...registerEdit('wholesale_price')} 
                     />
                     {errorsEdit.wholesale_price && <p className="mt-1 text-sm text-red-600">{errorsEdit.wholesale_price.message}</p>}
+                  </div>
+                  <div>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <label className="block text-sm font-medium text-gray-700 mb-2 cursor-help">Purchase Price</label>
+                      </TooltipTrigger>
+                      <TooltipContent>Default cost used as the suggested unit price in new purchase orders</TooltipContent>
+                    </Tooltip>
+                    <input 
+                      className="input" 
+                      type="number" 
+                      step="0.01" 
+                      min="0"
+                      {...registerEdit('purchase_price')} 
+                    />
+                    {errorsEdit.purchase_price && <p className="mt-1 text-sm text-red-600">{errorsEdit.purchase_price.message}</p>}
                   </div>
                 </div>
 
@@ -1560,7 +1627,7 @@ export default function ProductsPage() {
                 {/* Pricing */}
                 <div className="bg-yellow-50 rounded-lg p-4">
                   <h4 className="text-lg font-medium text-gray-900 mb-4">Pricing</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Retail Price</label>
                       <p className="text-lg font-semibold text-gray-900">
@@ -1571,6 +1638,12 @@ export default function ProductsPage() {
                       <label className="block text-sm font-medium text-gray-700 mb-1">Wholesale Price</label>
                       <p className="text-lg font-semibold text-gray-900">
                         ₹{viewingProduct.wholesale_price ? parseFloat(String(viewingProduct.wholesale_price)).toFixed(2) : 'N/A'}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Purchase Price</label>
+                      <p className="text-lg font-semibold text-gray-900">
+                        ₹{viewingProduct.purchase_price ? parseFloat(String(viewingProduct.purchase_price)).toFixed(2) : 'N/A'}
                       </p>
                     </div>
                   </div>
@@ -1650,6 +1723,16 @@ export default function ProductsPage() {
                       }`}
                     >
                       Wholesale Price History
+                    </button>
+                    <button
+                      onClick={() => setSelectedPriceType('purchase')}
+                      className={`py-2 px-1 text-sm font-medium border-b-2 ${
+                        selectedPriceType === 'purchase'
+                          ? 'border-primary-500 text-primary-600'
+                          : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                      }`}
+                    >
+                      Purchase Price History
                     </button>
                   </nav>
                 </div>

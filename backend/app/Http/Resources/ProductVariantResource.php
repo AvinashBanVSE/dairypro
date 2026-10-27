@@ -28,6 +28,7 @@ class ProductVariantResource extends JsonResource
             'subcategory' => new SubcategoryResource($this->whenLoaded('subcategory')),
             'retail_price' => $this->when(isset($this->retail_price), (float) $this->retail_price),
             'wholesale_price' => $this->when(isset($this->wholesale_price), (float) $this->wholesale_price),
+            'purchase_price' => $this->when(isset($this->purchase_price), (float) $this->purchase_price),
             'created_at' => $this->created_at
                 ? ($this->created_at instanceof \DateTimeInterface
                     ? $this->created_at->format(\DateTimeInterface::ATOM)
