@@ -124,6 +124,7 @@ class PurchaseOrderService
             'status' => 'confirmed',
             'approved_by' => $approvedBy,
             'approved_at' => now(),
+            'confirmed_at' => now(),
         ]);
 
         return $purchaseOrder->load(['items', 'supplier', 'createdBy', 'approvedBy']);
@@ -140,6 +141,7 @@ class PurchaseOrderService
 
         $purchaseOrder->update([
             'status' => 'cancelled',
+            'cancelled_at' => now(),
             'notes' => $purchaseOrder->notes."\nCancelled: ".($reason ?? 'No reason provided'),
         ]);
 

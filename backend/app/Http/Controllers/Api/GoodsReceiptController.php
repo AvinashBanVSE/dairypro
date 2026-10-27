@@ -188,8 +188,8 @@ class GoodsReceiptController extends Controller
      * List pending purchase orders in the current branch context.
      *
      * Used by the Goods Receipt form to populate the PO picker. Only POs that
-     * still have an open receiving window are returned: draft / sent /
-     * confirmed / partial. Cancelled and fully-received POs are excluded.
+     * still have an open receiving window are returned: confirmed / partial.
+     * Draft, cancelled, and fully-received POs are excluded.
      *
      * Each item includes its loaded supplier and items (with product variants)
      * so the frontend can render a PO summary and pre-fill receiving rows.

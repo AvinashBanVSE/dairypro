@@ -186,9 +186,9 @@ class GoodsReceiptService
     /**
      * List pending purchase orders for a branch — used by the Goods Receipt form
      * to populate the PO picker. "Pending" here means the PO is still
-     * receivable: not yet fully received and not cancelled. Draft/sent/confirmed
-     * orders are all shown so the operator can receive against an order at any
-     * point before it is closed out.
+     * receivable: not yet fully received and not cancelled. Only confirmed and
+     * partially-received orders are shown — drafts are not yet authorised and
+     * fully-received orders are closed out.
      */
     public function getPendingPurchaseOrders(?string $branchId): \Illuminate\Database\Eloquent\Collection
     {
