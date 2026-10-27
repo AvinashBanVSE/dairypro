@@ -29,6 +29,8 @@ class PurchaseOrder extends Model
         'created_by',
         'approved_by',
         'approved_at',
+        'confirmed_at',
+        'cancelled_at',
     ];
 
     protected $casts = [
